@@ -139,7 +139,8 @@ function foldGroups(container, { open = false } = {}) {
     }
   }
 }
-for (const id of ['tab-spam', 'tab-bulk', 'settings']) foldGroups($(id));
+for (const id of ['tab-bulk', 'settings']) foldGroups($(id));
+foldGroups($('tab-spam'), { open: true }); // spam and not spam: open at first
 foldGroups($('tab-learned'), { open: true }); // short lists: open at first
 
 function showTab() {
@@ -615,7 +616,8 @@ const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
 ], { byDomain: true });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
-  await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more()]);
+  await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),
+    api('GET', '/api/learned').then(showLeft).catch((e) => toast(e.message, true))]);
   refreshCounts();
 };
 loaders.more = async () => {
@@ -692,11 +694,7 @@ loaders.learned = async () => {
       removeX(T('Vergessen', 'Forget'), () => forget({ from: e.from, subject: e.subject }))));
     shortList($('ex-spam'), examples(l.spam));
     shortList($('ex-ham'), examples(l.ham));
-    const left = (l.unsubscribed || []).slice().reverse();
-    shortList($('left'), left.map((u) => el('li', '',
-      el('span', 'when', when(u.at)), el('span', 'grow', u.from && u.from !== u.addr ? `${u.from} <${u.addr}>` : u.addr),
-      u.error ? el('span', 'tag spam', T(`fehlgeschlagen: ${u.error}`, `failed: ${u.error}`)) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
-    if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
+    showLeft(l);
   } catch (e) { toast(e.message, true); }
 };
 
@@ -713,6 +711,17 @@ async function addRule(spam) {
 }
 $('rule-form').addEventListener('submit', (e) => { e.preventDefault(); addRule(false); });
 $('rule-spam').addEventListener('click', (e) => { if (sure(e.currentTarget)) addRule(true); });
+
+/** The lists left, or tried to: on the Automails tab, the newest first. */
+function showLeft(l) {
+  const left = (l.unsubscribed || []).slice().reverse();
+  const count = $('left').closest('details')?.querySelector('summary .count.auto');
+  if (count) count.textContent = left.length ? `(${left.length})` : '';
+  shortList($('left'), left.map((u) => el('li', '',
+    el('span', 'when', when(u.at)), el('span', 'grow', u.from && u.from !== u.addr ? `${u.from} <${u.addr}>` : u.addr),
+    u.error ? el('span', 'tag spam', T(`fehlgeschlagen: ${u.error}`, `failed: ${u.error}`)) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
+  if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
+}
 
 /** A list of the latest ten, the rest behind "alle zeigen" — the newest first already. */
 const SHORT = 10;
