@@ -216,6 +216,51 @@ function senderDomain(addr = '') {
  * MailList: a list with a box for each mail, the text beneath on a click, and a row of buttons
  * below acting on the ones ticked.
  */
+/**
+ * The action bars on iPad and iPhone: Safari there places a sticky bar inside a group that folds
+ * wrongly, and its toolbars change the height seen while scrolling — the bar floated up, mails
+ * showing below it. There each bar is pinned to the bottom of what is really seen (the visual
+ * viewport), for as long as its list is in view; a spacer of its height keeps the page still.
+ * Elsewhere CSS sticky does it.
+ */
+const PIN_BARS = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none');
+const pinned = new Set();
+function pinBars() {
+  const vv = window.visualViewport;
+  const seenBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  for (const list of pinned) {
+    const bar = list.actions;
+    if (!bar.isConnected || bar.hidden || !bar.offsetParent && !bar.classList.contains('pinned')) {
+      list.unpin();
+      continue;
+    }
+    const spot = list.spacer.getBoundingClientRect();
+    const box = list.list.getBoundingClientRect();
+    const wide = list.spacer.parentElement.getBoundingClientRect(); // as wide as the bar in its place
+    const h = bar.offsetHeight;
+    // Pinned while the list's top is above the bottom seen and its own place is below it.
+    const pin = box.top < seenBottom - h && spot.top + h > seenBottom && box.height > 0;
+    if (pin) {
+      bar.classList.add('pinned');
+      list.spacer.style.height = `${h}px`;
+      bar.style.left = `${wide.left}px`;
+      bar.style.width = `${wide.width}px`;
+      bar.style.top = `${seenBottom - h}px`;
+    } else {
+      list.unpin();
+    }
+  }
+}
+if (PIN_BARS) {
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; pinBars(); }); } };
+  addEventListener('scroll', later, { passive: true });
+  addEventListener('resize', later);
+  window.visualViewport?.addEventListener('resize', later);
+  window.visualViewport?.addEventListener('scroll', later);
+  document.addEventListener('toggle', later, true); // a group opened or closed
+}
+
 class MailList {
   constructor(list, actions, buttons, { byDomain = false, picks = [], tabCount = null } = {}) {
     // tabCount: the counter on the tab that shows this list's size — kept as the list changes,
@@ -233,6 +278,18 @@ class MailList {
     this.buttons = buttons;
     this.mails = new Map();
     this.boxes = new Map();
+    if (PIN_BARS && actions) {
+      this.spacer = el('div', 'bar-spacer');
+      actions.before(this.spacer);
+      pinned.add(this);
+    }
+  }
+
+  unpin() {
+    if (!this.spacer) return;
+    this.actions.classList.remove('pinned');
+    this.actions.style.left = this.actions.style.width = this.actions.style.top = '';
+    this.spacer.style.height = '0';
   }
 
   clear() {
@@ -371,6 +428,7 @@ class MailList {
       return b;
     });
     this.actions.replaceChildren(toggle, ...picks, count, ...buttons);
+    if (PIN_BARS) requestAnimationFrame(pinBars);
   }
 }
 
@@ -794,7 +852,8 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     trash: trash.input.value.trim(), junk: junk.input.value.trim(),
   });
   card.value = value;
-  const load = button(T('Verbinden & Ordner laden', 'Connect & load folders'), 'span', async (b) => {
+  // Only checks the login and lists the folders: mail is read once the settings are saved.
+  const load = button(T('Verbinden', 'Connect'), 'span', async (b) => {
     b.disabled = true;
     status.textContent = T('verbinde …', 'connecting …');
     status.classList.remove('error');
@@ -823,8 +882,8 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   });
   load.classList.add('span');
   // Emptying the trash: for a mailbox saved, after "Sicher?" — erased for good, not moved.
-  const emptyLabel = (n) => n === undefined ? T('Papierkorb leeren (endgültig)', 'Empty trash (for good)')
-    : T(`Papierkorb leeren: ${n.toLocaleString(LOCALE)} Mail(s) endgültig`, `Empty trash: ${n.toLocaleString(LOCALE)} mail(s) for good`);
+  const emptyLabel = (n) => n === undefined ? T('Papierkorb leeren', 'Empty trash')
+    : T(`Papierkorb leeren (${n.toLocaleString(LOCALE)})`, `Empty trash (${n.toLocaleString(LOCALE)})`);
   const empty = button(emptyLabel(), 'danger', async (b) => {
     if (!sure(b)) return;
     b.disabled = true;
@@ -841,6 +900,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       b.disabled = false;
     }
   });
+  empty.title = T('Löscht alle Mails im Papierkorb endgültig — nicht wiederherstellbar', 'Erases every mail in the trash for good — no way back');
   empty.hidden = !a.name; // a mailbox not saved yet has no trash to empty
   // How many are in it, before the button is pressed.
   if (a.name) {

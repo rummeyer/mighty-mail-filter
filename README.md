@@ -46,7 +46,8 @@ Then, under **Einstellungen**:
 
 1. **Postfächer:** add your mailbox — server, user, password (an *app password*
    where the provider asks for one: iCloud, Gmail, Outlook with two-factor
-   login). *Verbinden & Ordner laden* checks the login and offers the folders;
+   login). *Verbinden* checks the login and offers the folders (mail is read only once
+   you save);
    tick the inbox and the spam folder.
 2. **KI:** paste an Anthropic API key from
    [console.anthropic.com](https://console.anthropic.com) (or set
