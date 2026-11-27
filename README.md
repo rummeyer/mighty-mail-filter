@@ -1,7 +1,7 @@
 # mighty-mail-filter
 
 <p align="center">
-  <img src="docs/logo.png" alt="mighty-mail-filter: mails flowing into a machine with a shield on it; the good ones pass, the spam, marked with skulls, flies on into a bin" width="640">
+  <img src="docs/logo.png" alt="mighty-mail-filter: mails flowing into a machine with a chip and a shield on it; the good ones pass, the spam, marked with skulls, flies on into a bin" width="640">
 </p>
 
 An intelligent mail filter with a web page, in Go. It reads your IMAP mailboxes,
