@@ -23,4 +23,4 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   deleted at once, or on their own.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
-  Without a password it answers the home network only; with one, a login.
+  It answers the home network only, password or not; a password adds a login.

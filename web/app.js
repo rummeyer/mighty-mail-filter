@@ -513,8 +513,8 @@ loaders.settings = async () => {
   $('remove-password').checked = false;
   $('remove-password-label').hidden = !settings.hasPassword;
   $('access-note').textContent = settings.hasPassword
-    ? T('Mit Passwort: Anmeldung von überall.', 'With a password: login from anywhere.')
-    : T('Ohne Passwort antwortet die Seite nur im Heimnetz.', 'Without a password the page answers the home network only.');
+    ? T('Die Seite antwortet nur im Heimnetz, dort mit Anmeldung.', 'The page answers the home network only, there with a login.')
+    : T('Die Seite antwortet nur im Heimnetz. Ein Passwort schützt sie dort zusätzlich.', 'The page answers the home network only. A password guards it there as well.');
 };
 
 $('account-add').addEventListener('click', () => $('accounts').append(accountCard()));

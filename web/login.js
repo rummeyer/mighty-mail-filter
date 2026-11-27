@@ -11,15 +11,6 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
     location.replace('/');
     return;
   }
-  if (session && !session.required) {
-    // No password set, and not at home: nobody gets in from here.
-    $('error').textContent = LANG === 'en'
-      ? 'No password is set: the page answers the home network only.'
-      : 'Kein Passwort gesetzt: die Seite antwortet nur im Heimnetz.';
-    $('error').hidden = false;
-    $('login').querySelector('button').disabled = true;
-    return;
-  }
   $('password').focus();
 })();
 

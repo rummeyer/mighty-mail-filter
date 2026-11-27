@@ -59,10 +59,11 @@ Then open `http://<host>:8596` and fill in **Settings**:
   only read and listed.
 - **Fetching & automatic:** how often and how far back; whether spam is moved
   and expired coupons deleted on their own, or only listed.
-- **Access:** without a password the page answers the home network only
-  (loopback and private addresses, also behind a reverse proxy on the same
-  machine). With one — at least ten characters — it asks for it, from anywhere;
-  five wrong tries lock the address out for 15 minutes, doubling.
+- **Access:** the page answers the home network only — loopback, private and
+  link-local addresses, also behind a reverse proxy on the same machine — with
+  or without a password: the mailbox passwords are behind it, so from outside
+  there is not even a login. A password (at least ten characters) guards it at
+  home as well; five wrong tries lock the address out for 15 minutes, doubling.
 
 Everything is kept in `config.yaml` (see [config.yaml.example](config.yaml.example)),
 readable by its owner only; the page never gets the passwords or the key back.

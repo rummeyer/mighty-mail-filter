@@ -31,12 +31,17 @@ func do(h http.Handler, method, path, body, remote string, cookies ...*http.Cook
 	return w
 }
 
-func TestHomeOnlyWithoutPassword(t *testing.T) {
+func TestHomeOnly(t *testing.T) {
 	h := testServer(t).routes()
 	if w := do(h, "GET", "/api/status", "", "192.168.1.20:5000"); w.Code != 200 {
 		t.Errorf("at home: %d", w.Code)
 	}
-	if w := do(h, "GET", "/api/status", "", "203.0.113.5:5000"); w.Code != 401 {
+	for _, path := range []string{"/api/status", "/login", "/", "/app.js"} {
+		if w := do(h, "GET", path, "", "203.0.113.5:5000"); w.Code != 403 {
+			t.Errorf("%s from outside: %d", path, w.Code)
+		}
+	}
+	if w := do(h, "POST", "/api/login", `{"password":"x"}`, "203.0.113.5:5000"); w.Code != 403 {
 		t.Errorf("from outside: %d", w.Code)
 	}
 	// Behind a proxy on the machine: who it forwards counts.
@@ -45,7 +50,7 @@ func TestHomeOnlyWithoutPassword(t *testing.T) {
 	r.Header.Set("X-Forwarded-For", "203.0.113.5")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	if w.Code != 401 {
+	if w.Code != 403 {
 		t.Errorf("forwarded from outside: %d", w.Code)
 	}
 }
@@ -64,14 +69,14 @@ func TestPasswordLogin(t *testing.T) {
 		t.Errorf("with a password, at home too: %d", w.Code)
 	}
 	for i := 0; i < 5; i++ {
-		if w := do(h, "POST", "/api/login", `{"password":"wrong"}`, "203.0.113.9:1"); w.Code != 401 {
+		if w := do(h, "POST", "/api/login", `{"password":"wrong"}`, "192.168.5.9:1"); w.Code != 401 {
 			t.Errorf("wrong password: %d", w.Code)
 		}
 	}
-	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "203.0.113.9:1"); w.Code != 429 {
+	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.9:1"); w.Code != 429 {
 		t.Errorf("locked after five: %d", w.Code)
 	}
-	w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "203.0.113.10:1")
+	w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.10:1")
 	if w.Code != 200 {
 		t.Fatalf("login: %d", w.Code)
 	}
@@ -79,11 +84,12 @@ func TestPasswordLogin(t *testing.T) {
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode {
 		t.Errorf("cookie: %+v", cookie)
 	}
-	if w := do(h, "GET", "/api/status", "", "203.0.113.10:1", cookie); w.Code != 200 {
+	if w := do(h, "GET", "/api/status", "", "192.168.5.10:1", cookie); w.Code != 200 {
 		t.Errorf("logged in: %d", w.Code)
 	}
-	if w := do(h, "PUT", "/api/settings", `{"removePassword":true}`, "203.0.113.10:1", cookie); w.Code != 403 {
-		t.Errorf("removing the password from outside: %d", w.Code)
+	// Even with a password, from outside there is no login at all.
+	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "203.0.113.10:1"); w.Code != 403 {
+		t.Errorf("login from outside: %d", w.Code)
 	}
 }
 

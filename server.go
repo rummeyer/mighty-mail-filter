@@ -75,7 +75,20 @@ func (s *server) routes() http.Handler {
 	api("PUT /api/settings", s.putSettings)
 	api("POST /api/accounts/folders", s.folders)
 	api("GET /api/log", s.logLines)
-	return secure(mux)
+	return secure(homeOnly(mux))
+}
+
+// homeOnly answers the home network only, password or not: the mailbox passwords are
+// behind this page, so nobody from outside — through a port the router forwards, say —
+// gets even the login.
+func homeOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !atHome(clientIP(r)) {
+			http.Error(w, "Only from the home network", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // secure sets the headers every answer has: no scripts but the page's own, no framing.
@@ -111,16 +124,18 @@ func clientIP(r *http.Request) net.IP {
 	return ip
 }
 
-func atHome(ip net.IP) bool { return ip != nil && (ip.IsLoopback() || ip.IsPrivate()) }
+func atHome(ip net.IP) bool {
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
+}
 
-// allowed says whether the request gets in: logged in, or at home without a password set.
+// allowed says whether the request gets in, at home already: logged in, or no password set.
 func (s *server) allowed(r *http.Request) (bool, error) {
 	cfg, err := s.cfg.read()
 	if err != nil {
 		return false, err
 	}
 	if cfg.Web.Password == "" {
-		return atHome(clientIP(r)), nil
+		return true, nil
 	}
 	return s.loggedIn(r), nil
 }
@@ -181,7 +196,7 @@ func (s *server) session(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok, _ := s.allowed(r)
-	reply(w, map[string]any{"required": cfg.Web.Password != "", "allowed": ok, "home": atHome(clientIP(r))})
+	reply(w, map[string]any{"required": cfg.Web.Password != "", "allowed": ok})
 }
 
 // locked is how long an address waits after wrong passwords: 15 min after five, doubling.
@@ -472,12 +487,6 @@ type settingsIn struct {
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var in settingsIn
 	if !read(w, r, &in) {
-		return
-	}
-	// A password set from outside the home network would lock out whoever set none so far:
-	// that one needs no login yet. Removing it from outside is refused.
-	if in.RemovePassword && !atHome(clientIP(r)) {
-		fail(w, http.StatusForbidden, errors.New(say(r, "das Passwort lässt sich nur zu Hause entfernen", "the password can only be removed at home")))
 		return
 	}
 	err := s.cfg.change(func(cfg *Config) error {
