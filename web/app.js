@@ -170,12 +170,21 @@ function shipmentTag(m) {
   return s ? el('span', `tag ${s[2]}`, T(s[0], s[1])) : null;
 }
 
+/** The registered domain of an address, near enough: dkb.de for emails.dkb.de, shop.co.uk for news.shop.co.uk. */
+function senderDomain(addr = '') {
+  const labels = addr.toLowerCase().split('@').pop().split('.');
+  const n = labels.length >= 3 && labels.at(-1).length === 2 && ['co', 'com', 'or', 'ac', 'gv', 'net', 'org', 'ne'].includes(labels.at(-2)) ? 3 : 2;
+  return labels.slice(-n).join('.');
+}
+
 /**
  * MailList: a list with a box for each mail, the text beneath on a click, and a row of buttons
  * below acting on the ones ticked.
  */
 class MailList {
-  constructor(list, actions, buttons) {
+  constructor(list, actions, buttons, { byDomain = false } = {}) {
+    // byDomain: ticking or unticking a mail does the same to every mail from its sender's domain.
+    this.byDomain = byDomain;
     this.list = list;
     this.actions = actions;
     // [{ label, className, run(ids, list, rest) }]: rest are the mails not ticked; a button with
@@ -209,7 +218,15 @@ class MailList {
     box.checked = checked;
     box.setAttribute('aria-label', m.subject);
     box.addEventListener('click', (e) => e.stopPropagation());
-    box.addEventListener('change', () => this.renderActions());
+    box.addEventListener('change', () => {
+      if (this.byDomain) {
+        const d = senderDomain(m.fromAddr);
+        for (const [id, other] of this.mails) {
+          if (id !== m.id && senderDomain(other.fromAddr) === d) this.boxes.get(id).checked = box.checked;
+        }
+      }
+      this.renderActions();
+    });
     this.boxes.set(m.id, box);
     const tags = el('span', 'tags',
       m.marked === 'spam' || (m.spam && m.marked !== 'ham') ? el('span', 'tag spam', 'spam') : null,
@@ -487,14 +504,14 @@ const junkList = new MailList($('junk-list'), $('junk-actions'), [{
   decide: true,
   label: (n, rest) => T(`${n} zurück in den Posteingang, ${rest} bleiben Spam`, `${n} back to the inbox, ${rest} stay spam`),
   run: (ids, list, rest) => decideSpam(rest, ids, list),
-}]);
-const junkSpamList = new MailList($('junk-spam-list'), $('junk-spam-actions'), [backButton]);
+}], { byDomain: true });
+const junkSpamList = new MailList($('junk-spam-list'), $('junk-spam-actions'), [backButton], { byDomain: true });
 const spamList = new MailList($('spam-list'), $('spam-actions'), [{
   decide: true,
   className: 'danger',
   label: (n, rest) => T(`${n} in den Spam-Ordner, ${rest} kein Spam`, `${n} to the junk folder, ${rest} not spam`),
   run: (ids, list, rest) => decideSpam(ids, rest, list),
-}]);
+}], { byDomain: true });
 loaders.spam = async () => {
   try {
     const junk = mine((await api('GET', '/api/junk/ham')).mails);

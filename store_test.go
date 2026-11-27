@@ -63,7 +63,8 @@ func TestExpired(t *testing.T) {
 	}
 }
 
-// Taught of one mail, its sender's other mails known follow.
+// Taught of one mail, its sender's other mails known follow — as not spam, its domain's too; as
+// spam, only the address.
 func TestTeachSender(t *testing.T) {
 	st, _ := openStore(t.TempDir())
 	st.Add([]*Mail{
@@ -75,10 +76,16 @@ func TestTeachSender(t *testing.T) {
 	if err := st.Teach(m, false); err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[string]bool{"1": false, "2": false, "3": true} {
+	for id, want := range map[string]bool{"1": false, "2": false, "3": false} {
 		if got, _ := st.Get(id); got.IsSpam() != want {
 			t.Errorf("%s spam %v, want %v", id, got.IsSpam(), want)
 		}
+	}
+	st.Add([]*Mail{{ID: "4", FromAddr: "a@junk.example"}, {ID: "5", FromAddr: "b@junk.example"}})
+	m4, _ := st.Get("4")
+	st.Teach(m4, true)
+	if m5, _ := st.Get("5"); m5.IsSpam() {
+		t.Error("spam taught spread to the domain")
 	}
 }
 
@@ -122,5 +129,26 @@ func TestRules(t *testing.T) {
 	again, _ := openStore(dir)
 	if m, _ := again.Get("5"); m.IsSpam() {
 		t.Error("not relearned")
+	}
+}
+
+// An address taught as not spam vouches for its domain — not at a mail provider or a marketplace,
+// and never against an address taught as spam.
+func TestVouch(t *testing.T) {
+	for addr, want := range map[string]string{
+		"kundeninformation@emails.dkb.de": "dkb.de", "a@news.shop.co.uk": "shop.co.uk", "x@gmail.com": "",
+		"fa69@members.ebay.de": "", "nobody": "",
+	} {
+		if got := vouchDomain(addr); got != want {
+			t.Errorf("vouchDomain(%q) = %q, want %q", addr, got, want)
+		}
+	}
+	l := Learned{Senders: map[string]string{"kundeninformation@emails.dkb.de": "ham", "friend@gmail.com": "ham", "bad@dkb.de": "spam"}}
+	for _, c := range []struct {
+		addr, want string
+	}{{"info@dkb.de", "ham"}, {"news@ihre.dkb.de", "ham"}, {"bad@dkb.de", "spam"}, {"stranger@gmail.com", ""}, {"x@dkb-login.de", ""}} {
+		if got := l.Verdict(Mail{FromAddr: c.addr}); got != c.want {
+			t.Errorf("%s: %q, want %q", c.addr, got, c.want)
+		}
 	}
 }

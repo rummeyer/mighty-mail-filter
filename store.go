@@ -411,6 +411,7 @@ func (s *Store) Teach(m Mail, spam bool) error {
 			}
 		}
 	}
+	s.relearn() // the sender's domain, for not spam
 	if err := s.saveIndex(); err != nil {
 		return err
 	}
@@ -498,7 +499,9 @@ func matches(key string, m Mail) bool {
 }
 
 // Verdict is what was taught of the mail's sender: "spam", "ham" or "". The address taught wins;
-// else a domain or name, not spam before spam.
+// else a domain or name, not spam before spam; else an address taught as not spam vouches for
+// its whole domain (dkb.de for emails.dkb.de) — not where anyone can have an address, a mail
+// provider's or a marketplace's.
 func (l Learned) Verdict(m Mail) string {
 	if v := l.Senders[strings.ToLower(m.FromAddr)]; v != "" {
 		return v
@@ -511,7 +514,55 @@ func (l Learned) Verdict(m Mail) string {
 			}
 		}
 	}
-	return found
+	if found != "" {
+		return found
+	}
+	if base := vouchDomain(m.FromAddr); base != "" {
+		for key, v := range l.Senders {
+			if v == "ham" && strings.Contains(key, "@") && !strings.HasPrefix(key, "@") && vouchDomain(key) == base {
+				return "ham"
+			}
+		}
+	}
+	return ""
+}
+
+// openDomains are the domains anyone can have an address at: one of them taught says nothing of the
+// others.
+var openDomains = map[string]bool{
+	"gmail.com": true, "googlemail.com": true, "gmx.de": true, "gmx.net": true, "gmx.at": true, "gmx.ch": true,
+	"web.de": true, "t-online.de": true, "freenet.de": true, "mail.de": true, "posteo.de": true, "arcor.de": true,
+	"outlook.com": true, "outlook.de": true, "hotmail.com": true, "hotmail.de": true, "live.com": true, "live.de": true,
+	"msn.com": true, "yahoo.com": true, "yahoo.de": true, "icloud.com": true, "me.com": true, "mac.com": true,
+	"aol.com": true, "aol.de": true, "proton.me": true, "protonmail.com": true, "gmx.com": true, "mail.com": true,
+	"yandex.com": true, "yandex.ru": true, "mail.ru": true, "zoho.com": true,
+}
+
+// vouchDomain is the domain an address taught as not spam vouches for: its registered domain
+// (dkb.de for emails.dkb.de, shop.co.uk for news.shop.co.uk); "" where anyone has an address.
+func vouchDomain(addr string) string {
+	at := strings.LastIndex(addr, "@")
+	if at < 0 {
+		return ""
+	}
+	domain := strings.ToLower(strings.TrimSuffix(addr[at+1:], ">"))
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 || labels[0] == "members" {
+		return ""
+	}
+	n := 2
+	if second := labels[len(labels)-2]; len(labels) >= 3 && len(labels[len(labels)-1]) == 2 &&
+		(second == "co" || second == "com" || second == "or" || second == "ac" || second == "gv" || second == "net" || second == "org" || second == "ne") {
+		n = 3 // co.uk, com.au, or.at
+	}
+	if n > len(labels) {
+		n = len(labels)
+	}
+	base := strings.Join(labels[len(labels)-n:], ".")
+	if openDomains[base] || openDomains[domain] {
+		return ""
+	}
+	return base
 }
 
 // Rule teaches a sender, a domain or a name as always spam or always not, and marks every mail
@@ -532,6 +583,7 @@ func (s *Store) Rule(text string, spam bool) (int, error) {
 			n++
 		}
 	}
+	n += s.relearn()
 	if err := s.saveIndex(); err != nil {
 		return 0, err
 	}
