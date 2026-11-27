@@ -2,7 +2,7 @@
 # the page never shows the passwords or the key again. Keep this file readable by you only.
 
 web:
-  # Where the page is served. It answers the home network only, always with a login.
+  # Where the page is served. It answers the home network only; with a password, always with a login.
   listen: ":8596"
 
 anthropic:

@@ -76,24 +76,23 @@ func TestPasswordLogin(t *testing.T) {
 	s := testServer(t)
 	h := s.routes()
 	home := "10.0.1.2:1000"
-	// No password set: nobody gets in, at home neither, and the page cannot set one.
-	if w := do(h, "GET", "/api/status", "", home); w.Code != 401 {
+	// No password set: at home, straight in.
+	if w := do(h, "GET", "/api/status", "", home); w.Code != 200 {
 		t.Errorf("without a password: %d", w.Code)
-	}
-	if w := do(h, "GET", "/", "", home); w.Code != 302 {
-		t.Errorf("page without a password: %d", w.Code)
-	}
-	if w := do(h, "PUT", "/api/settings", `{"password":"a long enough secret"}`, home); w.Code != 401 {
-		t.Errorf("setting the first password from the page: %d", w.Code)
-	}
-	if w := do(h, "POST", "/api/login", `{"password":""}`, home); w.Code != 503 {
-		t.Errorf("login without a password set: %d", w.Code)
 	}
 	if err := setPassword(s.cfg, "short"); err == nil {
 		t.Error("short password taken")
 	}
-	if err := setPassword(s.cfg, "a long enough secret"); err != nil {
-		t.Fatal(err)
+	if w := do(h, "PUT", "/api/settings", `{"password":"short"}`, home); w.Code != 400 {
+		t.Errorf("short password: %d", w.Code)
+	}
+	// Set on the page: whoever set it stays in, everyone else is asked.
+	w := do(h, "PUT", "/api/settings", `{"password":"a long enough secret"}`, home)
+	if w.Code != 200 || len(w.Result().Cookies()) == 0 {
+		t.Fatalf("set password: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/api/status", "", home, w.Result().Cookies()[0]); w.Code != 200 {
+		t.Errorf("who set it: %d", w.Code)
 	}
 	if w := do(h, "GET", "/api/status", "", home); w.Code != 401 {
 		t.Errorf("with a password, at home too: %d", w.Code)
@@ -106,7 +105,7 @@ func TestPasswordLogin(t *testing.T) {
 	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.9:1"); w.Code != 429 {
 		t.Errorf("locked after five: %d", w.Code)
 	}
-	w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.10:1")
+	w = do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.10:1")
 	if w.Code != 200 {
 		t.Fatalf("login: %d", w.Code)
 	}

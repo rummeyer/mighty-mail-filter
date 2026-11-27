@@ -510,7 +510,11 @@ loaders.settings = async () => {
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('web-password').value = '';
-  $('access-note').textContent = T('Die Seite antwortet nur im Heimnetz, und immer erst nach der Anmeldung.', 'The page answers the home network only, and always after a login.');
+  $('access-note').textContent = settings.hasPassword
+    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort. Hier lässt es sich ändern.', 'The page answers the home network only and always asks for the password. It can be changed here.')
+    : T('Die Seite antwortet nur im Heimnetz, noch ohne Passwort. Ist eines gesetzt, fragt sie immer danach.', 'The page answers the home network only, no password yet. Once one is set, it always asks for it.');
+  $('password-de').textContent = settings.hasPassword ? 'Neues Passwort' : 'Passwort setzen';
+  $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
 };
 
 $('account-add').addEventListener('click', () => $('accounts').append(accountCard()));
@@ -532,6 +536,7 @@ $('settings').addEventListener('submit', async (e) => {
     toast(T('Gespeichert', 'Saved'));
     loaders.settings();
     refreshStatus();
+    showLogout();
   } catch (err) { toast(err.message, true); }
 });
 
@@ -557,7 +562,8 @@ async function refreshStatus() {
 }
 
 // Logout only where there is a login.
-api('GET', '/api/session').then((s) => { $('logout').hidden = !s.required; }).catch(() => {});
+const showLogout = () => api('GET', '/api/session').then((s) => { $('logout').hidden = !s.set; }).catch(() => {});
+showLogout();
 $('logout').addEventListener('click', async () => {
   await api('POST', '/api/logout');
   location.href = '/login';

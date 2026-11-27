@@ -128,15 +128,15 @@ func atHome(ip net.IP) bool {
 	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
-// allowed says whether the request gets in, at home already: logged in, always. Without a
-// password set nobody does — it is set with --set-password, on the machine itself.
+// allowed says whether the request gets in, at home already: without a password set, yes;
+// with one, once logged in.
 func (s *server) allowed(r *http.Request) (bool, error) {
 	cfg, err := s.cfg.read()
 	if err != nil {
 		return false, err
 	}
 	if cfg.Web.Password == "" {
-		return false, nil
+		return true, nil
 	}
 	return s.loggedIn(r), nil
 }
@@ -242,7 +242,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cfg.Web.Password == "" {
-		fail(w, http.StatusServiceUnavailable, errors.New(say(r, "noch kein Passwort gesetzt", "no password set yet")))
+		reply(w, map[string]bool{"ok": true})
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(cfg.Web.Password), []byte(in.Password)) != nil {
@@ -251,20 +251,30 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, errors.New(say(r, "Passwort falsch", "wrong password")))
 		return
 	}
-	token, err := newToken()
-	if err != nil {
+	s.mu.Lock()
+	delete(s.failures, ip)
+	s.mu.Unlock()
+	if err := s.startSession(w, r); err != nil {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
+	reply(w, map[string]bool{"ok": true})
+}
+
+// startSession logs the asker in: after the password, or after setting it on the page.
+func (s *server) startSession(w http.ResponseWriter, r *http.Request) error {
+	token, err := newToken()
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	s.sessions[token] = time.Now().Add(sessionFor)
-	delete(s.failures, ip)
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: token, Path: "/", MaxAge: int(sessionFor.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 	})
-	reply(w, map[string]bool{"ok": true})
+	return nil
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
@@ -536,6 +546,14 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
+	}
+	if in.Password != "" {
+		// Whoever set it stays logged in; everyone else is asked for it from now on.
+		if err := s.startSession(w, r); err != nil {
+			fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		s.filter.log.Printf("page password set from %s", clientIP(r))
 	}
 	s.filter.log.Println("settings saved")
 	s.filter.Wake()
