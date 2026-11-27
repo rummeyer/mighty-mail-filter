@@ -101,7 +101,7 @@ Then open `http://<host>:8596` and fill in **Settings**:
   fortieth of Opus 5.5's price, and enough to sort and search; Sonnet 5.5 and
   Opus 5.5 are there to choose. Without a key the mail is
   only read and listed.
-- **Fetching & automatic:** how often and how far back; whether spam is moved
+- **Processing:** how often and how far back; whether spam is moved
   and expired coupons deleted on their own, or only listed. Spam is moved on
   its own only when at most two weeks old; older mail, read in later, waits
   under *Spam* to be looked through.
