@@ -871,8 +871,9 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
         });
         return el('label', 'check', box, f.name + (f.trash ? T(' (Papierkorb)', ' (trash)') : f.junk ? T(' (Spam)', ' (junk)') : ''));
       }));
-      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}. Ordner wählen, dann unten speichern.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}. Choose the folders, then save below.`);
-      unsaved();
+      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}.`);
+      // Connecting changes nothing: unsaved only once a folder is ticked or unticked (its change
+      // bubbles to the settings form like any other).
       showEmpty();
     } catch (e) {
       status.textContent = e.message;
