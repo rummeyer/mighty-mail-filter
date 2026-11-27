@@ -243,9 +243,12 @@ function pinBars() {
     if (pin) {
       bar.classList.add('pinned');
       list.spacer.style.height = `${h}px`;
-      bar.style.left = `${wide.left}px`;
-      bar.style.width = `${wide.width}px`;
-      bar.style.top = `${seenBottom - h}px`;
+      // Where: at the bottom, by Safari itself — it moves what is fixed to the bottom along with
+      // its toolbars; a place worked out here lagged behind them.
+      // In the page's own pixels: under a zoom the measured ones are scaled.
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      bar.style.left = `${wide.left / z}px`;
+      bar.style.width = `${wide.width / z}px`;
     } else {
       list.unpin();
     }
@@ -288,7 +291,7 @@ class MailList {
   unpin() {
     if (!this.spacer) return;
     this.actions.classList.remove('pinned');
-    this.actions.style.left = this.actions.style.width = this.actions.style.top = '';
+    this.actions.style.left = this.actions.style.width = '';
     this.spacer.style.height = '0';
   }
 

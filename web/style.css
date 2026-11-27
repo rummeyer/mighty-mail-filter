@@ -345,7 +345,7 @@ input:disabled { cursor: not-allowed; }
 /* iPad and iPhone: the bar pinned by script to the bottom seen, not by sticky. */
 @supports (-webkit-touch-callout: none) {
   .actions.sticky { position: static; }
-  .actions.sticky.pinned { position: fixed; z-index: 5; margin: 0; box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.08); }
+  .actions.sticky.pinned { position: fixed; bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 5; margin: 0; box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.08); }
 }
 
 /* A mailbox card's buttons, side by side at its foot: connect, and empty its trash. */
