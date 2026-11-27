@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anmelden · mighty-mail-filter</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' fill='%232e2e2e'/><rect x='2' y='4' width='12' height='8' fill='%23fbfbfa'/><rect x='3' y='5' width='2' height='1' fill='%232e2e2e'/><rect x='5' y='6' width='2' height='1' fill='%232e2e2e'/><rect x='7' y='7' width='2' height='1' fill='%232e2e2e'/><rect x='9' y='6' width='2' height='1' fill='%232e2e2e'/><rect x='11' y='5' width='2' height='1' fill='%232e2e2e'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
+  <script src="theme.js"></script>
+</head>
+<body>
+  <main class="login">
+    <div class="switch-row">
+      <span class="lang-switch"><a href="?lang=de" hreflang="de" data-lang-link="de">DE</a><span class="sep">|</span><a href="?lang=en" hreflang="en" data-lang-link="en">EN</a></span>
+    </div>
+    <header class="masthead">
+      <h1>mighty-mail-filter</h1>
+      <p class="tagline"><span lang="de">Spam, Gutscheine &amp; Suche mit KI</span><span lang="en">Spam, coupons &amp; search with AI</span></p>
+    </header>
+    <form id="login" class="login-form">
+      <h2><span lang="de">Anmelden</span><span lang="en">Login</span></h2>
+      <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="password" autocomplete="current-password" required></label>
+      <p id="error" class="error" hidden></p>
+      <div class="actions"><button type="submit" class="strong"><span lang="de">Anmelden</span><span lang="en">Login</span></button></div>
+    </form>
+  </main>
+  <script src="login.js"></script>
+</body>
+</html>

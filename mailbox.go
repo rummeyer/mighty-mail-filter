@@ -1,0 +1,429 @@
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"mime"
+	"mime/quotedprintable"
+	"net"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-imap"
+	"github.com/emersion/go-imap/client"
+	"github.com/emersion/go-message/charset"
+)
+
+// The mailboxes, by IMAP: their folders listed, a folder's mails read — the header and the
+// beginning of the text, never more — and mails moved to the trash or the junk folder. Nothing
+// is ever erased here: deleting is moving to the trash, as a mail program does.
+
+// snippetBytes is how much of a mail's text is read: enough to tell what it is.
+const snippetBytes = 6000
+
+// snippetRunes is how much of it is kept, as plain text.
+const snippetRunes = 1500
+
+func init() { imap.CharsetReader = charset.Reader }
+
+var wordDecoder = &mime.WordDecoder{CharsetReader: charset.Reader}
+
+// decodeHeader is a header's text with its =?utf-8?…?= words decoded.
+func decodeHeader(s string) string {
+	if out, err := wordDecoder.DecodeHeader(s); err == nil {
+		return out
+	}
+	return s
+}
+
+// imapTLS is the TLS the mailboxes are reached with: the system's roots; a test's own.
+var imapTLS *tls.Config
+
+// dial logs in to a mailbox.
+func dial(a Account) (*client.Client, error) {
+	addr := net.JoinHostPort(a.Host, strconv.Itoa(a.port()))
+	c, err := client.DialWithDialerTLS(&net.Dialer{Timeout: 20 * time.Second}, addr, imapTLS)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", a.Name, err)
+	}
+	c.Timeout = 2 * time.Minute
+	if err := c.Login(a.User, a.Password); err != nil {
+		c.Logout()
+		return nil, fmt.Errorf("%s: login: %w", a.Name, err)
+	}
+	return c, nil
+}
+
+// FolderInfo is a folder of a mailbox, and what the server marks it as.
+type FolderInfo struct {
+	Name  string `json:"name"`
+	Trash bool   `json:"trash,omitempty"`
+	Junk  bool   `json:"junk,omitempty"`
+}
+
+// listFolders are a mailbox's folders, sorted, INBOX first.
+func listFolders(c *client.Client) ([]FolderInfo, error) {
+	ch := make(chan *imap.MailboxInfo, 20)
+	done := make(chan error, 1)
+	go func() { done <- c.List("", "*", ch) }()
+	var out []FolderInfo
+	for info := range ch {
+		if hasAttr(info.Attributes, imap.NoSelectAttr) {
+			continue
+		}
+		out = append(out, FolderInfo{
+			Name:  info.Name,
+			Trash: hasAttr(info.Attributes, imap.TrashAttr),
+			Junk:  hasAttr(info.Attributes, imap.JunkAttr),
+		})
+	}
+	if err := <-done; err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if (out[i].Name == "INBOX") != (out[j].Name == "INBOX") {
+			return out[i].Name == "INBOX"
+		}
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out, nil
+}
+
+func hasAttr(attrs []string, want string) bool {
+	for _, a := range attrs {
+		if strings.EqualFold(a, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// Names folders often go by, where the server does not mark them.
+var (
+	trashNames = []string{"Trash", "Deleted Messages", "Deleted Items", "Papierkorb", "Gelöschte Objekte", "Gelöschte Elemente", "INBOX.Trash", "[Gmail]/Trash", "[Gmail]/Papierkorb"}
+	junkNames  = []string{"Junk", "Spam", "Junk E-mail", "Junk-E-Mail", "INBOX.Junk", "INBOX.Spam", "[Gmail]/Spam"}
+)
+
+// special is the account's trash or junk folder: as set, else as the server marks it, else by
+// its usual names.
+func special(a Account, folders []FolderInfo, junk bool) (string, error) {
+	set, names, what := a.Trash, trashNames, "trash"
+	if junk {
+		set, names, what = a.Junk, junkNames, "junk"
+	}
+	if set != "" {
+		return set, nil
+	}
+	for _, f := range folders {
+		if (junk && f.Junk) || (!junk && f.Trash) {
+			return f.Name, nil
+		}
+	}
+	for _, name := range names {
+		for _, f := range folders {
+			if strings.EqualFold(f.Name, name) {
+				return f.Name, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%s: no %s folder found — set it in the settings", a.Name, what)
+}
+
+// syncAccount reads the account's folders: new mails since `since` added, those gone dropped.
+// It says how many mails were new.
+func syncAccount(a Account, st *Store, since time.Time) (int, error) {
+	c, err := dial(a)
+	if err != nil {
+		return 0, err
+	}
+	defer c.Logout()
+	added := 0
+	var errs []error
+	for _, folder := range a.folders() {
+		n, err := syncFolder(c, a, folder, st, since)
+		added += n
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, folder, err))
+		}
+	}
+	return added, errors.Join(errs...)
+}
+
+func syncFolder(c *client.Client, a Account, folder string, st *Store, since time.Time) (int, error) {
+	status, err := c.Select(folder, true)
+	if err != nil {
+		return 0, err
+	}
+	st.SetFolder(a.Name, folder, folderState{UIDValidity: status.UidValidity, Synced: time.Now()})
+	criteria := imap.NewSearchCriteria()
+	criteria.Since = since
+	uids, err := c.UidSearch(criteria)
+	if err != nil {
+		return 0, err
+	}
+	present := map[uint32]bool{}
+	for _, uid := range uids {
+		present[uid] = true
+	}
+	st.Keep(a.Name, folder, present)
+	known := st.UIDs(a.Name, folder)
+	var fresh []uint32
+	for _, uid := range uids {
+		if !known[uid] {
+			fresh = append(fresh, uid)
+		}
+	}
+	// The newest first: a long first read shows the latest mail soonest.
+	sort.Slice(fresh, func(i, j int) bool { return fresh[i] > fresh[j] })
+	added := 0
+	for start := 0; start < len(fresh); start += 50 {
+		chunk := fresh[start:min(start+50, len(fresh))]
+		mails, err := fetchMails(c, a.Name, folder, status.UidValidity, chunk)
+		if err != nil {
+			return added, err
+		}
+		st.Add(mails)
+		added += len(mails)
+		if err := st.Save(); err != nil {
+			return added, err
+		}
+	}
+	return added, nil
+}
+
+// textPart is the part of a mail its text is read from: the first plain text, else HTML.
+type textPart struct {
+	path     string
+	html     bool
+	encoding string
+	charset  string
+}
+
+func findText(bs *imap.BodyStructure) (textPart, bool) {
+	var plain, htm *textPart
+	bs.Walk(func(path []int, part *imap.BodyStructure) bool {
+		if part.MIMEType != "text" || strings.EqualFold(part.Disposition, "attachment") {
+			return true
+		}
+		p := textPart{path: joinPath(path), encoding: strings.ToLower(part.Encoding), charset: part.Params["charset"]}
+		switch strings.ToLower(part.MIMESubType) {
+		case "plain":
+			if plain == nil {
+				plain = &p
+			}
+		case "html":
+			if htm == nil {
+				p.html = true
+				htm = &p
+			}
+		}
+		return true
+	})
+	if plain != nil {
+		return *plain, true
+	}
+	if htm != nil {
+		return *htm, true
+	}
+	return textPart{}, false
+}
+
+func joinPath(path []int) string {
+	parts := make([]string, len(path))
+	for i, n := range path {
+		parts[i] = strconv.Itoa(n)
+	}
+	return strings.Join(parts, ".")
+}
+
+func splitPath(s string) []int {
+	var out []int
+	for _, p := range strings.Split(s, ".") {
+		n, _ := strconv.Atoi(p)
+		out = append(out, n)
+	}
+	return out
+}
+
+// fetchMails reads mails' headers, then the beginning of their text, part by part.
+func fetchMails(c *client.Client, account, folder string, validity uint32, uids []uint32) ([]*Mail, error) {
+	set := new(imap.SeqSet)
+	set.AddNum(uids...)
+	ch := make(chan *imap.Message, len(uids))
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchEnvelope, imap.FetchFlags, imap.FetchBodyStructure}, ch); err != nil {
+		return nil, err
+	}
+	byUID := map[uint32]*Mail{}
+	parts := map[string][]uint32{} // the text's part → the mails it is in
+	texts := map[uint32]textPart{}
+	var mails []*Mail
+	for msg := range ch {
+		if msg.Envelope == nil {
+			continue
+		}
+		m := mailOf(msg, account, folder, validity)
+		byUID[msg.Uid] = m
+		mails = append(mails, m)
+		if msg.BodyStructure != nil {
+			if p, ok := findText(msg.BodyStructure); ok {
+				texts[msg.Uid] = p
+				parts[p.path] = append(parts[p.path], msg.Uid)
+			}
+		}
+	}
+	for path, list := range parts {
+		section := &imap.BodySectionName{BodyPartName: imap.BodyPartName{Path: splitPath(path)}, Peek: true, Partial: []int{0, snippetBytes}}
+		set := new(imap.SeqSet)
+		set.AddNum(list...)
+		ch := make(chan *imap.Message, len(list))
+		if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, section.FetchItem()}, ch); err != nil {
+			return nil, err
+		}
+		for msg := range ch {
+			m, ok := byUID[msg.Uid]
+			if !ok {
+				continue
+			}
+			for _, lit := range msg.Body {
+				if lit == nil {
+					continue
+				}
+				raw, _ := io.ReadAll(lit)
+				m.Snippet = cut(plainText(raw, texts[msg.Uid]), snippetRunes)
+				break
+			}
+		}
+	}
+	return mails, nil
+}
+
+func mailOf(msg *imap.Message, account, folder string, validity uint32) *Mail {
+	env := msg.Envelope
+	m := &Mail{
+		ID: mailID(account, folder, validity, msg.Uid), Account: account, Folder: folder, UIDValidity: validity, UID: msg.Uid,
+		Subject: strings.TrimSpace(decodeHeader(env.Subject)), Date: env.Date,
+	}
+	if len(env.From) > 0 {
+		f := env.From[0]
+		m.FromAddr = strings.ToLower(f.Address())
+		m.From = strings.TrimSpace(decodeHeader(f.PersonalName))
+		if m.From == "" {
+			m.From = m.FromAddr
+		}
+	}
+	if len(env.To) > 0 {
+		m.To = strings.ToLower(env.To[0].Address())
+	}
+	for _, f := range msg.Flags {
+		if f == imap.SeenFlag {
+			m.Seen = true
+		}
+	}
+	if m.Date.IsZero() {
+		m.Date = time.Now()
+	}
+	return m
+}
+
+var (
+	reScript = regexp.MustCompile(`(?is)<(script|style|head)\b.*?</(script|style|head)>`)
+	reBreak  = regexp.MustCompile(`(?i)<(br|/p|/div|/tr|/li|/h[1-6])\b[^>]*>`)
+	reTag    = regexp.MustCompile(`(?s)<[^>]*>`)
+	reSpace  = regexp.MustCompile(`[ \t\r\f\v\x{00a0}\x{200b}\x{200c}\x{034f}]+`)
+	reLines  = regexp.MustCompile(`\n\s*\n+`)
+)
+
+// plainText is a part's beginning as plain text: its transfer encoding undone, its charset made
+// UTF-8, HTML made text.
+func plainText(raw []byte, p textPart) string {
+	data := raw
+	switch p.encoding {
+	case "base64":
+		clean := bytes.Map(func(r rune) rune {
+			if r == '\r' || r == '\n' || r == ' ' || r == '\t' {
+				return -1
+			}
+			return r
+		}, raw)
+		// Cut where it was: only whole groups of four decode.
+		clean = clean[:len(clean)/4*4]
+		if dec, err := base64.StdEncoding.DecodeString(string(clean)); err == nil {
+			data = dec
+		}
+	case "quoted-printable":
+		if dec, err := io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw))); err == nil || len(dec) > 0 {
+			data = dec
+		}
+	}
+	if p.charset != "" && !strings.EqualFold(p.charset, "utf-8") && !strings.EqualFold(p.charset, "us-ascii") {
+		if r, err := charset.Reader(p.charset, bytes.NewReader(data)); err == nil {
+			if dec, err := io.ReadAll(r); err == nil {
+				data = dec
+			}
+		}
+	}
+	text := strings.ToValidUTF8(string(data), "")
+	if p.html {
+		text = reScript.ReplaceAllString(text, " ")
+		text = reBreak.ReplaceAllString(text, "\n")
+		text = reTag.ReplaceAllString(text, " ")
+		text = html.UnescapeString(text)
+	}
+	text = reSpace.ReplaceAllString(text, " ")
+	text = strings.ReplaceAll(strings.ReplaceAll(text, " \n", "\n"), "\n ", "\n")
+	text = reLines.ReplaceAllString(text, "\n")
+	return strings.TrimSpace(text)
+}
+
+// moveMails moves mails of one folder to another: the trash, the junk folder or back.
+func moveMails(a Account, folder string, uids []uint32, dest string) error {
+	if len(uids) == 0 {
+		return nil
+	}
+	c, err := dial(a)
+	if err != nil {
+		return err
+	}
+	defer c.Logout()
+	if _, err := c.Select(folder, false); err != nil {
+		return err
+	}
+	set := new(imap.SeqSet)
+	set.AddNum(uids...)
+	if ok, _ := c.Support("MOVE"); ok {
+		// A server may say MOVE and refuse it: then as without it.
+		if err := c.UidMove(set, dest); err == nil {
+			return nil
+		}
+	}
+	// Without MOVE: copied and marked deleted, but not expunged — that would erase whatever else
+	// was marked deleted in the folder too. The mail program expunges it.
+	if err := c.UidCopy(set, dest); err != nil {
+		return err
+	}
+	return c.UidStore(set, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil)
+}
+
+// accountFolders are an account's folders, and its trash and junk as they would be used.
+func accountFolders(a Account) (folders []FolderInfo, trash, junk string, err error) {
+	c, err := dial(a)
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer c.Logout()
+	folders, err = listFolders(c)
+	if err != nil {
+		return nil, "", "", err
+	}
+	trash, _ = special(a, folders, false)
+	junk, _ = special(a, folders, true)
+	return folders, trash, junk, nil
+}

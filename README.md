@@ -1,0 +1,105 @@
+# mighty-mail-filter
+
+An intelligent mail filter with a web page, in Go. It reads your IMAP mailboxes,
+lets [Claude](https://www.anthropic.com/claude) tell spam, coupons and kinds of
+mail apart, learns from what you mark as spam, and answers questions about your
+mail in plain words — *"delete all shop newsletters older than three months"* —
+with a list to check before anything happens.
+
+![Search](docs/search.png)
+
+## What it does
+
+- **Several mailboxes, several folders.** Any IMAP account — iCloud, Gmail,
+  Outlook, your own server — each with the folders you choose. Read every few
+  minutes, so many days back. Only the header and the beginning of each mail's
+  text are kept, in a file beside the settings.
+- **Sorted by AI.** Every new mail is shown to Claude once: spam or not and why,
+  what kind of mail it is (newsletter, order, finance, travel …), and whether it
+  is a coupon — what for and until when.
+- **Search in words.** Ask as you would ask someone. The AI first narrows the
+  question down (accounts, folders, dates, sender, kind), then reads the
+  remaining mails a batch at a time; the matches show up as they are found, each
+  with why. Asked to delete or to mark as spam, the matches come ticked — you
+  look through them, untick what should stay, and press the button.
+- **Spam that learns.** Mark a mail as spam: it goes to the junk folder, the
+  mail becomes an example the AI is shown from then on, and its sender is spam
+  from now on. *Not spam* works the same way round, and moves a mail out of the
+  junk folder back to the inbox. Under *Learned* you see — and can forget —
+  everything it was taught.
+- **Coupons.** Vouchers, discount codes, limited-time deals, with their expiry
+  date, those running out soonest first. Delete the expired ones at once, or
+  let it happen on its own.
+- **Nothing is erased.** Deleting moves a mail to the account's trash; spam goes
+  to its junk folder. Both are found on their own (by the server's marks or
+  their usual names) or set per account.
+
+| Spam | Coupons |
+|---|---|
+| ![Spam](docs/spam.png) | ![Coupons](docs/coupons.png) |
+
+## Setup
+
+```sh
+go build -o mighty-mail-filter .
+./mighty-mail-filter --config config.yaml
+```
+
+Then open `http://<host>:8596` and fill in **Settings**:
+
+![Settings](docs/settings.png)
+
+- **Mailboxes:** server, user and password — an *app password* where the
+  provider asks for one (iCloud, Gmail, Outlook with two-factor login).
+  *Connect & load folders* checks the login and lets you tick the folders.
+- **AI:** an Anthropic API key from
+  [console.anthropic.com](https://console.anthropic.com), or the environment
+  variable `ANTHROPIC_API_KEY`. The model is Claude Opus 5.5 by default — the
+  most thorough; Sonnet 5.5 and Haiku 5.5 cost less. Without a key the mail is
+  only read and listed.
+- **Fetching & automatic:** how often and how far back; whether spam is moved
+  and expired coupons deleted on their own, or only listed.
+- **Access:** without a password the page answers the home network only
+  (loopback and private addresses, also behind a reverse proxy on the same
+  machine). With one — at least ten characters — it asks for it, from anywhere;
+  five wrong tries lock the address out for 15 minutes, doubling.
+
+Everything is kept in `config.yaml` (see [config.yaml.example](config.yaml.example)),
+readable by its owner only; the page never gets the passwords or the key back.
+Beside it: `mighty-mail-filter-index.json`, the mail known, and
+`mighty-mail-filter-learned.json`, what was taught.
+
+On a Raspberry Pi as a service: [mighty-mail-filter.service](mighty-mail-filter.service).
+
+## What goes to the AI
+
+For each mail: the sender, subject, date, folder and the beginning of the text
+(about 1,200 characters to sort it, 500 to answer a question). Never
+attachments, never the whole mail. The mails are passed as data, marked as such:
+whatever a mail says is never taken as an instruction. Answers come back as JSON
+to a fixed schema, so a mail cannot make the filter do something else.
+
+Sorting runs once per mail, 20 at a time, at low effort; a question reads at
+most the newest 1,500 mails left after narrowing down, 80 at a time. With Opus,
+a refusal by the API's safety checks falls back to another model rather than
+failing the batch.
+
+## Project structure
+
+| File | What |
+|---|---|
+| `main.go` | Start, the log |
+| `config.go` | `config.yaml`: mailboxes, key, model, schedule |
+| `store.go` | The mail known and what was learned, on disk |
+| `mailbox.go` | IMAP: folders, reading headers and text, moving |
+| `ai.go` | Claude: sorting, narrowing a question down, matching |
+| `filter.go` | The schedule, automatic actions, the search |
+| `server.go` | The page's API and login |
+| `web/` | The page: German and English, light and dark |
+
+The tests need no mailbox and no key: IMAP runs in memory, the AI is a fake
+server. `go test ./...`
+
+## License
+
+MIT — see [LICENSE](LICENSE).

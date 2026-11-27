@@ -1,0 +1,574 @@
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+
+// The language lang.js chose: T(de, en) is the text in it.
+const LANG = document.documentElement.dataset.lang === 'en' ? 'en' : 'de';
+const T = (de, en) => (LANG === 'en' ? en : de);
+const LOCALE = T('de-DE', 'en-GB');
+
+if (LANG === 'en') {
+  for (const name of ['title', 'placeholder', 'aria-label']) {
+    for (const node of document.querySelectorAll(`[data-en-${name}]`)) node.setAttribute(name, node.getAttribute(`data-en-${name}`));
+  }
+}
+
+/** Makes an element: el('li', 'row', child, 'text', …); falsy children are left out. Text is text. */
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  for (const child of children) {
+    if (child !== null && child !== undefined && child !== false && child !== '') node.append(child);
+  }
+  return node;
+}
+
+function button(text, className, onClick) {
+  const b = el('button', className, text);
+  b.type = 'button';
+  b.addEventListener('click', () => onClick(b));
+  return b;
+}
+
+function removeX(label, onClick) {
+  const b = button('×', 'link row-x', onClick);
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  return b;
+}
+
+/** Calls the API: JSON in and out; its error as the thrown message. */
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { 'X-Lang': LANG, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) location.href = '/login';
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+/** Asks text, yes or no: resolves true on yes. */
+function ask(text, { yes = 'OK', no = T('Abbrechen', 'Cancel') } = {}) {
+  const dialog = $('ask');
+  $('ask-text').textContent = text;
+  $('ask-yes').textContent = yes;
+  $('ask-no').textContent = no;
+  return new Promise((resolve) => {
+    const done = (answer) => {
+      dialog.removeEventListener('cancel', escape);
+      $('ask-yes').onclick = $('ask-no').onclick = null;
+      dialog.close();
+      resolve(answer);
+    };
+    const escape = (e) => { e.preventDefault(); done(false); };
+    dialog.addEventListener('cancel', escape);
+    $('ask-yes').onclick = () => done(true);
+    $('ask-no').onclick = () => done(false);
+    dialog.showModal();
+    $('ask-yes').focus();
+  });
+}
+
+/** A short notice at the bottom, gone after a while. */
+function toast(text, bad = false) {
+  const t = el('div', bad ? 'toast bad' : 'toast', text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), bad ? 7000 : 3500);
+}
+
+// ── Theme, as on rummeyer.com: auto → the other one → this one → auto ──
+
+function nextTheme(pref) {
+  const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const away = systemDark ? 'light' : 'dark';
+  if (pref === 'auto') return away;
+  if (pref === away) return systemDark ? 'dark' : 'light';
+  return 'auto';
+}
+function labelTheme() {
+  const pref = document.documentElement.dataset.themePref || 'auto';
+  const name = T({ light: 'Hell-Modus', dark: 'Dunkel-Modus', auto: 'System-Modus' }, { light: 'light mode', dark: 'dark mode', auto: 'system mode' })[pref];
+  $('theme').title = name;
+  $('theme').setAttribute('aria-label', name);
+}
+$('theme').addEventListener('click', () => {
+  const root = document.documentElement;
+  const next = nextTheme(root.dataset.themePref || 'auto');
+  root.dataset.themePref = next;
+  try {
+    if (next === 'auto') localStorage.removeItem('theme');
+    else localStorage.setItem('theme', next);
+  } catch { /* private window */ }
+  if (next === 'auto') delete root.dataset.theme;
+  else root.dataset.theme = next;
+  labelTheme();
+});
+labelTheme();
+
+// ── Tabs ──
+
+const loaders = {};
+function showTab() {
+  const name = (location.hash || '#search').slice(1);
+  const known = document.getElementById(`tab-${name}`) ? name : 'search';
+  for (const tab of document.querySelectorAll('.tab')) tab.hidden = tab.id !== `tab-${known}`;
+  for (const a of document.querySelectorAll('.tabs a')) a.classList.toggle('on', a.getAttribute('href') === `#${known}`);
+  loaders[known]?.();
+}
+window.addEventListener('hashchange', showTab);
+
+// ── A list of mails, the same in every tab ──
+
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: '2-digit' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+/** When, short: the time today, else the day. */
+function when(iso) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? timeFmt.format(d) : dateFmt.format(d);
+}
+
+function day(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return dateFmt.format(new Date(y, m - 1, d));
+}
+
+/** The coupon's tag: until when, red when past, yellow within three days. */
+function couponTag(m) {
+  if (!m.coupon) return null;
+  if (!m.couponExpires) return el('span', 'tag coupon', T('Gutschein', 'coupon'));
+  const [y, mo, d] = m.couponExpires.split('-').map(Number);
+  const left = (new Date(y, mo - 1, d + 1) - new Date()) / 86400000;
+  const cls = left <= 0 ? 'expired' : left <= 3 ? 'soon' : 'coupon';
+  const text = left <= 0 ? T(`abgelaufen ${day(m.couponExpires)}`, `expired ${day(m.couponExpires)}`) : T(`bis ${day(m.couponExpires)}`, `until ${day(m.couponExpires)}`);
+  return el('span', `tag ${cls}`, text);
+}
+
+/**
+ * MailList: a list with a box for each mail, the text beneath on a click, and a row of buttons
+ * below acting on the ones ticked.
+ */
+class MailList {
+  constructor(list, actions, buttons) {
+    this.list = list;
+    this.actions = actions;
+    this.buttons = buttons; // [{ label, className, run(ids, list) }]
+    this.mails = new Map();
+    this.boxes = new Map();
+  }
+
+  clear() {
+    this.list.replaceChildren();
+    this.mails.clear();
+    this.boxes.clear();
+    this.renderActions();
+  }
+
+  set(mails, { checked = false, empty } = {}) {
+    this.clear();
+    for (const m of mails) this.add(m, '', checked);
+    if (mails.length === 0 && empty) this.list.append(el('li', 'empty', empty));
+    this.renderActions();
+  }
+
+  add(m, why = '', checked = false) {
+    if (this.mails.has(m.id)) return;
+    this.list.querySelector('.empty')?.remove();
+    this.mails.set(m.id, m);
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = checked;
+    box.setAttribute('aria-label', m.subject);
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.addEventListener('change', () => this.renderActions());
+    this.boxes.set(m.id, box);
+    const tags = el('span', 'tags',
+      m.marked === 'spam' || (m.spam && m.marked !== 'ham') ? el('span', 'tag spam', 'spam') : null,
+      couponTag(m),
+      m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null);
+    const line = el('div', 'line', box, el('span', 'when', when(m.date)), el('span', 'who', m.from), el('span', 'what', m.subject || T('(kein Betreff)', '(no subject)')), tags);
+    line.title = `${m.from} <${m.fromAddr}>`;
+    const li = el('li', m.seen ? 'seen' : '', line);
+    const note = why || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
+    if (note) li.append(el('div', 'why', note));
+    let open = null;
+    line.addEventListener('click', () => {
+      if (open) {
+        open.remove();
+        open = null;
+        return;
+      }
+      open = el('div', '', el('div', 'text', m.snippet || T('(kein Text)', '(no text)')),
+        el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)}`));
+      li.append(open);
+    });
+    this.list.append(li);
+    this.renderActions();
+  }
+
+  remove(ids) {
+    for (const id of ids) {
+      const box = this.boxes.get(id);
+      box?.closest('li')?.remove();
+      this.boxes.delete(id);
+      this.mails.delete(id);
+    }
+    this.renderActions();
+  }
+
+  ticked() { return [...this.boxes].filter(([, b]) => b.checked).map(([id]) => id); }
+
+  renderActions() {
+    if (!this.actions) return;
+    const n = this.ticked().length;
+    this.actions.hidden = this.mails.size === 0;
+    const all = this.mails.size > 0 && n === this.mails.size;
+    const toggle = button(all ? T('Keine', 'None') : T('Alle', 'All'), '', () => {
+      for (const b of this.boxes.values()) b.checked = !all;
+      this.renderActions();
+    });
+    const count = el('span', 'note grow', T(`${n} von ${this.mails.size} ausgewählt`, `${n} of ${this.mails.size} selected`));
+    const buttons = this.buttons.map(({ label, className, run }) => {
+      const b = button(label, className || '', async () => {
+        const ids = this.ticked();
+        if (ids.length === 0) return;
+        b.disabled = true;
+        try {
+          await run(ids, this);
+        } catch (e) {
+          toast(e.message, true);
+        } finally {
+          b.disabled = false;
+        }
+      });
+      b.disabled = n === 0;
+      return b;
+    });
+    this.actions.replaceChildren(toggle, count, ...buttons);
+  }
+}
+
+/** Moves the mails to the trash, after asking. */
+async function deleteMails(ids, list) {
+  if (!await ask(T(`${ids.length} Mail(s) in den Papierkorb verschieben?`, `Move ${ids.length} mail(s) to the trash?`), { yes: T('Löschen', 'Delete') })) return;
+  const res = await api('POST', '/api/mails/delete', { ids });
+  list.remove(ids);
+  toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`));
+  refreshCounts();
+}
+
+/** Teaches the mails as spam (moving them to the junk folder) or not. */
+async function markSpam(ids, list, spam) {
+  const res = await api('POST', '/api/mails/spam', { ids, spam });
+  if (spam) list.remove(ids);
+  toast(spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`));
+  refreshCounts();
+}
+
+const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
+const spamButton = { label: T('Spam', 'Spam'), run: (ids, list) => markSpam(ids, list, true) };
+const hamButton = { label: T('Kein Spam', 'Not spam'), run: async (ids, list) => { await markSpam(ids, list, false); if (list === spamList) list.remove(ids); } };
+
+// ── Search: the question, the plan, the matches as they come ──
+
+const results = new MailList($('results'), $('results-actions'), [hamButton, spamButton, deleteButton]);
+let asking = null;
+
+const examples = T(
+  ['Newsletter älter als 3 Monate löschen', 'Rechnungen von Amazon dieses Jahr', 'Abgelaufene Gutscheine', 'Mails von Banken, die nach Phishing aussehen', 'Versandbestätigungen älter als 2 Wochen löschen'],
+  ['Delete newsletters older than 3 months', 'Amazon invoices this year', 'Expired coupons', 'Mails from banks that look like phishing', 'Delete shipping notices older than 2 weeks'],
+);
+for (const text of examples) {
+  $('examples').append(button(text, '', () => { $('question').value = text; $('question').focus(); }));
+}
+$('question').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('ask-form').requestSubmit();
+});
+
+function describePlan(p) {
+  const action = { list: T('Anzeigen', 'Show'), delete: T('Löschen', 'Delete'), spam: T('Als Spam markieren', 'Mark as spam') }[p.action] || p.action;
+  return el('div', '', el('span', 'what', `${action}: `), p.summary);
+}
+
+$('ask-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = $('question').value.trim();
+  if (!question || asking) return;
+  results.clear();
+  $('plan').hidden = true;
+  $('progress').hidden = true;
+  $('ask-note').textContent = T('Die KI überlegt …', 'The AI is thinking …');
+  $('ask-go').disabled = true;
+  $('ask-stop').hidden = false;
+  asking = new AbortController();
+  let plan = null;
+  let matched = 0;
+  try {
+    const res = await fetch('/api/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lang': LANG },
+      body: JSON.stringify({ question }),
+      signal: asking.signal,
+    });
+    if (res.status === 401) location.href = '/login';
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffered = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffered += decoder.decode(value, { stream: true });
+      const lines = buffered.split('\n');
+      buffered = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === 'plan') {
+          plan = ev.plan;
+          $('plan').replaceChildren(describePlan(plan));
+          $('plan').hidden = false;
+        } else if (ev.type === 'progress') {
+          $('progress').hidden = false;
+          $('progress').firstElementChild.style.width = `${ev.total ? (100 * ev.done) / ev.total : 100}%`;
+          $('ask-note').textContent = T(`${ev.done} von ${ev.total} Mails gelesen, ${matched} gefunden`, `${ev.done} of ${ev.total} mails read, ${matched} found`);
+        } else if (ev.type === 'match') {
+          matched++;
+          // Asked to delete or mark: everything found ticked, to be looked through.
+          results.add(ev.mail, ev.why, plan && plan.action !== 'list');
+        } else if (ev.type === 'done') {
+          $('progress').hidden = true;
+          let note = T(`${ev.matches} gefunden`, `${ev.matches} found`);
+          if (ev.capped) note += T(' — nur die neuesten 1500 Mails gelesen, bitte enger fragen', ' — only the newest 1500 mails read, please narrow it down');
+          $('ask-note').textContent = note;
+          if (ev.matches === 0) results.list.append(el('li', 'empty', T('Nichts gefunden.', 'Nothing found.')));
+        } else if (ev.type === 'error') {
+          throw new Error(ev.error);
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      $('ask-note').textContent = '';
+      toast(err.message, true);
+    } else {
+      $('ask-note').textContent = T('abgebrochen', 'stopped');
+    }
+  } finally {
+    asking = null;
+    $('ask-go').disabled = false;
+    $('ask-stop').hidden = true;
+    $('progress').hidden = true;
+  }
+});
+$('ask-stop').addEventListener('click', () => asking?.abort());
+
+// ── Spam and coupons ──
+
+const spamList = new MailList($('spam-list'), $('spam-actions'), [hamButton, { label: T('In Spam-Ordner', 'To junk folder'), className: 'danger', run: (ids, list) => markSpam(ids, list, true) }]);
+loaders.spam = async () => {
+  try {
+    const { mails } = await api('GET', '/api/spam');
+    spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
+  } catch (e) { toast(e.message, true); }
+};
+
+const couponList = new MailList($('coupon-list'), $('coupon-actions'), [deleteButton]);
+loaders.coupons = async () => {
+  try {
+    const { mails } = await api('GET', '/api/coupons');
+    couponList.set([], {});
+    for (const m of mails) couponList.add(m, m.couponWhat, m.expired);
+    if (mails.length === 0) couponList.list.append(el('li', 'empty', T('Keine Gutscheine gefunden.', 'No coupons found.')));
+  } catch (e) { toast(e.message, true); }
+};
+
+async function refreshCounts() {
+  try {
+    const [spam, coupons] = await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons')]);
+    $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
+    const expired = coupons.mails.filter((m) => m.expired).length;
+    $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length}${expired ? T(`, ${expired} abgelaufen`, `, ${expired} expired`) : ''})` : '';
+  } catch { /* shown where it matters */ }
+}
+
+// ── Learned ──
+
+loaders.learned = async () => {
+  try {
+    const l = await api('GET', '/api/learned');
+    const forget = async (body) => { await api('POST', '/api/learned/forget', body); loaders.learned(); };
+    const senders = Object.entries(l.senders || {}).sort(([a], [b]) => a.localeCompare(b));
+    $('senders').replaceChildren(...senders.map(([addr, kind]) => el('li', '',
+      el('span', 'grow', addr), el('span', kind === 'spam' ? 'tag spam' : 'tag', kind === 'spam' ? 'spam' : T('kein Spam', 'not spam')),
+      removeX(T('Vergessen', 'Forget'), () => forget({ sender: addr })))));
+    if (senders.length === 0) $('senders').append(el('li', 'empty', T('Noch nichts gelernt: Mails als Spam oder kein Spam markieren.', 'Nothing learned yet: mark mails as spam or not spam.')));
+    const examples = (list) => list.slice().reverse().map((e) => el('li', '',
+      el('span', 'grow', `${e.from} — ${e.subject}`),
+      removeX(T('Vergessen', 'Forget'), () => forget({ from: e.from, subject: e.subject }))));
+    $('ex-spam').replaceChildren(...examples(l.spam));
+    $('ex-ham').replaceChildren(...examples(l.ham));
+  } catch (e) { toast(e.message, true); }
+};
+
+// ── Log ──
+
+loaders.log = async () => {
+  try {
+    const { lines } = await api('GET', '/api/log');
+    $('log').textContent = lines.join('\n') || T('(noch leer)', '(empty so far)');
+    $('log').scrollTop = $('log').scrollHeight;
+  } catch (e) { toast(e.message, true); }
+};
+$('sync-now').addEventListener('click', async () => {
+  await api('POST', '/api/sync');
+  toast(T('Abruf gestartet', 'Fetching started'));
+  setTimeout(refreshStatus, 1000);
+});
+
+// ── Settings ──
+
+let settings = null;
+
+function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['INBOX'], trash: '', junk: '' }) {
+  const field = (label, value, type = 'text', attrs = {}) => {
+    const input = el('input');
+    input.type = type;
+    input.value = value ?? '';
+    Object.assign(input, attrs);
+    return { label: el('label', '', label, input), input };
+  };
+  const name = field(T('Name', 'Name'), a.name);
+  const host = field(T('Server (IMAP)', 'Server (IMAP)'), a.host, 'text', { placeholder: 'imap.mail.me.com' });
+  const port = field('Port', a.port || 993, 'number');
+  const user = field(T('Benutzer', 'User'), a.user, 'text', { autocomplete: 'off' });
+  const pass = field(T('Passwort', 'Password'), '', 'password', { autocomplete: 'new-password', placeholder: a.hasPassword ? T('gespeichert', 'saved') : '' });
+  const folders = field(T('Ordner (durch Komma getrennt)', 'Folders (comma separated)'), (a.folders || []).join(', '));
+  const trash = field(T('Papierkorb', 'Trash'), a.trash, 'text', { placeholder: T('automatisch', 'automatic') });
+  const junk = field(T('Spam-Ordner', 'Junk folder'), a.junk, 'text', { placeholder: T('automatisch', 'automatic') });
+  folders.label.classList.add('span');
+  const picks = el('div', 'folder-picks span');
+  const status = el('p', 'note span');
+  const card = el('div', 'account');
+  const value = () => ({
+    name: name.input.value.trim(), was: a.was || '', host: host.input.value.trim(), port: Number(port.input.value) || 993,
+    user: user.input.value.trim(), password: pass.input.value,
+    folders: folders.input.value.split(',').map((f) => f.trim()).filter(Boolean),
+    trash: trash.input.value.trim(), junk: junk.input.value.trim(),
+  });
+  card.value = value;
+  const load = button(T('Verbinden & Ordner laden', 'Connect & load folders'), 'span', async (b) => {
+    b.disabled = true;
+    status.textContent = T('verbinde …', 'connecting …');
+    status.classList.remove('error');
+    try {
+      const res = await api('POST', '/api/accounts/folders', value());
+      const chosen = new Set(value().folders);
+      picks.replaceChildren(...res.folders.map((f) => {
+        const box = el('input');
+        box.type = 'checkbox';
+        box.checked = chosen.has(f.name);
+        box.addEventListener('change', () => {
+          const now = new Set(value().folders);
+          if (box.checked) now.add(f.name); else now.delete(f.name);
+          folders.input.value = [...now].join(', ');
+        });
+        return el('label', 'check', box, f.name + (f.trash ? T(' (Papierkorb)', ' (trash)') : f.junk ? T(' (Spam)', ' (junk)') : ''));
+      }));
+      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}`);
+    } catch (e) {
+      status.textContent = e.message;
+      status.classList.add('error');
+    } finally {
+      b.disabled = false;
+    }
+  });
+  load.classList.add('span');
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, load, picks, status);
+  card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => card.remove()), grid);
+  card.querySelector('.row-x').classList.add('remove');
+  return card;
+}
+
+loaders.settings = async () => {
+  try {
+    settings = await api('GET', '/api/settings');
+  } catch (e) { toast(e.message, true); return; }
+  $('accounts').replaceChildren(...settings.accounts.map((a) => accountCard(a)));
+  $('api-key').value = '';
+  $('api-key').placeholder = settings.hasKey ? T('gespeichert', 'saved') : 'sk-ant-…';
+  $('key-note').textContent = settings.keyFromEnv ? T('Der Key kommt aus ANTHROPIC_API_KEY.', 'The key comes from ANTHROPIC_API_KEY.')
+    : settings.hasKey ? '' : T('Ohne Key liest das Programm nur die Mails — die KI fragt es erst mit einem.', 'Without a key the mail is only read — the AI is asked once there is one.');
+  const model = $('model');
+  if (![...model.options].some((o) => o.value === settings.model)) model.append(el('option', '', settings.model));
+  model.value = settings.model;
+  $('minutes').value = settings.minutes;
+  $('days').value = settings.days;
+  $('spam-auto').checked = settings.spamAuto;
+  $('coupons-auto').checked = settings.couponsAuto;
+  $('web-password').value = '';
+  $('remove-password').checked = false;
+  $('remove-password-label').hidden = !settings.hasPassword;
+  $('access-note').textContent = settings.hasPassword
+    ? T('Mit Passwort: Anmeldung von überall.', 'With a password: login from anywhere.')
+    : T('Ohne Passwort antwortet die Seite nur im Heimnetz.', 'Without a password the page answers the home network only.');
+};
+
+$('account-add').addEventListener('click', () => $('accounts').append(accountCard()));
+
+$('settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    password: $('web-password').value,
+    removePassword: $('remove-password').checked,
+    apiKey: $('api-key').value.trim(),
+    model: $('model').value,
+    accounts: [...$('accounts').children].map((card) => card.value()),
+    minutes: Number($('minutes').value) || 0,
+    days: Number($('days').value) || 0,
+    spamAuto: $('spam-auto').checked,
+    couponsAuto: $('coupons-auto').checked,
+  };
+  try {
+    await api('PUT', '/api/settings', body);
+    toast(T('Gespeichert', 'Saved'));
+    loaders.settings();
+    refreshStatus();
+  } catch (err) { toast(err.message, true); }
+});
+
+// ── Status, above ──
+
+async function refreshStatus() {
+  try {
+    const st = await api('GET', '/api/status');
+    const s = $('status');
+    s.classList.toggle('busy', st.running);
+    s.classList.toggle('failed', !!st.error);
+    let text;
+    if (st.accounts === 0) text = T('Noch kein Postfach — siehe Einstellungen', 'No mailbox yet — see Settings');
+    else if (st.running) text = T('Abruf läuft', 'Fetching');
+    else if (st.last && !st.last.startsWith('0001')) text = T(`Abruf ${when(st.last)}`, `Fetched ${when(st.last)}`);
+    else text = T('Noch nicht abgerufen', 'Not fetched yet');
+    text += T(` · ${st.mails} Mails, ${st.classified} gesehen`, ` · ${st.mails} mails, ${st.classified} looked at`);
+    if (!st.ai) text += T(' · KI ohne Key', ' · AI without key');
+    s.textContent = text;
+    s.title = st.error || '';
+    if (st.running) setTimeout(refreshStatus, 3000);
+  } catch { /* the next try */ }
+}
+
+// Logout only where there is a login.
+api('GET', '/api/session').then((s) => { $('logout').hidden = !s.required; }).catch(() => {});
+$('logout').addEventListener('click', async () => {
+  await api('POST', '/api/logout');
+  location.href = '/login';
+});
+
+showTab();
+refreshStatus();
+refreshCounts();
+setInterval(() => { refreshStatus(); refreshCounts(); }, 60000);

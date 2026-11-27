@@ -1,0 +1,129 @@
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/emersion/go-imap"
+	"github.com/emersion/go-imap/backend/memory"
+	imapserver "github.com/emersion/go-imap/server"
+)
+
+// imapServer is an IMAP server in memory, over TLS: user "username", password "password",
+// INBOX with one mail of its own and the ones given, and a Trash.
+func imapServer(t *testing.T, mails ...string) Account {
+	be := memory.New()
+	user, _ := be.Login(nil, "username", "password")
+	if err := user.CreateMailbox("Trash"); err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := user.GetMailbox("INBOX")
+	for _, m := range mails {
+		if err := inbox.CreateMessage(nil, time.Now(), bytes.NewBufferString(strings.ReplaceAll(m, "\n", "\r\n"))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	certs := httptest.NewTLSServer(http.NotFoundHandler())
+	tlsCfg := certs.TLS.Clone()
+	pool := certs.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+	certs.Close()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := imapserver.New(be)
+	s.TLSConfig = tlsCfg
+	go s.Serve(tlsListener(ln, tlsCfg))
+	t.Cleanup(func() { s.Close() })
+	old := imapTLS
+	imapTLS = certs.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	imapTLS.RootCAs = pool
+	imapTLS.ServerName = "example.com"
+	t.Cleanup(func() { imapTLS = old })
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	p, _ := strconv.Atoi(port)
+	return Account{Name: "Acme", Host: host, Port: p, User: "username", Password: "password"}
+}
+
+const couponMail = `From: =?UTF-8?Q?Shop_M=C3=BCller?= <deals@shop.example>
+To: me@example.com
+Subject: =?UTF-8?B?R3V0c2NoZWluIPCfjoE=?=
+Date: Fri, 27 Nov 2026 08:00:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b"
+
+--b
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+MjAmIzM3OyBSYWJhdHQgbWl0IENvZGUgPGI+V0lOVEVSPC9iPjwvcD48cD5n
+w7xsdGlnIGJpcyAzMS4xMi4yMDI2PC9wPjwvYm9keT48L2h0bWw+
+--b--
+`
+
+func TestSyncAndMove(t *testing.T) {
+	acc := imapServer(t, couponMail)
+	st, _ := openStore(t.TempDir())
+	n, err := syncAccount(acc, st, time.Now().AddDate(-30, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("want 2 new mails, got %d", n)
+	}
+	var coupon Mail
+	for _, m := range st.All(nil) {
+		if m.FromAddr == "deals@shop.example" {
+			coupon = m
+		}
+	}
+	if coupon.From != "Shop Müller" || coupon.Subject != "Gutschein 🎁" || coupon.Snippet != "20% Rabatt mit Code WINTER\ngültig bis 31.12.2026" {
+		t.Fatalf("mail as read: %+v", coupon)
+	}
+	// Read again: nothing new.
+	if n, err := syncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil || n != 0 {
+		t.Fatalf("again: %d %v", n, err)
+	}
+	folders, trash, _, err := accountFolders(acc)
+	if err != nil || trash != "Trash" || len(folders) != 2 {
+		t.Fatalf("folders: %+v %q %v", folders, trash, err)
+	}
+	if err := moveMails(acc, "INBOX", []uint32{coupon.UID}, trash); err != nil {
+		t.Fatal(err)
+	}
+	acc.Folders = []string{"Trash"}
+	if _, err := syncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	inTrash := st.All(func(m *Mail) bool { return m.Folder == "Trash" })
+	if len(inTrash) != 1 || inTrash[0].Subject != "Gutschein 🎁" {
+		t.Errorf("trash: %+v", inTrash)
+	}
+	// Without MOVE (the memory server refuses it), the mail stays, marked deleted, not expunged.
+	c, _ := dial(acc)
+	defer c.Logout()
+	c.Select("INBOX", true)
+	ch := make(chan *imap.Message, 4)
+	set, _ := imap.ParseSeqSet("1:*")
+	c.UidFetch(set, []imap.FetchItem{imap.FetchFlags, imap.FetchUid}, ch)
+	deleted := 0
+	for m := range ch {
+		for _, f := range m.Flags {
+			if f == imap.DeletedFlag {
+				deleted++
+			}
+		}
+	}
+	if deleted != 1 {
+		t.Errorf("want the moved mail marked deleted in INBOX, got %d", deleted)
+	}
+}
+
+func tlsListener(ln net.Listener, cfg *tls.Config) net.Listener { return tls.NewListener(ln, cfg) }

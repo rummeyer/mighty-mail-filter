@@ -1,0 +1,64 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestStoreTeachAndReload(t *testing.T) {
+	dir := t.TempDir()
+	st, err := openStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Mail{ID: mailID("Acme", "INBOX", 1, 7), Account: "Acme", Folder: "INBOX", UIDValidity: 1, UID: 7, From: "Shop", FromAddr: "News@Shop.example", Subject: "Sale", Date: time.Now()}
+	st.Add([]*Mail{m})
+	if err := st.Teach(*m, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(m.ID); !got.IsSpam() {
+		t.Error("marked spam: want spam")
+	}
+	if st.Sender("news@shop.example") != "spam" {
+		t.Error("sender not learned")
+	}
+	// Changing one's mind: the example moves to the other kind.
+	if err := st.Teach(*m, false); err != nil {
+		t.Fatal(err)
+	}
+	again, err := openStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := again.Learned()
+	if len(l.Spam) != 0 || len(l.Ham) != 1 || l.Senders["news@shop.example"] != "ham" {
+		t.Errorf("after reload: %+v", l)
+	}
+	if got, ok := again.Get(m.ID); !ok || got.IsSpam() {
+		t.Errorf("mail after reload: %+v", got)
+	}
+}
+
+func TestNewUIDValidityDropsFolder(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	st.SetFolder("Acme", "INBOX", folderState{UIDValidity: 1})
+	st.Add([]*Mail{{ID: mailID("Acme", "INBOX", 1, 1), Account: "Acme", Folder: "INBOX", UID: 1}, {ID: mailID("Acme", "Other", 1, 1), Account: "Acme", Folder: "Other", UID: 1}})
+	st.SetFolder("Acme", "INBOX", folderState{UIDValidity: 2})
+	if all, _ := st.Count(); all != 1 {
+		t.Errorf("want only the other folder's mail, got %d", all)
+	}
+}
+
+func TestExpired(t *testing.T) {
+	m := Mail{Coupon: true, CouponExpires: "2026-11-27"}
+	day := func(s string) time.Time { d, _ := time.ParseInLocation("2006-01-02 15:04", s, time.Local); return d }
+	if m.Expired(day("2026-11-27 23:00")) {
+		t.Error("valid all of its last day")
+	}
+	if !m.Expired(day("2026-11-28 00:01")) {
+		t.Error("expired the day after")
+	}
+	if (&Mail{Coupon: true}).Expired(day("2030-01-01 00:00")) {
+		t.Error("no date: never expired")
+	}
+}

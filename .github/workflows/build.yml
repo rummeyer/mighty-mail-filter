@@ -1,0 +1,36 @@
+# Build and check on every push: formatted, vetted, tested, and the binary for the Pi built too.
+# The tests need no mailbox and no API key: IMAP runs in memory, the AI is a fake server.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Formatted
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build for the Pi
+        run: GOOS=linux GOARCH=arm64 go build -o mighty-mail-filter .

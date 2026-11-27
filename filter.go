@@ -1,0 +1,471 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The filter at work: every few minutes the mailboxes are read, the new mails shown to the AI,
+// and — as far as the settings say so — spam moved to the junk folder and coupons past their date
+// to the trash. And a question about the mail answered: narrowed down by the AI, then judged mail
+// by mail, the matches handed on as they are found.
+
+// maxCandidates is the most mails a question has judged by the AI: the newest, should more be
+// left after narrowing down.
+const maxCandidates = 1500
+
+// Filter is the work behind the page.
+type Filter struct {
+	cfg   *configFile
+	store *Store
+	log   *log.Logger
+
+	mu      sync.Mutex
+	running bool
+	last    time.Time
+	lastErr string
+	wake    chan struct{}
+}
+
+// Status is what the page shows above: when the mail was last read, and how it went.
+type Status struct {
+	Running    bool      `json:"running"`
+	Last       time.Time `json:"last"`
+	Error      string    `json:"error,omitempty"`
+	Mails      int       `json:"mails"`
+	Classified int       `json:"classified"`
+	AI         bool      `json:"ai"`
+	Accounts   int       `json:"accounts"`
+}
+
+func (f *Filter) Status() Status {
+	f.mu.Lock()
+	st := Status{Running: f.running, Last: f.last, Error: f.lastErr}
+	f.mu.Unlock()
+	st.Mails, st.Classified = f.store.Count()
+	if cfg, err := f.cfg.read(); err == nil {
+		st.AI = cfg.apiKey() != ""
+		st.Accounts = len(cfg.Accounts)
+	}
+	return st
+}
+
+// Wake reads the mail now, rather than when it is due.
+func (f *Filter) Wake() {
+	select {
+	case f.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Loop reads the mail every few minutes, as the settings say, until ctx is done.
+func (f *Filter) Loop(ctx context.Context) {
+	for {
+		f.Run(ctx)
+		cfg, err := f.cfg.read()
+		wait := 15 * time.Minute
+		if err == nil {
+			wait = time.Duration(cfg.minutes()) * time.Minute
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		case <-f.wake:
+		}
+	}
+}
+
+// Run reads the mailboxes, shows the new mails to the AI, and does what the settings say.
+func (f *Filter) Run(ctx context.Context) {
+	f.mu.Lock()
+	if f.running {
+		f.mu.Unlock()
+		return
+	}
+	f.running = true
+	f.mu.Unlock()
+	err := f.run(ctx)
+	f.mu.Lock()
+	f.running = false
+	f.last = time.Now()
+	f.lastErr = ""
+	if err != nil {
+		f.lastErr = err.Error()
+		f.log.Printf("ERROR: %v", err)
+	}
+	f.mu.Unlock()
+}
+
+func (f *Filter) run(ctx context.Context) error {
+	cfg, err := f.cfg.read()
+	if err != nil {
+		return err
+	}
+	since := time.Now().AddDate(0, 0, -cfg.days())
+	read := map[string]bool{}
+	var errs []error
+	for _, a := range cfg.Accounts {
+		for _, folder := range a.folders() {
+			read[folderKey(a.Name, folder)] = true
+		}
+		n, err := syncAccount(a, f.store, since)
+		if err != nil {
+			errs = append(errs, err)
+		}
+		if n > 0 {
+			f.log.Printf("%s: %d new mail(s)", a.Name, n)
+		}
+	}
+	f.store.Forget(read)
+	if err := f.store.Save(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := f.classify(ctx, cfg); err != nil && !errors.Is(err, ErrNoKey) {
+		errs = append(errs, err)
+	}
+	if err := f.autoActions(cfg); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// classify shows the mails the AI has not looked at to it, a batch at a time. A sender someone
+// taught is spam or not without asking.
+func (f *Filter) classify(ctx context.Context, cfg *Config) error {
+	todo := f.store.All(func(m *Mail) bool { return !m.Classified })
+	if len(todo) == 0 {
+		return nil
+	}
+	ai, err := newAI(cfg)
+	if err != nil {
+		return err
+	}
+	learned := f.store.Learned()
+	done := 0
+	for start := 0; start < len(todo); start += classifyBatch {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		batch := todo[start:min(start+classifyBatch, len(todo))]
+		verdicts, err := ai.Classify(ctx, batch, learned)
+		if err != nil {
+			return fmt.Errorf("AI: %w", err)
+		}
+		for i, m := range batch {
+			v, ok := verdicts[i]
+			if !ok {
+				continue
+			}
+			f.store.Update(m.ID, func(mm *Mail) {
+				mm.Classified = true
+				mm.Category, mm.Spam, mm.SpamWhy = v.Category, v.Spam, v.SpamWhy
+				mm.Coupon, mm.CouponWhat, mm.CouponExpires = v.Coupon, v.CouponWhat, v.CouponExpires
+				switch learned.Senders[strings.ToLower(mm.FromAddr)] {
+				case "spam":
+					mm.Spam, mm.SpamWhy = true, "sender marked as spam"
+				case "ham":
+					mm.Spam, mm.SpamWhy = false, ""
+				}
+			})
+			done++
+		}
+		if err := f.store.Save(); err != nil {
+			return err
+		}
+	}
+	f.log.Printf("AI: %d mail(s) looked at", done)
+	return nil
+}
+
+// autoActions moves spam and coupons past their date, as far as the settings say so.
+func (f *Filter) autoActions(cfg *Config) error {
+	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired {
+		return nil
+	}
+	var errs []error
+	today := time.Now()
+	if cfg.Coupons.DeleteExpired {
+		expired := f.store.All(func(m *Mail) bool { return m.Expired(today) && !m.IsSpam() })
+		if n, err := f.moveTo(cfg, expired, false); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.log.Printf("%d expired coupon(s) moved to the trash", n)
+		}
+	}
+	if cfg.Spam.AutoMove {
+		spam := f.store.All(func(m *Mail) bool { return m.IsSpam() })
+		if n, err := f.moveTo(cfg, spam, true); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.log.Printf("%d spam mail(s) moved to the junk folder", n)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// moveTo moves mails to their account's trash, or junk folder: those there already stay. It
+// says how many it moved.
+func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
+	type place struct{ account, folder string }
+	groups := map[place][]Mail{}
+	for _, m := range mails {
+		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
+	}
+	keys := make([]place, 0, len(groups))
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool { return keys[i].account+keys[i].folder < keys[j].account+keys[j].folder })
+	destinations := map[string]string{}
+	moved := 0
+	var errs []error
+	for _, k := range keys {
+		a, ok := cfg.account(k.account)
+		if !ok {
+			continue
+		}
+		dest, ok := destinations[a.Name]
+		if !ok {
+			_, trash, junkFolder, err := accountFolders(a)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			dest = trash
+			if junk {
+				dest = junkFolder
+			}
+			if dest == "" {
+				what := "trash"
+				if junk {
+					what = "junk"
+				}
+				errs = append(errs, fmt.Errorf("%s: no %s folder found — set it in the settings", a.Name, what))
+				continue
+			}
+			destinations[a.Name] = dest
+		}
+		if k.folder == dest {
+			continue
+		}
+		var uids []uint32
+		var ids []string
+		for _, m := range groups[k] {
+			uids = append(uids, m.UID)
+			ids = append(ids, m.ID)
+		}
+		if err := moveMails(a, k.folder, uids, dest); err != nil {
+			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, k.folder, err))
+			continue
+		}
+		f.store.Remove(ids)
+		moved += len(ids)
+	}
+	if err := f.store.Save(); err != nil {
+		errs = append(errs, err)
+	}
+	return moved, errors.Join(errs...)
+}
+
+// Delete moves the mails with the IDs to the trash.
+func (f *Filter) Delete(ids []string) (int, error) {
+	cfg, err := f.cfg.read()
+	if err != nil {
+		return 0, err
+	}
+	n, err := f.moveTo(cfg, f.byIDs(ids), false)
+	if n > 0 {
+		f.log.Printf("%d mail(s) moved to the trash", n)
+	}
+	return n, err
+}
+
+// MarkSpam teaches the mails as spam and moves them to the junk folder — or teaches them as not
+// spam, and moves those in the junk folder back to the inbox.
+func (f *Filter) MarkSpam(ids []string, spam bool) (int, error) {
+	cfg, err := f.cfg.read()
+	if err != nil {
+		return 0, err
+	}
+	mails := f.byIDs(ids)
+	for _, m := range mails {
+		if err := f.store.Teach(m, spam); err != nil {
+			return 0, err
+		}
+	}
+	if spam {
+		n, err := f.moveTo(cfg, mails, true)
+		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
+		return len(mails), err
+	}
+	var back []Mail
+	for _, m := range mails {
+		a, ok := cfg.account(m.Account)
+		if !ok {
+			continue
+		}
+		if _, _, junk, err := accountFolders(a); err == nil && m.Folder == junk {
+			back = append(back, m)
+		}
+	}
+	for _, m := range back {
+		a, _ := cfg.account(m.Account)
+		if err := moveMails(a, m.Folder, []uint32{m.UID}, "INBOX"); err != nil {
+			return 0, err
+		}
+		f.store.Remove([]string{m.ID})
+	}
+	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
+	return len(mails), f.store.Save()
+}
+
+func (f *Filter) byIDs(ids []string) []Mail {
+	var out []Mail
+	for _, id := range ids {
+		if m, ok := f.store.Get(id); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// QueryEvent is what a question hands on as it goes: the plan, how far it is, a match, the end.
+type QueryEvent struct {
+	Type    string `json:"type"` // "plan", "progress", "match", "done", "error"
+	Plan    *Plan  `json:"plan,omitempty"`
+	Done    int    `json:"done,omitempty"`
+	Total   int    `json:"total,omitempty"`
+	Mail    *Mail  `json:"mail,omitempty"`
+	Why     string `json:"why,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Capped  bool   `json:"capped,omitempty"`
+	Matches int    `json:"matches,omitempty"`
+}
+
+// Query answers a question about the mail, handing on what it finds as it goes.
+func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEvent)) error {
+	cfg, err := f.cfg.read()
+	if err != nil {
+		return err
+	}
+	ai, err := newAI(cfg)
+	if err != nil {
+		return err
+	}
+	plan, err := ai.Plan(ctx, question, places(cfg))
+	if err != nil {
+		return err
+	}
+	emit(QueryEvent{Type: "plan", Plan: &plan})
+	candidates := f.store.All(func(m *Mail) bool { return plan.admits(m, time.Now()) })
+	capped := len(candidates) > maxCandidates
+	if capped {
+		candidates = candidates[:maxCandidates]
+	}
+	matches := 0
+	if strings.TrimSpace(plan.Criteria) == "" {
+		// Nothing left to judge: what the plan admits is the answer.
+		for i := range candidates {
+			emit(QueryEvent{Type: "match", Mail: &candidates[i]})
+		}
+		emit(QueryEvent{Type: "done", Matches: len(candidates), Total: len(candidates), Capped: capped})
+		return nil
+	}
+	emit(QueryEvent{Type: "progress", Done: 0, Total: len(candidates), Capped: capped})
+	for start := 0; start < len(candidates); start += matchBatch {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		batch := candidates[start:min(start+matchBatch, len(candidates))]
+		found, err := ai.Matches(ctx, question, plan.Criteria, batch)
+		if err != nil {
+			return err
+		}
+		for _, m := range found {
+			mail := batch[m.Index]
+			emit(QueryEvent{Type: "match", Mail: &mail, Why: m.Why})
+			matches++
+		}
+		emit(QueryEvent{Type: "progress", Done: start + len(batch), Total: len(candidates), Capped: capped})
+	}
+	emit(QueryEvent{Type: "done", Matches: matches, Total: len(candidates), Capped: capped})
+	return nil
+}
+
+// places are the accounts and their folders as the AI is told them.
+func places(cfg *Config) string {
+	var parts []string
+	for _, a := range cfg.Accounts {
+		parts = append(parts, fmt.Sprintf("%q (folders: %s)", a.Name, strings.Join(a.folders(), ", ")))
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, "; ")
+}
+
+// admits says whether a mail is within the plan's fixed fields.
+func (p Plan) admits(m *Mail, now time.Time) bool {
+	if len(p.Accounts) > 0 && !containsFold(p.Accounts, m.Account) {
+		return false
+	}
+	if len(p.Folders) > 0 && !containsFold(p.Folders, m.Folder) {
+		return false
+	}
+	if d, err := time.ParseInLocation("2006-01-02", p.Since, time.Local); err == nil && m.Date.Before(d) {
+		return false
+	}
+	if d, err := time.ParseInLocation("2006-01-02", p.Before, time.Local); err == nil && !m.Date.Before(d) {
+		return false
+	}
+	if p.From != "" && !strings.Contains(strings.ToLower(m.From+" "+m.FromAddr), strings.ToLower(p.From)) {
+		return false
+	}
+	if p.Subject != "" && !strings.Contains(strings.ToLower(m.Subject), strings.ToLower(p.Subject)) {
+		return false
+	}
+	if len(p.Categories) > 0 && !(m.Classified && containsFold(p.Categories, m.Category)) {
+		return false
+	}
+	switch p.Spam {
+	case "yes":
+		if !m.IsSpam() {
+			return false
+		}
+	case "no":
+		if m.IsSpam() {
+			return false
+		}
+	}
+	switch p.Coupon {
+	case "yes":
+		if !m.Coupon {
+			return false
+		}
+	case "expired":
+		if !m.Expired(now) {
+			return false
+		}
+	case "no":
+		if m.Coupon {
+			return false
+		}
+	}
+	return true
+}
+
+func containsFold(list []string, s string) bool {
+	for _, x := range list {
+		if strings.EqualFold(strings.TrimSpace(x), s) {
+			return true
+		}
+	}
+	return false
+}

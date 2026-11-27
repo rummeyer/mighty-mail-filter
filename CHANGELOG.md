@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Mailboxes by IMAP, several, each with the folders chosen; read every few
+  minutes, so many days back. Only the header and the beginning of the text
+  are kept.
+- Claude sorts each new mail: spam or not and why, its kind, and whether it is
+  a coupon, what for and until when.
+- **Search** in words: the AI narrows the question down, then reads mail by
+  mail; the matches appear as they are found, ticked when the question was to
+  delete or to mark them. Nothing happens before a button is pressed.
+- **Spam**: marking a mail as spam moves it to the junk folder and teaches the
+  AI — the mail as an example, its sender as always spam; "Not spam" the same
+  the other way round, back to the inbox from the junk folder.
+- **Coupons** with their expiry date, those running out first; expired ones
+  deleted at once, or on their own.
+- Deleting is moving to the trash, never erasing.
+- The page in German and English, light and dark, as feed-my-accounting's.
+  Without a password it answers the home network only; with one, a login.

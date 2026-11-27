@@ -1,0 +1,7 @@
+mighty-mail-filter
+config.yaml
+config.yaml.tmp
+config.yaml.bak*
+mighty-mail-filter-index.json*
+mighty-mail-filter-learned.json*
+*.log

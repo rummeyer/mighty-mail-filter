@@ -1,0 +1,403 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// What is known of the mail, kept beside the settings: each mail's header and the beginning of
+// its text, and what the AI made of it — so that a question is answered without reading the
+// mailboxes again. And what was learned: mails someone marked as spam or not, and their senders.
+
+// Mail is one mail as kept: where it is, its header, its text's beginning, and what it is.
+type Mail struct {
+	ID          string    `json:"id"`
+	Account     string    `json:"account"`
+	Folder      string    `json:"folder"`
+	UIDValidity uint32    `json:"uidValidity"`
+	UID         uint32    `json:"uid"`
+	From        string    `json:"from"`
+	FromAddr    string    `json:"fromAddr"`
+	To          string    `json:"to,omitempty"`
+	Subject     string    `json:"subject"`
+	Date        time.Time `json:"date"`
+	Snippet     string    `json:"snippet"`
+	Seen        bool      `json:"seen,omitempty"`
+
+	// What the AI made of it, once it has looked.
+	Classified    bool   `json:"classified,omitempty"`
+	Category      string `json:"category,omitempty"`
+	Spam          bool   `json:"spam,omitempty"`
+	SpamWhy       string `json:"spamWhy,omitempty"`
+	Coupon        bool   `json:"coupon,omitempty"`
+	CouponWhat    string `json:"couponWhat,omitempty"`
+	CouponExpires string `json:"couponExpires,omitempty"` // YYYY-MM-DD, "" if it does not say
+	// Someone said so: spam or not, whatever the AI thinks.
+	Marked string `json:"marked,omitempty"` // "spam", "ham" or ""
+}
+
+// mailID is a mail's key: its mailbox, folder and IMAP UID within the folder's UIDVALIDITY.
+func mailID(account, folder string, validity, uid uint32) string {
+	return fmt.Sprintf("%s|%s|%d|%d", account, folder, validity, uid)
+}
+
+// folderKey is a folder's key: its mailbox and name.
+func folderKey(account, folder string) string { return account + "|" + folder }
+
+// Expired says whether a coupon's date has passed by the given day.
+func (m *Mail) Expired(today time.Time) bool {
+	if !m.Coupon || m.CouponExpires == "" {
+		return false
+	}
+	day, err := time.ParseInLocation("2006-01-02", m.CouponExpires, time.Local)
+	if err != nil {
+		return false
+	}
+	return today.After(day.AddDate(0, 0, 1).Add(-time.Nanosecond))
+}
+
+// IsSpam is spam as someone marked it, else as the AI saw it.
+func (m *Mail) IsSpam() bool {
+	switch m.Marked {
+	case "spam":
+		return true
+	case "ham":
+		return false
+	}
+	return m.Spam
+}
+
+// folderState is how far a folder was read: its UIDVALIDITY, and when.
+type folderState struct {
+	UIDValidity uint32    `json:"uidValidity"`
+	Synced      time.Time `json:"synced"`
+}
+
+// Example is a mail someone marked: what the AI is shown to learn from.
+type Example struct {
+	From    string    `json:"from"`
+	Subject string    `json:"subject"`
+	Snippet string    `json:"snippet"`
+	At      time.Time `json:"at"`
+}
+
+// Learned is what someone taught: mails as spam or not, and senders always one or the other.
+type Learned struct {
+	Spam    []Example         `json:"spam"`
+	Ham     []Example         `json:"ham"`
+	Senders map[string]string `json:"senders"` // address → "spam" or "ham"
+}
+
+// maxExamples is how many marked mails of each kind the AI is shown: the latest.
+const maxExamples = 40
+
+// Store is the mail known and what was learned, written to disk on every change.
+type Store struct {
+	mu      sync.Mutex
+	dir     string
+	mails   map[string]*Mail
+	folders map[string]folderState
+	learned Learned
+}
+
+type indexFile struct {
+	Mails   []*Mail                `json:"mails"`
+	Folders map[string]folderState `json:"folders"`
+}
+
+func (s *Store) indexPath() string   { return filepath.Join(s.dir, "mighty-mail-filter-index.json") }
+func (s *Store) learnedPath() string { return filepath.Join(s.dir, "mighty-mail-filter-learned.json") }
+
+// openStore reads what was kept in dir; nothing yet is an empty store.
+func openStore(dir string) (*Store, error) {
+	s := &Store{dir: dir, mails: map[string]*Mail{}, folders: map[string]folderState{}, learned: Learned{Senders: map[string]string{}}}
+	var idx indexFile
+	if err := readJSON(s.indexPath(), &idx); err != nil {
+		return nil, err
+	}
+	for _, m := range idx.Mails {
+		s.mails[m.ID] = m
+	}
+	if idx.Folders != nil {
+		s.folders = idx.Folders
+	}
+	if err := readJSON(s.learnedPath(), &s.learned); err != nil {
+		return nil, err
+	}
+	if s.learned.Senders == nil {
+		s.learned.Senders = map[string]string{}
+	}
+	return s, nil
+}
+
+func readJSON(path string, v any) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, v); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+func writeJSON(path string, v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return writeFile(path, data)
+}
+
+// saveIndex writes the mail known; called with mu held.
+func (s *Store) saveIndex() error {
+	idx := indexFile{Folders: s.folders}
+	for _, m := range s.mails {
+		idx.Mails = append(idx.Mails, m)
+	}
+	sort.Slice(idx.Mails, func(i, j int) bool { return idx.Mails[i].ID < idx.Mails[j].ID })
+	return writeJSON(s.indexPath(), idx)
+}
+
+// Save writes the mail known.
+func (s *Store) Save() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.saveIndex()
+}
+
+// Folder is how far a folder was read.
+func (s *Store) Folder(account, folder string) folderState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.folders[folderKey(account, folder)]
+}
+
+// SetFolder notes a folder read. A new UIDVALIDITY drops what was known of it: its UIDs mean
+// other mails now.
+func (s *Store) SetFolder(account, folder string, st folderState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := folderKey(account, folder)
+	if old, ok := s.folders[key]; ok && old.UIDValidity != st.UIDValidity {
+		for id, m := range s.mails {
+			if m.Account == account && m.Folder == folder {
+				delete(s.mails, id)
+			}
+		}
+	}
+	s.folders[key] = st
+}
+
+// UIDs are the UIDs known in a folder.
+func (s *Store) UIDs(account, folder string) map[uint32]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[uint32]bool{}
+	for _, m := range s.mails {
+		if m.Account == account && m.Folder == folder {
+			out[m.UID] = true
+		}
+	}
+	return out
+}
+
+// Keep drops the folder's mails no longer there, or older than wanted: only the UIDs given stay.
+func (s *Store) Keep(account, folder string, uids map[uint32]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, m := range s.mails {
+		if m.Account == account && m.Folder == folder && !uids[m.UID] {
+			delete(s.mails, id)
+		}
+	}
+}
+
+// Forget drops what was known of folders no longer read, and of mailboxes gone.
+func (s *Store) Forget(read map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, m := range s.mails {
+		if !read[folderKey(m.Account, m.Folder)] {
+			delete(s.mails, id)
+		}
+	}
+	for key := range s.folders {
+		if !read[key] {
+			delete(s.folders, key)
+		}
+	}
+}
+
+// Add keeps mails read.
+func (s *Store) Add(mails []*Mail) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range mails {
+		s.mails[m.ID] = m
+	}
+}
+
+// Remove drops mails: deleted or moved away.
+func (s *Store) Remove(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, id := range ids {
+		delete(s.mails, id)
+	}
+}
+
+// Get is a copy of the mail with the ID, if known.
+func (s *Store) Get(id string) (Mail, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.mails[id]
+	if !ok {
+		return Mail{}, false
+	}
+	return *m, true
+}
+
+// Update changes a mail known, if it still is.
+func (s *Store) Update(id string, fn func(*Mail)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m, ok := s.mails[id]; ok {
+		fn(m)
+	}
+}
+
+// All are copies of the mails for which keep says yes, the newest first.
+func (s *Store) All(keep func(*Mail) bool) []Mail {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Mail
+	for _, m := range s.mails {
+		if keep == nil || keep(m) {
+			out = append(out, *m)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].Date.Equal(out[j].Date) {
+			return out[i].Date.After(out[j].Date)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+// Count is how many mails are known, and how many the AI has looked at.
+func (s *Store) Count() (all, classified int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.mails {
+		all++
+		if m.Classified {
+			classified++
+		}
+	}
+	return
+}
+
+// Learned is a copy of what was taught.
+func (s *Store) Learned() Learned {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := Learned{Spam: append([]Example(nil), s.learned.Spam...), Ham: append([]Example(nil), s.learned.Ham...), Senders: map[string]string{}}
+	for k, v := range s.learned.Senders {
+		l.Senders[k] = v
+	}
+	return l
+}
+
+// Teach notes a mail as spam or not: the mail as an example, its sender as always so.
+func (s *Store) Teach(m Mail, spam bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ex := Example{From: m.From, Subject: m.Subject, Snippet: cut(m.Snippet, 300), At: time.Now()}
+	addr := strings.ToLower(m.FromAddr)
+	// The same sender's example of the other kind goes: someone changed their mind.
+	drop := func(list []Example) []Example {
+		var out []Example
+		for _, e := range list {
+			if !strings.EqualFold(e.From, m.From) || e.Subject != m.Subject {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	s.learned.Spam, s.learned.Ham = drop(s.learned.Spam), drop(s.learned.Ham)
+	if spam {
+		s.learned.Spam = latest(append(s.learned.Spam, ex))
+		if addr != "" {
+			s.learned.Senders[addr] = "spam"
+		}
+	} else {
+		s.learned.Ham = latest(append(s.learned.Ham, ex))
+		if addr != "" {
+			s.learned.Senders[addr] = "ham"
+		}
+	}
+	if mm, ok := s.mails[m.ID]; ok {
+		mm.Marked = map[bool]string{true: "spam", false: "ham"}[spam]
+	}
+	if err := s.saveIndex(); err != nil {
+		return err
+	}
+	return writeJSON(s.learnedPath(), s.learned)
+}
+
+// Unlearn forgets a sender, or an example by its subject and sender.
+func (s *Store) Unlearn(sender, from, subject string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sender != "" {
+		delete(s.learned.Senders, strings.ToLower(sender))
+	}
+	if subject != "" || from != "" {
+		keep := func(list []Example) []Example {
+			var out []Example
+			for _, e := range list {
+				if e.From != from || e.Subject != subject {
+					out = append(out, e)
+				}
+			}
+			return out
+		}
+		s.learned.Spam, s.learned.Ham = keep(s.learned.Spam), keep(s.learned.Ham)
+	}
+	return writeJSON(s.learnedPath(), s.learned)
+}
+
+// Sender is what someone taught of a sender: "spam", "ham" or "".
+func (s *Store) Sender(addr string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.learned.Senders[strings.ToLower(addr)]
+}
+
+func latest(list []Example) []Example {
+	if len(list) > maxExamples {
+		return list[len(list)-maxExamples:]
+	}
+	return list
+}
+
+// cut is s at most n runes long.
+func cut(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "…"
+}

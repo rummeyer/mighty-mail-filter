@@ -1,0 +1,32 @@
+# mighty-mail-filter's settings. Everything here can be set on the page too, under Settings;
+# the page never shows the passwords or the key again. Keep this file readable by you only.
+
+web:
+  # Where the page is served. Without a password it answers the home network only.
+  listen: ":8596"
+
+anthropic:
+  # From console.anthropic.com — or leave it out and set ANTHROPIC_API_KEY.
+  api_key: ""
+  # claude-opus-5-5 (default, the most thorough), claude-sonnet-5-5, claude-haiku-5-5 (cheapest)
+  model: claude-opus-5-5
+
+accounts:
+  - name: Private
+    host: imap.mail.me.com      # iCloud; Gmail: imap.gmail.com, Outlook: outlook.office365.com
+    port: 993
+    user: someone@example.com
+    password: ""                # an app password where the provider asks for one
+    folders: [INBOX]
+    # trash: "Deleted Messages" # found on its own, else set here
+    # junk: "Junk"
+
+scan:
+  minutes: 15   # how often the mailboxes are read
+  days: 90      # how far back
+
+spam:
+  auto_move: false      # move spam to the junk folder on its own
+
+coupons:
+  delete_expired: false # move expired coupons to the trash on its own

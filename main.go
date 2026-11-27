@@ -1,0 +1,97 @@
+// mighty-mail-filter: an intelligent mail filter with a web page. It reads IMAP mailboxes,
+// lets Claude tell spam, coupons and kinds of mail apart, learns from what is marked as spam,
+// and answers questions about the mail — "delete all newsletters from shops older than a
+// month" — with a list to check before anything happens.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+const version = "0.1.0"
+
+func main() {
+	configPath := flag.String("config", "config.yaml", "the settings file; the mail known is kept beside it")
+	showVersion := flag.Bool("version", false, "print the version")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+	path, err := filepath.Abs(*configPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := serve(path); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func serve(path string) error {
+	logs := &ringLog{max: 500}
+	logger := log.New(io.MultiWriter(os.Stderr, logs), "", log.LstdFlags)
+	cfgFile := &configFile{path: path}
+	cfg, err := cfgFile.read()
+	if err != nil {
+		return err
+	}
+	store, err := openStore(cfgFile.dir())
+	if err != nil {
+		return err
+	}
+	filter := &Filter{cfg: cfgFile, store: store, log: logger, wake: make(chan struct{}, 1)}
+	srv := newServer(cfgFile, store, filter, logs)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go filter.Loop(ctx)
+	httpSrv := &http.Server{Addr: cfg.Web.Listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		httpSrv.Shutdown(shutdown)
+	}()
+	logger.Printf("mighty-mail-filter %s on %s", version, cfg.Web.Listen)
+	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// ringLog keeps the last lines logged, for the page's log.
+type ringLog struct {
+	mu    sync.Mutex
+	max   int
+	lines []string
+}
+
+func (l *ringLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, line := range strings.Split(strings.TrimRight(string(p), "\n"), "\n") {
+		l.lines = append(l.lines, line)
+	}
+	if len(l.lines) > l.max {
+		l.lines = l.lines[len(l.lines)-l.max:]
+	}
+	return len(p), nil
+}
+
+func (l *ringLog) Lines() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string{}, l.lines...)
+}

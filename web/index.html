@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mighty-mail-filter</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' fill='%232e2e2e'/><rect x='2' y='4' width='12' height='8' fill='%23fbfbfa'/><rect x='3' y='5' width='2' height='1' fill='%232e2e2e'/><rect x='5' y='6' width='2' height='1' fill='%232e2e2e'/><rect x='7' y='7' width='2' height='1' fill='%232e2e2e'/><rect x='9' y='6' width='2' height='1' fill='%232e2e2e'/><rect x='11' y='5' width='2' height='1' fill='%232e2e2e'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
+  <script src="theme.js"></script>
+</head>
+<body>
+  <!-- Both languages are in the page, the other one hidden, as in feed-my-accounting: what
+       app.js makes goes through T(de, en). Mail is always put in as text, never as HTML. -->
+  <main>
+    <div class="switch-row">
+      <span id="status" class="status">…</span>
+      <button type="button" id="logout" class="link" hidden><span lang="de">Abmelden</span><span lang="en">Logout</span></button>
+      <span class="lang-switch"><a href="?lang=de" hreflang="de" data-lang-link="de">DE</a><span class="sep">|</span><a href="?lang=en" hreflang="en" data-lang-link="en">EN</a></span>
+      <button class="theme-switch" id="theme" type="button">
+        <svg class="theme-icon theme-icon-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 6h6v4H5z M6 5h4v6H6z M7 2h2v2H7z M7 12h2v2H7z M2 7h2v2H2z M12 7h2v2h-2z M3 3h2v2H3z M11 3h2v2h-2z M3 11h2v2H3z M11 11h2v2h-2z"/></svg>
+        <svg class="theme-icon theme-icon-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h5v1H5z M4 4h5v1H4z M3 5h5v1H3z M2 6h5v4H2z M3 10h5v1H3z M4 11h5v1H4z M5 12h5v1H5z"/></svg>
+        <svg class="theme-icon theme-icon-auto" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 2h4v1H6z M4 3h8v1H4z M3 4h2v2H3z M8 4h5v2H8z M2 6h2v4H2z M8 6h6v4H8z M3 10h2v2H3z M8 10h5v2H8z M4 12h8v1H4z M6 13h4v1H6z"/></svg>
+      </button>
+    </div>
+    <header class="masthead">
+      <h1>mighty-mail-filter</h1>
+      <p class="tagline"><span lang="de">Spam, Gutscheine &amp; Suche mit KI</span><span lang="en">Spam, coupons &amp; search with AI</span></p>
+    </header>
+
+    <nav class="tabs" aria-label="Bereiche" data-en-aria-label="Sections">
+      <a href="#search"><span lang="de">Suche</span><span lang="en">Search</span></a>
+      <a href="#spam"><span lang="de">Spam</span><span lang="en">Spam</span> <span class="count" id="spam-count"></span></a>
+      <a href="#coupons"><span lang="de">Gutscheine</span><span lang="en">Coupons</span> <span class="count" id="coupon-count"></span></a>
+      <a href="#learned"><span lang="de">Gelernt</span><span lang="en">Learned</span></a>
+      <a href="#log"><span lang="de">Protokoll</span><span lang="en">Log</span></a>
+      <a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a>
+    </nav>
+
+    <!-- The question: in words, as one would ask someone. The AI narrows it down, then reads
+         mail by mail; the matches come as they are found. Nothing happens before the list is
+         checked and a button pressed. -->
+    <section id="tab-search" class="tab" hidden>
+      <form id="ask-form" class="prompt">
+        <textarea id="question" placeholder="z. B. Alle Newsletter von Shops, älter als drei Monate, löschen" data-en-placeholder="e.g. Delete all shop newsletters older than three months"></textarea>
+        <div class="examples" id="examples"></div>
+        <div class="actions">
+          <button type="submit" class="strong" id="ask-go"><span lang="de">Fragen</span><span lang="en">Ask</span></button>
+          <button type="button" id="ask-stop" hidden><span lang="de">Abbrechen</span><span lang="en">Stop</span></button>
+          <span class="note" id="ask-note"></span>
+        </div>
+      </form>
+      <div id="plan" class="plan" hidden></div>
+      <div id="progress" class="progress" hidden><div></div></div>
+      <ul id="results" class="mails"></ul>
+      <div id="results-actions" class="actions sticky" hidden></div>
+    </section>
+
+    <!-- Spam the AI recognised, still where it arrived. -->
+    <section id="tab-spam" class="tab" hidden>
+      <p class="muted"><span lang="de">Was die KI für Spam hält und noch im Posteingang liegt. In den Spam-Ordner verschieben bringt es ihr bei; „Kein Spam“ ebenso das Gegenteil.</span><span lang="en">What the AI takes for spam that is still in the inbox. Moving it to the junk folder teaches it; "Not spam" teaches the opposite.</span></p>
+      <ul id="spam-list" class="mails"></ul>
+      <div id="spam-actions" class="actions sticky" hidden></div>
+    </section>
+
+    <!-- Coupons, those running out soonest first. -->
+    <section id="tab-coupons" class="tab" hidden>
+      <p class="muted"><span lang="de">Gutscheine, Rabattcodes und Angebote mit Ablaufdatum. Abgelaufene lassen sich auf einmal löschen — oder in den Einstellungen von selbst.</span><span lang="en">Vouchers, discount codes and offers with an expiry date. Expired ones can be deleted at once — or on their own, see Settings.</span></p>
+      <ul id="coupon-list" class="mails"></ul>
+      <div id="coupon-actions" class="actions sticky" hidden></div>
+    </section>
+
+    <!-- What was taught: senders, and the mails the AI is shown as examples. -->
+    <section id="tab-learned" class="tab" hidden>
+      <h2><span lang="de">Absender</span><span lang="en">Senders</span></h2>
+      <ul id="senders" class="rows"></ul>
+      <h2><span lang="de">Beispiele: Spam</span><span lang="en">Examples: spam</span></h2>
+      <ul id="ex-spam" class="rows"></ul>
+      <h2><span lang="de">Beispiele: kein Spam</span><span lang="en">Examples: not spam</span></h2>
+      <ul id="ex-ham" class="rows"></ul>
+    </section>
+
+    <section id="tab-log" class="tab" hidden>
+      <div class="actions top"><button type="button" id="sync-now"><span lang="de">Jetzt abrufen</span><span lang="en">Fetch now</span></button></div>
+      <pre id="log" class="console"></pre>
+    </section>
+
+    <section id="tab-settings" class="tab" hidden>
+      <form id="settings">
+        <h2><span lang="de">Postfächer</span><span lang="en">Mailboxes</span></h2>
+        <p class="muted"><span lang="de">Per IMAP, mit einem App-Passwort, wo der Anbieter eins verlangt (iCloud, Gmail, Outlook). Gelöschtes landet im Papierkorb, Spam im Spam-Ordner — beide findet das Programm selbst, sonst hier eintragen.</span><span lang="en">By IMAP, with an app password where the provider asks for one (iCloud, Gmail, Outlook). Deleted mail goes to the trash, spam to the junk folder — both are found on their own, else enter them here.</span></p>
+        <div id="accounts"></div>
+        <div class="actions"><button type="button" id="account-add"><span lang="de">Postfach hinzufügen</span><span lang="en">Add mailbox</span></button></div>
+
+        <h2><span lang="de">KI</span><span lang="en">AI</span></h2>
+        <div class="grid">
+          <label><span lang="de">Anthropic API-Key</span><span lang="en">Anthropic API key</span><input type="password" id="api-key" autocomplete="off"></label>
+          <label><span lang="de">Modell</span><span lang="en">Model</span><select id="model">
+            <option value="claude-opus-5-5">Claude Opus 5.5</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+          </select></label>
+        </div>
+        <p class="note" id="key-note"></p>
+        <p class="note"><span lang="de">Die Mails gehen dafür an die Anthropic API: Absender, Betreff und der Anfang des Textes. Opus ist am gründlichsten; Haiku kostet einen Bruchteil.</span><span lang="en">For this the mails go to the Anthropic API: sender, subject and the beginning of the text. Opus is the most thorough; Haiku costs a fraction.</span></p>
+
+        <h2><span lang="de">Abruf &amp; Automatik</span><span lang="en">Fetching &amp; automatic</span></h2>
+        <div class="grid">
+          <label><span lang="de">Alle … Minuten</span><span lang="en">Every … minutes</span><input type="number" id="minutes" min="1" max="1440"></label>
+          <label><span lang="de">Tage zurück</span><span lang="en">Days back</span><input type="number" id="days" min="1" max="3650"></label>
+          <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
+          <label class="check"><input type="checkbox" id="coupons-auto"><span lang="de">Abgelaufene Gutscheine von selbst löschen</span><span lang="en">Delete expired coupons on their own</span></label>
+        </div>
+
+        <h2><span lang="de">Zugang</span><span lang="en">Access</span></h2>
+        <div class="grid">
+          <label><span lang="de">Neues Passwort</span><span lang="en">New password</span><input type="password" id="web-password" autocomplete="new-password" minlength="10"></label>
+          <label class="check" id="remove-password-label" hidden><input type="checkbox" id="remove-password"><span lang="de">Passwort entfernen</span><span lang="en">Remove password</span></label>
+        </div>
+        <p class="note" id="access-note"></p>
+
+        <div class="savebar"><span class="note" id="save-note"></span><button type="submit" class="strong"><span lang="de">Speichern</span><span lang="en">Save</span></button></div>
+      </form>
+    </section>
+  </main>
+  <footer><span>mighty-mail-filter</span><a href="https://github.com/rummeyer/mighty-mail-filter" target="_blank" rel="noopener">GitHub</a></footer>
+
+  <dialog id="ask" class="ask">
+    <p id="ask-text" class="ask-text"></p>
+    <div class="actions"><button type="button" id="ask-yes" class="strong"></button><button type="button" id="ask-no"></button></div>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>

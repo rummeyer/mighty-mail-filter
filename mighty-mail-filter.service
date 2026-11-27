@@ -1,0 +1,18 @@
+# systemd unit for the filter and its page. Install with:
+#   (set User and the paths to yours first)
+#   sudo cp mighty-mail-filter.service /etc/systemd/system/
+#   sudo systemctl enable --now mighty-mail-filter
+[Unit]
+Description=mighty-mail-filter: an intelligent mail filter with a web page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/mighty-mail-filter
+ExecStart=/home/pi/mighty-mail-filter/mighty-mail-filter --config /home/pi/mighty-mail-filter/config.yaml
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
