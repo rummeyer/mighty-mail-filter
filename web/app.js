@@ -595,7 +595,8 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
         });
         return el('label', 'check', box, f.name + (f.trash ? T(' (Papierkorb)', ' (trash)') : f.junk ? T(' (Spam)', ' (junk)') : ''));
       }));
-      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}`);
+      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}. Ordner wählen, dann unten speichern.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}. Choose the folders, then save below.`);
+      unsaved();
     } catch (e) {
       status.textContent = e.message;
       status.classList.add('error');
@@ -605,12 +606,31 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   });
   load.classList.add('span');
   const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, load, picks, status);
-  card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => card.remove()), grid);
+  card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => { card.remove(); unsaved(); }), grid);
   card.querySelector('.row-x').classList.add('remove');
   return card;
 }
 
+// Unsaved settings: said so beside the button, kept when another tab is looked at, asked about
+// before the page is left — a mailbox connected and never saved was lost without a word.
+let settingsDirty = false;
+function unsaved(dirty = true) {
+  settingsDirty = dirty;
+  $('save-note').textContent = dirty ? T('Nicht gespeichert — erst „Speichern“ übernimmt die Änderungen.', 'Not saved — only "Save" keeps the changes.') : '';
+  $('save-note').classList.toggle('error', dirty);
+  $('save-settings').classList.toggle('danger', dirty);
+  $('discard-settings').hidden = !dirty;
+}
+$('settings').addEventListener('input', () => unsaved());
+$('settings').addEventListener('change', () => unsaved());
+window.addEventListener('beforeunload', (e) => { if (settingsDirty) e.preventDefault(); });
+window.addEventListener('hashchange', () => {
+  if (settingsDirty && location.hash !== '#settings') toast(T('Einstellungen noch nicht gespeichert', 'Settings not saved yet'), true);
+});
+$('discard-settings').addEventListener('click', () => { unsaved(false); loaders.settings(); });
+
 loaders.settings = async () => {
+  if (settingsDirty) return; // what is typed stays until saved or discarded
   try {
     settings = await api('GET', '/api/settings');
   } catch (e) { toast(e.message, true); return; }
@@ -638,7 +658,7 @@ loaders.settings = async () => {
   $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
 };
 
-$('account-add').addEventListener('click', () => $('accounts').append(accountCard()));
+$('account-add').addEventListener('click', () => { $('accounts').append(accountCard()); unsaved(); });
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());
 $('save-settings').addEventListener('click', async () => {
@@ -659,6 +679,7 @@ $('save-settings').addEventListener('click', async () => {
   };
   try {
     await api('PUT', '/api/settings', body);
+    unsaved(false);
     toast(T('Gespeichert', 'Saved'));
     loaders.settings();
     refreshStatus();
