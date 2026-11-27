@@ -163,6 +163,9 @@ func (f *Filter) run(ctx context.Context) error {
 			f.log.Printf("%s: %d new mail(s)", a.Name, n)
 		}
 	}
+	if out, in := f.store.TakeMoved(); out+in > 0 {
+		f.log.Printf("moved by hand: %d out of the junk folder, learned as not spam; %d into it, learned as spam", out, in)
+	}
 	f.store.Forget(read)
 	if err := f.store.Save(); err != nil {
 		errs = append(errs, err)
@@ -309,11 +312,16 @@ func tickCoupon(m Mail, old bool, now time.Time) bool {
 const autoMoveDays = 14
 
 func (f *Filter) autoActions(cfg *Config) error {
-	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired && !cfg.Bulk.DeleteOld {
-		return nil
-	}
 	var errs []error
 	today := time.Now()
+	// Spam by someone's decision — the mail, its sender, a rule: always to the junk folder, of
+	// whatever age, whatever the settings. Only what the AI alone thinks waits for them.
+	taught := f.store.All(func(m *Mail) bool { return m.Marked == "spam" && !inJunk(cfg, m) })
+	if n, err := f.moveTo(cfg, taught, true); err != nil {
+		errs = append(errs, err)
+	} else if n > 0 {
+		f.log.Printf("%d mail(s) of senders taught as spam moved to the junk folder", n)
+	}
 	if cfg.Coupons.DeleteExpired {
 		expired := f.store.All(func(m *Mail) bool { return m.Expired(today) && !m.IsSpam() })
 		if n, err := f.moveTo(cfg, expired, false); err != nil {

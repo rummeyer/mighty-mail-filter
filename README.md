@@ -41,7 +41,11 @@ with a list to check before anything happens.
   mail becomes an example the AI is shown from then on, and its sender is spam
   from now on. *Not spam* works the same way round, and moves a mail out of the
   junk folder back to the inbox. Under *Learned* you see — and can forget —
-  everything it was taught, and add rules: an address, a domain (its
+  everything it was taught. Moving a mail between the junk folder and the
+  others in your mail program teaches the same — out of it is not spam, into
+  it is. A sender taught as spam is moved to the junk folder always, of
+  whatever age, whatever the settings; only what the AI alone takes for spam
+  waits for them. Under *Learned* you can also add rules: an address, a domain (its
   subdomains too, never a look-alike — a fake "Hostly" invoice from another
   domain stays spam) or a name found in the sender's name, always wanted or
   always spam.

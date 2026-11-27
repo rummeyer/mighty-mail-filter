@@ -209,7 +209,9 @@ function senderDomain(addr = '') {
  * below acting on the ones ticked.
  */
 class MailList {
-  constructor(list, actions, buttons, { byDomain = false } = {}) {
+  constructor(list, actions, buttons, { byDomain = false, picks = [] } = {}) {
+    // picks: buttons that tick exactly the mails a test picks, e.g. those taken for spam.
+    this.picks = picks;
     // byDomain: ticking or unticking a mail does the same to every mail from its sender's domain.
     this.byDomain = byDomain;
     this.list = list;
@@ -326,6 +328,10 @@ class MailList {
       for (const b of this.boxes.values()) b.checked = !all;
       this.renderActions();
     });
+    const picks = this.picks.map(({ label, pick }) => button(label, '', () => {
+      for (const [id, b] of this.boxes) b.checked = !!pick(this.mails.get(id));
+      this.renderActions();
+    }));
     const count = el('span', 'note grow', T(`${n} von ${this.mails.size} ausgewählt`, `${n} of ${this.mails.size} selected`));
     const buttons = this.buttons.map(({ label, className, run, decide }) => {
       const b = button(typeof label === 'function' ? label(n, this.mails.size - n) : label, className || '', async () => {
@@ -344,7 +350,7 @@ class MailList {
       b.disabled = decide ? this.mails.size === 0 : n === 0;
       return b;
     });
-    this.actions.replaceChildren(toggle, count, ...buttons);
+    this.actions.replaceChildren(toggle, ...picks, count, ...buttons);
   }
 }
 
@@ -507,7 +513,6 @@ $('sort-now').addEventListener('click', async () => {
 
 // ── Spam and coupons ──
 
-const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: (ids, list) => decideSpam([], ids, list) };
 /**
  * One decision for a whole list: the ticked as spam, the rest as not — or the other way round
  * (inverse) for mails in the junk folder, where ticked means back to the inbox.
@@ -536,12 +541,18 @@ async function decideSpam(spamIds, hamIds, list) {
   refreshCounts();
   refreshStatus();
 }
-const junkList = new MailList($('junk-list'), $('junk-actions'), [{
-  decide: true,
-  label: (n, rest) => T(`${n} zurück in den Posteingang, ${rest} bleiben Spam`, `${n} back to the inbox, ${rest} stay spam`),
-  run: (ids, list, rest) => decideSpam(rest, ids, list),
-}], { byDomain: true });
-const junkSpamList = new MailList($('junk-spam-list'), $('junk-spam-actions'), [backButton], { byDomain: true });
+// The junk folder: one list, picked by what the AI thinks; only what is ticked moves — to the
+// inbox, learned as not spam.
+const isSpam = (m) => m.marked === 'spam' || (m.spam && m.marked !== 'ham');
+const junkList = new MailList($('junk-list'), $('junk-actions'), [
+  { label: T('In den Posteingang', 'To the inbox'), run: (ids, list) => decideSpam([], ids, list) },
+], {
+  byDomain: true,
+  picks: [
+    { label: T('Als Spam erkannte', 'Taken for spam'), pick: (m) => isSpam(m) },
+    { label: T('Als kein Spam erkannte', 'Taken for no spam'), pick: (m) => m.classified && !isSpam(m) },
+  ],
+});
 const spamList = new MailList($('spam-list'), $('spam-actions'), [{
   decide: true,
   className: 'danger',
@@ -550,10 +561,13 @@ const spamList = new MailList($('spam-list'), $('spam-actions'), [{
 }], { byDomain: true });
 loaders.spam = async () => {
   try {
-    const junk = mine((await api('GET', '/api/junk/ham')).mails);
-    junkList.set(junk, { checked: true, empty: T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.') });
-    const junkSpam = mine((await api('GET', '/api/junk/spam')).mails);
-    junkSpamList.set(junkSpam, { checked: false, empty: T('Nichts.', 'Nothing.') });
+    const junk = mine((await api('GET', '/api/junk')).mails);
+    junkList.set([], {});
+    for (const m of junk) {
+      const ok = m.classified && !isSpam(m);
+      junkList.add(m, ok ? T('KI: kein Spam', 'AI: not spam') : (m.classified ? '' : T('noch nicht sortiert', 'not sorted yet')), ok);
+    }
+    if (junk.length === 0) junkList.list.append(el('li', 'empty', T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.')));
     const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
   } catch (e) { toast(e.message, true); }

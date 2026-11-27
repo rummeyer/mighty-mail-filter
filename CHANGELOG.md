@@ -45,6 +45,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   look-alike) or a name in the sender's name, always wanted or always spam —
   every mail known that fits marked at once, those sorted before as well.
   What is taught while sorting counts from the next batch on.
+- Mails moved by hand in a mail program between the junk folder and the
+  others are learned from: out of it not spam, into it spam, the sender too.
+  Senders taught as spam are moved to the junk folder always; a new mail of a
+  taught sender is marked the moment it is read, before the AI.
+- The junk folder as one list on the Spam tab: picks for all taken for spam
+  and all taken for no spam; the ticked go to the inbox, learned as not spam.
 - Spam moved on its own only when at most two weeks old: old mail, read later,
   is listed instead. The junk folder's mails taken for spam listed under Spam,
   to be looked through.

@@ -12,6 +12,7 @@ import (
 	"mime/quotedprintable"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -147,20 +148,42 @@ func syncAccount(a Account, st *Store, since time.Time) (int, error) {
 	defer c.Logout()
 	added := 0
 	var errs []error
+	// Gone from a folder and new in another: moved by hand, between the junk folder and the rest.
+	var leftJunk, leftOther, intoJunk, intoOther []Mail
 	for _, folder := range a.folders() {
-		n, err := syncFolder(c, a, folder, st, since)
-		added += n
+		gone, fresh, err := syncFolder(c, a, folder, st, since)
+		added += len(fresh)
+		if isJunk(a, folder) {
+			leftJunk, intoJunk = append(leftJunk, gone...), append(intoJunk, fresh...)
+		} else {
+			leftOther, intoOther = append(leftOther, gone...), append(intoOther, fresh...)
+		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, folder, err))
 		}
 	}
+	if out, in, err := st.Moved(leftJunk, leftOther, intoJunk, intoOther); err != nil {
+		errs = append(errs, err)
+	} else {
+		st.noteMoved(out, in)
+	}
 	return added, errors.Join(errs...)
 }
 
-func syncFolder(c *client.Client, a Account, folder string, st *Store, since time.Time) (int, error) {
+// isJunk says whether a folder is the account's junk folder: as set, or by its usual name.
+func isJunk(a Account, folder string) bool {
+	if a.Junk != "" {
+		return folder == a.Junk
+	}
+	return slices.ContainsFunc(junkNames, func(n string) bool { return strings.EqualFold(n, folder) })
+}
+
+// syncFolder reads a folder's new mail: it says which mails known are gone from it, and which
+// are new.
+func syncFolder(c *client.Client, a Account, folder string, st *Store, since time.Time) ([]Mail, []Mail, error) {
 	status, err := c.Select(folder, true)
 	if err != nil {
-		return 0, err
+		return nil, nil, err
 	}
 	st.SetFolder(a.Name, folder, folderState{UIDValidity: status.UidValidity, Synced: time.Now()})
 	criteria := imap.NewSearchCriteria()
@@ -170,13 +193,14 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	criteria.WithoutFlags = []string{imap.DeletedFlag}
 	uids, err := c.UidSearch(criteria)
 	if err != nil {
-		return 0, err
+		return nil, nil, err
 	}
 	present := map[uint32]bool{}
 	for _, uid := range uids {
 		present[uid] = true
 	}
-	st.Keep(a.Name, folder, present)
+	gone := st.Keep(a.Name, folder, present)
+	var got []Mail
 	known := st.UIDs(a.Name, folder)
 	var fresh []uint32
 	for _, uid := range uids {
@@ -191,12 +215,15 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		chunk := fresh[start:min(start+50, len(fresh))]
 		mails, err := fetchMails(c, a.Name, folder, status.UidValidity, chunk)
 		if err != nil {
-			return added, err
+			return gone, got, err
 		}
 		st.Add(mails)
 		added += len(mails)
+		for _, m := range mails {
+			got = append(got, *m)
+		}
 		if err := st.SaveSoon(); err != nil {
-			return added, err
+			return gone, got, err
 		}
 	}
 	// Mails read before the list headers were: those read for them once, a few hundred at a time.
@@ -208,16 +235,16 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		chunk := unchecked[start:min(start+500, len(unchecked))]
 		links, err := oneClicks(c, chunk)
 		if err != nil {
-			return added, err
+			return gone, got, err
 		}
 		for _, uid := range chunk {
 			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) { m.Unsubscribe, m.ListChecked = links[uid], true })
 		}
 		if err := st.SaveSoon(); err != nil {
-			return added, err
+			return gone, got, err
 		}
 	}
-	return added, nil
+	return gone, got, nil
 }
 
 // textPart is the part of a mail its text is read from: the first plain text, else HTML.

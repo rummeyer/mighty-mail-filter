@@ -126,6 +126,10 @@ const maxExamples = 40
 
 // Store is the mail known and what was learned, written to disk on every change.
 type Store struct {
+	gone     map[string]goneMail // mails gone from a folder, by moveKey
+	movedOut int                 // mails taken out of the junk folder by hand, not logged yet
+	movedIn  int                 // mails put into it by hand, not logged yet
+
 	mu      sync.Mutex
 	dir     string
 	mails   map[string]*Mail
@@ -262,14 +266,85 @@ func (s *Store) UIDs(account, folder string) map[uint32]bool {
 }
 
 // Keep drops the folder's mails no longer there, or older than wanted: only the UIDs given stay.
-func (s *Store) Keep(account, folder string, uids map[uint32]bool) {
+func (s *Store) Keep(account, folder string, uids map[uint32]bool) []Mail {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var gone []Mail
 	for id, m := range s.mails {
 		if m.Account == account && m.Folder == folder && !uids[m.UID] {
+			gone = append(gone, *m)
 			delete(s.mails, id)
 		}
 	}
+	return gone
+}
+
+// noteMoved counts mails moved by hand, for the log; TakeMoved says how many since it was last
+// asked: out of the junk folder, into it.
+func (s *Store) noteMoved(out, in int) {
+	s.mu.Lock()
+	s.movedOut += out
+	s.movedIn += in
+	s.mu.Unlock()
+}
+
+func (s *Store) TakeMoved() (out, in int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out, in = s.movedOut, s.movedIn
+	s.movedOut, s.movedIn = 0, 0
+	return out, in
+}
+
+// moveKey is what a mail keeps when it is moved to another folder: sender, subject, date.
+func moveKey(m Mail) string {
+	return strings.ToLower(m.FromAddr) + "|" + m.Subject + "|" + fmt.Sprint(m.Date.Unix())
+}
+
+// Moved learns from mails moved by hand, in a mail program, between the junk folder and the
+// others: gone from one, come up in another. Out of the junk folder, a mail is not spam; into it,
+// it is — and its sender too, from then on. Mails gone are remembered a day, for a move seen
+// over two fetches. The filter's own moves are not among them: it forgets a mail it moves.
+// It says how many were taken out of the junk folder, and how many put into it.
+func (s *Store) Moved(leftJunk, leftOther, intoJunk, intoOther []Mail) (out, in int, err error) {
+	s.mu.Lock()
+	now := time.Now()
+	if s.gone == nil {
+		s.gone = map[string]goneMail{}
+	}
+	for k, g := range s.gone {
+		if now.Sub(g.at) > 24*time.Hour {
+			delete(s.gone, k)
+		}
+	}
+	for _, m := range leftJunk {
+		s.gone[moveKey(m)] = goneMail{at: now, junk: true}
+	}
+	for _, m := range leftOther {
+		s.gone[moveKey(m)] = goneMail{at: now}
+	}
+	match := func(arrived []Mail, fromJunk bool) []Mail {
+		var found []Mail
+		for _, m := range arrived {
+			if g, ok := s.gone[moveKey(m)]; ok && g.junk == fromJunk {
+				delete(s.gone, moveKey(m))
+				found = append(found, m)
+			}
+		}
+		return found
+	}
+	rescued, junked := match(intoOther, true), match(intoJunk, false)
+	s.mu.Unlock()
+	if err := s.TeachAll(rescued, false); err != nil {
+		return 0, 0, err
+	}
+	return len(rescued), len(junked), s.TeachAll(junked, true)
+}
+
+// goneMail is a mail gone from a folder: when, and whether from the junk folder.
+type goneMail struct {
+	at   time.Time
+	junk bool
 }
 
 // Forget drops what was known of folders no longer read, and of mailboxes gone.
@@ -292,7 +367,13 @@ func (s *Store) Forget(read map[string]bool) {
 func (s *Store) Add(mails []*Mail) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// What was taught of a sender holds for a new mail at once, before the AI sees it — or if
+	// it never does.
+	j := s.learned.judge()
 	for _, m := range mails {
+		if m.Marked == "" {
+			m.Marked = j.verdict(*m)
+		}
 		s.mails[m.ID] = m
 	}
 }

@@ -152,3 +152,43 @@ func TestVouch(t *testing.T) {
 		}
 	}
 }
+
+// Moved by hand in a mail program: out of the junk folder is not spam, into it is spam — the
+// sender too, and a new mail of the sender marked at once; a move over two fetches counts too.
+func TestMovedByHand(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	d := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	ham := Mail{ID: "a|Spam|1|1", Account: "a", Folder: "Spam", FromAddr: "news@shop.example", Subject: "Hi", Date: d, Spam: true}
+	spam := Mail{ID: "a|INBOX|1|2", Account: "a", Folder: "INBOX", FromAddr: "ads@junk.example", Subject: "Buy", Date: d}
+	// Out of the junk folder: gone there this fetch, new in the inbox the next.
+	if out, in, _ := st.Moved([]Mail{ham}, nil, nil, nil); out+in != 0 {
+		t.Fatal("matched nothing yet")
+	}
+	back := ham
+	back.ID, back.Folder = "a|INBOX|1|9", "INBOX"
+	if out, _, err := st.Moved(nil, nil, nil, []Mail{back}); err != nil || out != 1 {
+		t.Fatalf("out: %d %v", out, err)
+	}
+	// Into the junk folder, in one fetch.
+	in := spam
+	in.ID, in.Folder = "a|Spam|1|10", "Spam"
+	if _, n, err := st.Moved(nil, []Mail{spam}, []Mail{in}, nil); err != nil || n != 1 {
+		t.Fatalf("in: %d %v", n, err)
+	}
+	if v := st.Sender(Mail{FromAddr: "news@shop.example"}); v != "ham" {
+		t.Errorf("rescued sender: %q", v)
+	}
+	if v := st.Sender(Mail{FromAddr: "ads@junk.example"}); v != "spam" {
+		t.Errorf("junked sender: %q", v)
+	}
+	// A new mail of the junked sender: spam the moment it is read.
+	st.Add([]*Mail{{ID: "a|INBOX|1|11", FromAddr: "ads@junk.example", Subject: "Buy more"}})
+	if m, _ := st.Get("a|INBOX|1|11"); !m.IsSpam() {
+		t.Error("new mail of a junked sender not spam")
+	}
+	// A mail only gone, or only new: nothing learned.
+	other := Mail{FromAddr: "x@y.example", Subject: "Z", Date: d}
+	if out, n, _ := st.Moved(nil, []Mail{other}, nil, nil); out+n != 0 {
+		t.Error("gone alone counted")
+	}
+}

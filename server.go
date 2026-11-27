@@ -105,8 +105,7 @@ func (s *server) routes() http.Handler {
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
 	api("GET /api/bulk", s.bulkList)
-	api("GET /api/junk/ham", s.wrongJunk)
-	api("GET /api/junk/spam", s.junkSpam)
+	api("GET /api/junk", s.junkList)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
@@ -439,26 +438,17 @@ func inJunkFolder(cfg *Config, m *Mail) bool {
 	return slices.ContainsFunc(junkNames, func(n string) bool { return strings.EqualFold(n, m.Folder) })
 }
 
-// wrongJunk are the mails in a junk folder that the AI, judging them itself, takes for no spam:
-// the provider's filter got them wrong, they are to go back to the inbox.
-func (s *server) wrongJunk(w http.ResponseWriter, r *http.Request) {
+// junkList is the junk folders' mail, the newest first: what the AI took for no spam to be
+// brought back, the rest to be looked through.
+func (s *server) junkList(w http.ResponseWriter, r *http.Request) {
 	cfg, err := s.cfg.read()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.Classified && !m.IsSpam() && inJunkFolder(cfg, m) }))})
-}
-
-// junkSpam are the mails in a junk folder the AI took for spam, nobody taught: to be looked
-// through, those moved there on their own among them.
-func (s *server) junkSpam(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.Marked == "" && m.Spam && inJunkFolder(cfg, m) }))})
+	mails := s.store.All(func(m *Mail) bool { return inJunkFolder(cfg, m) })
+	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
+	reply(w, map[string]any{"mails": nonNil(mails)})
 }
 
 // couponList are the coupons, those running out soonest first, those without a date last.
