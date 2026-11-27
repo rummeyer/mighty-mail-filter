@@ -434,7 +434,10 @@ loaders.shipments = async () => {
     shipmentList.set([], {});
     for (const m of mails) {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
-      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, m.arrived);
+      // Ticked: announcements, tracking, deliveries — all but proofs of posting, and trouble with a
+      // parcel not arrived yet (to be picked up, customs): that still wants doing.
+      const tick = m.shipment !== 'receipt' && (m.shipment !== 'problem' || m.arrived);
+      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, tick);
     }
     if (mails.length === 0) shipmentList.list.append(el('li', 'empty', T('Keine Sendungen gefunden.', 'No parcels found.')));
   } catch (e) { toast(e.message, true); }

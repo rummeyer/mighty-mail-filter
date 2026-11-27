@@ -24,9 +24,10 @@ with a list to check before anything happens.
   travel …), whether it is a coupon — what for and until when — and whether it
   tells of a parcel, and how far it got. Every new mail on its own only if the
   settings say so.
-- **Parcels.** The carriers' and shops' mails about a parcel, together by its
-  number; those of parcels that arrived ticked, to be deleted at once. Proofs of
-  posting are never ticked.
+- **Parcels.** The carriers' and shops' mails about a parcel — announced, on
+  its way, out for delivery, delivered — ticked, to be deleted at once. Proofs
+  of posting are never ticked, nor trouble with a parcel not arrived yet (to be
+  picked up, customs).
 - **A budget.** The AI is only asked on the *KI* tab, which shows what it cost
   this month. Past the month's budget (5 $ unless set otherwise) it is not
   asked at all.
