@@ -139,7 +139,8 @@ function foldGroups(container, { open = false } = {}) {
     }
   }
 }
-for (const id of ['tab-bulk', 'settings']) foldGroups($(id));
+foldGroups($('tab-bulk'));
+foldGroups($('settings'), { open: true }); // settings: open at first
 foldGroups($('tab-spam'), { open: true }); // spam and not spam: open at first
 foldGroups($('tab-learned'), { open: true }); // short lists: open at first
 
