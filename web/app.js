@@ -205,7 +205,7 @@ function shipmentTag(m) {
   return s ? el('span', `tag ${s[2]}`, T(s[0], s[1])) : null;
 }
 
-/** The registered domain of an address, near enough: dkb.de for emails.dkb.de, shop.co.uk for news.shop.co.uk. */
+/** The registered domain of an address, near enough: bank.example for emails.bank.example, shop.co.uk for news.shop.co.uk. */
 function senderDomain(addr = '') {
   const labels = addr.toLowerCase().split('@').pop().split('.');
   const n = labels.length >= 3 && labels.at(-1).length === 2 && ['co', 'com', 'or', 'ac', 'gv', 'net', 'org', 'ne'].includes(labels.at(-2)) ? 3 : 2;

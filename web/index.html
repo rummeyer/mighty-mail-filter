@@ -118,11 +118,11 @@
       <div id="senders"></div>
       <h3><label for="rule-text"><span lang="de">Absender hinzufügen</span><span lang="en">Add a sender</span></label></h3>
       <form id="rule-form" class="rule-form">
-        <input id="rule-text" type="text" autocomplete="off" placeholder="z. B. hostly.example · Erika Muster · news@shop.example">
+        <input id="rule-text" type="text" autocomplete="off" placeholder="z. B. shop.example · Vereinsnews · news@shop.example">
         <button type="submit" id="rule-ham"><span lang="de">✓ Immer erwünscht</span><span lang="en">✓ Always wanted</span></button>
         <button type="button" id="rule-spam" class="danger"><span lang="de">✗ Immer Spam</span><span lang="en">✗ Always spam</span></button>
       </form>
-      <p class="muted"><span lang="de">Eine Adresse, eine Domain (gilt auch für ihre Unterdomains, nicht für ähnlich klingende — gefälschte „Hostly“-Rechnungen von anderen Domains bleiben Spam) oder ein Name, der im Absendernamen vorkommt.</span><span lang="en">An address, a domain (its subdomains too, not look-alikes — fake "Hostly" invoices from other domains stay spam) or a name found in the sender's name.</span></p>
+      <p class="muted"><span lang="de">Eine Adresse, eine Domain (gilt auch für ihre Unterdomains, nicht für ähnlich klingende — gefälschte Rechnungen von nachgemachten Domains bleiben Spam) oder ein Name, der im Absendernamen vorkommt.</span><span lang="en">An address, a domain (its subdomains too, not look-alikes — fake invoices from imitated domains stay spam) or a name found in the sender's name.</span></p>
       <h2><span lang="de">Spam</span><span lang="en">Spam</span> <svg class="gicon bad" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10V5.6z"/><path d="m9.3 9.3 5.4 5.4M14.7 9.3l-5.4 5.4"/></svg></h2>
       <ul id="ex-spam" class="rows"></ul>
       <h2><span lang="de">Kein Spam</span><span lang="en">Not spam</span> <svg class="gicon ok" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10V5.6z"/><path d="m8.6 12.2 2.4 2.4 4.6-4.8"/></svg></h2>
@@ -160,7 +160,7 @@
           <label class="check"><input type="checkbox" id="all-mail"><span lang="de">Alle Mails verarbeiten</span><span lang="en">Process all mail</span></label>
           <label id="days-label"><span lang="de">Tage zurück</span><span lang="en">Days back</span><input type="number" id="days" min="1" max="36500"></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
-          <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
+          <label class="check" title="Löschen oder als Spam markieren meldet den Newsletter auch ab — wo er Abmelden mit einem Klick anbietet. Aus: nur löschen, angemeldet bleiben."><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen abmelden</span><span lang="en">Unsubscribe newsletters when deleting</span></label>
         </div>
 
         <h2><span lang="de">Automails</span><span lang="en">Automails</span></h2>

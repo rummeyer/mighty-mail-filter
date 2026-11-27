@@ -574,7 +574,7 @@ func ruleKey(text string) string {
 }
 
 // matches says whether a rule's key fits the mail's sender: its address; its domain, or one
-// below it ("@hostly.example" fits news.hostly.example, not rechnunghostly.example); or a name, in the sender's
+// below it ("@shop.example" fits news.shop.example, not myshop.example); or a name, in the sender's
 // name ("arcade" fits "ARCADE (via Fanclub)").
 func matches(key string, m Mail) bool {
 	addr := strings.ToLower(m.FromAddr)
@@ -594,7 +594,7 @@ func matches(key string, m Mail) bool {
 
 // Verdict is what was taught of the mail's sender: "spam", "ham" or "". The address taught wins;
 // else a domain or name, not spam before spam; else an address taught as not spam vouches for
-// its whole domain (dkb.de for emails.dkb.de) — not where anyone can have an address, a mail
+// its whole domain (bank.example for emails.bank.example) — not where anyone can have an address, a mail
 // provider's or a marketplace's.
 func (l Learned) Verdict(m Mail) string { return l.judge().verdict(m) }
 
@@ -651,7 +651,7 @@ var openDomains = map[string]bool{
 }
 
 // vouchDomain is the domain an address taught as not spam vouches for: its registered domain
-// (dkb.de for emails.dkb.de, shop.co.uk for news.shop.co.uk); "" where anyone has an address.
+// (bank.example for emails.bank.example, shop.co.uk for news.shop.co.uk); "" where anyone has an address.
 func vouchDomain(addr string) string {
 	at := strings.LastIndex(addr, "@")
 	if at < 0 {

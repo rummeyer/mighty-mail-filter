@@ -92,7 +92,7 @@ func TestTeachSender(t *testing.T) {
 // Rules for a domain or a name: the real sender always wanted, a look-alike domain not; mails
 // known marked at once, and those taught before marked when the store opens.
 func TestRules(t *testing.T) {
-	for in, want := range map[string]string{"hostly.example": "@hostly.example", "@Hostly.de": "@hostly.example", "Erika Muster": "erika muster", "<News@Shop.example>": "news@shop.example", " ": ""} {
+	for in, want := range map[string]string{"hoster.example": "@hoster.example", "@Hoster.example": "@hoster.example", "Max Muster": "max muster", "<News@Shop.example>": "news@shop.example", " ": ""} {
 		if got := ruleKey(in); got != want {
 			t.Errorf("ruleKey(%q) = %q, want %q", in, got, want)
 		}
@@ -100,17 +100,17 @@ func TestRules(t *testing.T) {
 	dir := t.TempDir()
 	st, _ := openStore(dir)
 	mails := []*Mail{
-		{ID: "1", From: "HOSTLY", FromAddr: "info@news.hostly.example", Spam: true},
-		{ID: "2", From: "HOSTLY GMBH", FromAddr: "billing@rechnunghostlyhosts.de", Spam: true},
-		{ID: "3", From: "ARCADE (via Fanclub)", FromAddr: "bingo@fanclub.example", Spam: true},
+		{ID: "1", From: "HOSTER", FromAddr: "info@news.hoster.example", Spam: true},
+		{ID: "2", From: "HOSTER AG", FromAddr: "billing@rechnunghosterlogin.example", Spam: true},
+		{ID: "3", From: "ARCADE CORE (via Fanclub)", FromAddr: "bingo@fanclub.example", Spam: true},
 		{ID: "4", From: "Fanclub", FromAddr: "bingo@fanclub.example"},
 	}
 	st.Add(mails)
-	if n, err := st.Rule("hostly.example", false); err != nil || n != 1 {
-		t.Fatalf("hostly: %d %v", n, err)
+	if n, err := st.Rule("hoster.example", false); err != nil || n != 1 {
+		t.Fatalf("hoster: %d %v", n, err)
 	}
-	if n, _ := st.Rule("Arcade", false); n != 1 {
-		t.Errorf("arcade: %d", n)
+	if n, _ := st.Rule("Arcade Core", false); n != 1 {
+		t.Errorf("arcade core: %d", n)
 	}
 	want := map[string]bool{"1": false, "2": true, "3": false, "4": false}
 	for id, spam := range want {
@@ -119,12 +119,12 @@ func TestRules(t *testing.T) {
 		}
 	}
 	// The exact address beats a name; ham beats spam among names and domains.
-	st.Teach(Mail{ID: "x", From: "ARCADE", FromAddr: "jt@spam.example"}, true)
-	if v := st.Sender(Mail{From: "ARCADE", FromAddr: "jt@spam.example"}); v != "spam" {
+	st.Teach(Mail{ID: "x", From: "ARCADE CORE", FromAddr: "jt@spam.example"}, true)
+	if v := st.Sender(Mail{From: "ARCADE CORE", FromAddr: "jt@spam.example"}); v != "spam" {
 		t.Errorf("address first: %q", v)
 	}
 	// Read later, sorted before the rule: marked when the store opens.
-	st.Add([]*Mail{{ID: "5", From: "Gameshop", FromAddr: "noreply@news.hostly.example", Spam: true}})
+	st.Add([]*Mail{{ID: "5", From: "Game Store", FromAddr: "noreply@news.hoster.example", Spam: true}})
 	st.Save()
 	again, _ := openStore(dir)
 	if m, _ := again.Get("5"); m.IsSpam() {
@@ -136,17 +136,17 @@ func TestRules(t *testing.T) {
 // and never against an address taught as spam.
 func TestVouch(t *testing.T) {
 	for addr, want := range map[string]string{
-		"kundeninformation@emails.dkb.de": "dkb.de", "a@news.shop.co.uk": "shop.co.uk", "x@gmail.com": "",
+		"kundeninformation@emails.bank.example": "bank.example", "a@news.shop.co.uk": "shop.co.uk", "x@gmail.com": "",
 		"fa69@members.ebay.de": "", "nobody": "",
 	} {
 		if got := vouchDomain(addr); got != want {
 			t.Errorf("vouchDomain(%q) = %q, want %q", addr, got, want)
 		}
 	}
-	l := Learned{Senders: map[string]string{"kundeninformation@emails.dkb.de": "ham", "friend@gmail.com": "ham", "bad@dkb.de": "spam"}}
+	l := Learned{Senders: map[string]string{"kundeninformation@emails.bank.example": "ham", "friend@gmail.com": "ham", "bad@bank.example": "spam"}}
 	for _, c := range []struct {
 		addr, want string
-	}{{"info@dkb.de", "ham"}, {"news@ihre.dkb.de", "ham"}, {"bad@dkb.de", "spam"}, {"stranger@gmail.com", ""}, {"x@dkb-login.de", ""}} {
+	}{{"info@bank.example", "ham"}, {"news@ihre.bank.example", "ham"}, {"bad@bank.example", "spam"}, {"stranger@gmail.com", ""}, {"x@bank-login.example", ""}} {
 		if got := l.Verdict(Mail{FromAddr: c.addr}); got != c.want {
 			t.Errorf("%s: %q, want %q", c.addr, got, c.want)
 		}
