@@ -89,12 +89,16 @@ main {
 [data-theme-pref="dark"] .theme-icon-dark,
 [data-theme-pref="auto"] .theme-icon-auto { display: block; }
 
-/* The masthead: the name in text, until there is a logo. */
+/* The masthead: the logo, as feed-my-accounting has it. */
 .masthead { text-align: center; margin-bottom: 32px; }
-.masthead h1 {
-  font-weight: 700; font-size: clamp(26px, 5vw, 46px); letter-spacing: 2px; margin: 0;
-  color: var(--headline); text-shadow: 3px 3px 0 var(--rule);
+.masthead h1 { margin: 0; line-height: 0; }
+/* The same box in both themes, only its colour changing: else the logo shrinks into the dark
+   theme's patch, and the page beneath it jumps. */
+.masthead img.logo { width: min(580px, 100%); height: auto; border-radius: 10px; padding: 8px 16px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .masthead img.logo { background: #ececeb; }
 }
+:root[data-theme="dark"] .masthead img.logo { background: #ececeb; }
 .tagline { font-size: 13px; letter-spacing: 5px; text-transform: uppercase; color: var(--muted); margin: 14px 0 0; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px dotted var(--rule); margin-bottom: 28px; }
