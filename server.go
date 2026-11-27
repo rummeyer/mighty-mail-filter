@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -37,7 +39,9 @@ type server struct {
 	filter *Filter
 	logs   *ringLog
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// sessions are the logins, by their token's SHA-256: until when. Kept on disk too, so that a
+	// restart logs nobody out; the file holds no token that would let one in.
 	sessions map[string]time.Time
 	failures map[string]*failure
 }
@@ -48,7 +52,34 @@ type failure struct {
 }
 
 func newServer(cfg *configFile, store *Store, filter *Filter, logs *ringLog) *server {
-	return &server{cfg: cfg, store: store, filter: filter, logs: logs, sessions: map[string]time.Time{}, failures: map[string]*failure{}}
+	s := &server{cfg: cfg, store: store, filter: filter, logs: logs, sessions: map[string]time.Time{}, failures: map[string]*failure{}}
+	readJSON(s.sessionsPath(), &s.sessions)
+	if s.sessions == nil {
+		s.sessions = map[string]time.Time{}
+	}
+	return s
+}
+
+func (s *server) sessionsPath() string {
+	return filepath.Join(s.cfg.dir(), "mighty-mail-filter-sessions.json")
+}
+
+func tokenKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// saveSessions writes the logins still running; s.mu held.
+func (s *server) saveSessions() {
+	now := time.Now()
+	for k, until := range s.sessions {
+		if now.After(until) {
+			delete(s.sessions, k)
+		}
+	}
+	if err := writeJSON(s.sessionsPath(), s.sessions); err != nil {
+		s.filter.log.Printf("logins: %v", err)
+	}
 }
 
 func (s *server) routes() http.Handler {
@@ -156,12 +187,14 @@ func (s *server) loggedIn(r *http.Request) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	until, ok := s.sessions[c.Value]
-	if !ok || time.Now().After(until) {
-		delete(s.sessions, c.Value)
+	key := tokenKey(c.Value)
+	until, ok := s.sessions[key]
+	if ok && time.Now().After(until) {
+		delete(s.sessions, key)
+		s.saveSessions()
 		return false
 	}
-	return true
+	return ok
 }
 
 func (s *server) guard(h http.HandlerFunc) http.HandlerFunc {
@@ -276,7 +309,8 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.mu.Lock()
-	s.sessions[token] = time.Now().Add(sessionFor)
+	s.sessions[tokenKey(token)] = time.Now().Add(sessionFor)
+	s.saveSessions()
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: token, Path: "/", MaxAge: int(sessionFor.Seconds()),
@@ -288,7 +322,8 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) error {
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		s.mu.Lock()
-		delete(s.sessions, c.Value)
+		delete(s.sessions, tokenKey(c.Value))
+		s.saveSessions()
 		s.mu.Unlock()
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
@@ -605,7 +640,11 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Password != "" {
-		// Whoever set it stays logged in; everyone else is asked for it from now on.
+		// Whoever set it stays logged in; everyone else is asked for it from now on, logged in
+		// with the old one or not.
+		s.mu.Lock()
+		s.sessions = map[string]time.Time{}
+		s.mu.Unlock()
 		if err := s.startSession(w, r); err != nil {
 			fail(w, http.StatusInternalServerError, err)
 			return

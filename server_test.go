@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -199,5 +200,30 @@ func TestShipments(t *testing.T) {
 		if got[id] != arrived {
 			t.Errorf("%s arrived %v, want %v", id, got[id], arrived)
 		}
+	}
+}
+
+// A login outlasts a restart, and a new password ends the others.
+func TestLoginKept(t *testing.T) {
+	s := testServer(t)
+	cookie := loggedIn(t, s, s.routes())
+	again := newServer(s.cfg, s.store, s.filter, &ringLog{max: 10})
+	if w := do(again.routes(), "GET", "/api/status", "", "127.0.0.1:1", cookie); w.Code != 200 {
+		t.Errorf("after a restart: %d", w.Code)
+	}
+	data, _ := os.ReadFile(again.sessionsPath())
+	if strings.Contains(string(data), cookie.Value) {
+		t.Error("the token itself kept on disk")
+	}
+	h := again.routes()
+	w := do(h, "PUT", "/api/settings", `{"password":"another long secret"}`, "127.0.0.1:2", cookie)
+	if w.Code != 200 {
+		t.Fatalf("new password: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/status", "", "127.0.0.1:1", cookie); w.Code != 401 {
+		t.Errorf("old login after a new password: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/status", "", "127.0.0.1:2", w.Result().Cookies()[0]); w.Code != 200 {
+		t.Errorf("who set it: %d", w.Code)
 	}
 }
