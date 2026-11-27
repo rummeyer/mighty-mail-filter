@@ -28,7 +28,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   feed-my-accounting.
 - A mail opened shows whole: as HTML, if it is, in a frame that runs no
   script and loads nothing from the internet; else as its text.
-- **Parcels** tab: announcements, tracking and deliveries ticked, to be
+- **Parcels**: announcements, tracking and deliveries ticked, to be
   deleted at once; proofs of posting never, nor trouble with a parcel not
   arrived yet — until older than two months (as set). Coupons older than that
   without a date ticked too, a valid one never.
@@ -36,7 +36,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   sorted yet at a press of a button — unless set to sort on its own; its
   spending counted, and refused past the month's budget. Claude Haiku 5.5 by
   default.
-- With more than one mailbox, a pick under the tabs: Spam, Coupons and Parcels
+- With more than one mailbox, a pick under the tabs: Spam and Automails
   show its mails only, and a question on the KI tab reads only its mail.
 - The junk folder read too: the AI judges its mails by themselves, never by the
   folder, and those it takes for no spam are listed under Spam, ticked, to go
@@ -48,7 +48,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - Spam moved on its own only when at most two weeks old: old mail, read later,
   is listed instead. The junk folder's mails taken for spam listed under Spam,
   to be looked through.
-- **Automails** tab: newsletters, advertising, notifications, order steps —
+- **Automails** tab, with coupons and parcels as sections of it: newsletters,
+  advertising, notifications, order steps —
   never invoices, receipts or documents; old
   ones ticked, or deleted on their own once older than the cleanup months,
   staying subscribed.

@@ -306,3 +306,6 @@ fieldset.wide legend { padding: 0 4px; font-size: 10px; letter-spacing: 2px; tex
 
 /* A long text beside a box must not squeeze it to a dot. */
 label.check input[type=checkbox] { flex: none; }
+
+/* A list and its buttons: the buttons stick to the bottom while their list is in view, not over the next. */
+.listbox { position: relative; }

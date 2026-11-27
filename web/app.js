@@ -112,6 +112,8 @@ labelTheme();
 
 const loaders = {};
 function showTab() {
+  // Coupons and parcels were tabs of their own: now in Automails.
+  if (['#coupons', '#shipments'].includes(location.hash)) { history.replaceState(null, '', '#bulk'); }
   const name = (location.hash || '#search').slice(1);
   const known = document.getElementById(`tab-${name}`) ? name : 'search';
   for (const tab of document.querySelectorAll('.tab')) tab.hidden = tab.id !== `tab-${known}`;
@@ -125,7 +127,7 @@ function showTab() {
 let manyAccounts = false;
 function showPick() {
   const name = (location.hash || '#search').slice(1);
-  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'coupons', 'shipments', 'bulk'].includes(name);
+  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'bulk'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -551,13 +553,17 @@ const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
   { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
   clearButton,
 ], { byDomain: true });
+// Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
+  await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more()]);
+  refreshCounts();
+};
+loaders.more = async () => {
   try {
     const mails = mine((await api('GET', '/api/bulk')).mails);
     bulkList.set([], {});
     for (const m of mails) bulkList.add(m, '', m.tick);
     if (mails.length === 0) bulkList.list.append(el('li', 'empty', T('Keine Automails.', 'No automails.')));
-    $('bulk-count').textContent = mails.some((m) => m.tick) ? `(${mails.filter((m) => m.tick).length})` : '';
   } catch (e) { toast(e.message, true); }
 };
 loaders.coupons = async () => {
@@ -571,15 +577,17 @@ loaders.coupons = async () => {
 
 async function refreshCounts() {
   try {
-    const [spam, coupons, parcels] = (await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments')]))
-      .map((r) => ({ mails: mine(r.mails) }));
-    // Counts only, short: a tab's name and its number stay on one line.
-    $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length})` : '';
-    $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
-    $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length})` : '';
-    // Automails: only those ticked, ready to go — all of them would be a long number.
-    const bulk = mine((await api('GET', '/api/bulk')).mails).filter((m) => m.tick).length;
-    $('bulk-count').textContent = bulk ? `(${bulk})` : '';
+    const [spam, coupons, parcels, more] = (await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments'), api('GET', '/api/bulk')]))
+      .map((r) => mine(r.mails));
+    // Counts only, short: a tab's name and its number stay on one line. Automails: those ticked,
+    // ready to go — all of them would be a long number; each list's own beside its heading.
+    const ticked = (mails) => mails.filter((m) => m.tick).length;
+    const show = (id, n) => { $(id).textContent = n ? `(${n})` : ''; };
+    show('spam-count', spam.length);
+    show('coupon-count', ticked(coupons));
+    show('shipment-count', ticked(parcels));
+    show('more-count', ticked(more));
+    show('bulk-count', ticked(coupons) + ticked(parcels) + ticked(more));
   } catch { /* shown where it matters */ }
 }
 
@@ -604,9 +612,17 @@ loaders.learned = async () => {
       const list = senders.filter(([, k]) => k === kind).map(([a]) => a)
         .sort((a, b) => a.replace(/^@/, '').localeCompare(b.replace(/^@/, ''), LOCALE, { sensitivity: 'base' }));
       if (list.length === 0) return null;
-      // The comma is part of its sender: a line never starts with one, nor is it left behind.
-      const chips = list.flatMap((a, i) => [chip([a, kind], i < list.length - 1), ' ']);
-      return el('p', 'senders', el('strong', '', `${title} (${list.length}): `), ...chips);
+      // The comma is part of its sender: a line never starts with one, nor is it left behind. The
+      // first ten only, as in the other lists; the rest behind "alle zeigen".
+      const p = el('p', 'senders');
+      const show = (n) => {
+        const shown = list.slice(0, n);
+        const chips = shown.flatMap((a, i) => [chip([a, kind], i < shown.length - 1), ' ']);
+        const more = n < list.length ? button(T(`… alle zeigen (${list.length})`, `… show all (${list.length})`), 'link more', () => show(list.length)) : null;
+        p.replaceChildren(el('strong', '', `${title} (${list.length}): `), ...chips, ...(more ? [more] : []));
+      };
+      show(SHORT);
+      return p;
     };
     const groups = [group('spam', 'Spam'), group('ham', T('Kein Spam', 'Not spam'))].filter(Boolean);
     $('senders').replaceChildren(...groups);
@@ -870,7 +886,7 @@ async function refreshStatus() {
     if (st.running || st.sorting) statusTimer = setTimeout(refreshStatus, 2000);
     $('sync-now').hidden = st.running || st.accounts === 0;
     // A fetch or a sort just over: the counts and the list in view anew.
-    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments', 'bulk']) if (location.hash === `#${name}`) loaders[name](); }
+    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'bulk']) if (location.hash === `#${name}`) loaders[name](); }
     wasSorting = st.sorting;
     wasRunning = st.running;
   } catch { /* the next try */ }
@@ -914,7 +930,7 @@ async function loadAccounts() {
 function reloadForAccount() {
   refreshCounts();
   const name = (location.hash || '#search').slice(1);
-  if (['spam', 'coupons', 'shipments', 'bulk'].includes(name)) loaders[name]();
+  if (['spam', 'bulk'].includes(name)) loaders[name]();
 }
 
 $('account-filter').addEventListener('change', () => {

@@ -32,8 +32,6 @@
     <nav class="tabs" aria-label="Bereiche" data-en-aria-label="Sections">
       <a href="#search"><span lang="de">KI</span><span lang="en">AI</span></a>
       <a href="#spam"><span lang="de">Spam</span><span lang="en">Spam</span> <span class="count" id="spam-count"></span></a>
-      <a href="#coupons"><span lang="de">Gutscheine</span><span lang="en">Coupons</span> <span class="count" id="coupon-count"></span></a>
-      <a href="#shipments"><span lang="de">Sendungen</span><span lang="en">Parcels</span> <span class="count" id="shipment-count"></span></a>
       <a href="#bulk"><span lang="de">Automails</span><span lang="en">Automails</span> <span class="count" id="bulk-count"></span></a>
       <a href="#learned"><span lang="de">Gelernt</span><span lang="en">Learned</span></a>
       <a href="#log"><span lang="de">Protokoll</span><span lang="en">Log</span></a>
@@ -75,38 +73,47 @@
     <section id="tab-spam" class="tab" hidden>
       <p class="muted"><span lang="de">Ein Haken setzen oder entfernen gilt für alle Mails derselben Domain in der Liste.</span><span lang="en">Ticking or unticking a mail does the same for every mail of its domain in the list.</span></p>
       <p class="muted"><span lang="de">Was die KI für Spam hält und noch im Posteingang liegt. Eine Entscheidung für alle: Angehakte kommen in den Spam-Ordner, nicht Angehakte sind kein Spam — beides wird gelernt.</span><span lang="en">What the AI takes for spam that is still in the inbox. One decision for all: the ticked go to the junk folder, the unticked are not spam — both are learned.</span></p>
-      <ul id="spam-list" class="mails"></ul>
-      <div id="spam-actions" class="actions sticky" hidden></div>
+      <div class="listbox">
+        <ul id="spam-list" class="mails"></ul>
+        <div id="spam-actions" class="actions sticky" hidden></div>
+      </div>
       <h2><span lang="de">Im Spam-Ordner, aber kein Spam</span><span lang="en">In the junk folder, but not spam</span></h2>
       <p class="muted"><span lang="de">Was der Filter des Anbieters in den Spam-Ordner gelegt hat und die KI für keinen Spam hält — sie urteilt dabei selbst, nicht nach dem Ordner. Angehakt: zurück in den Posteingang, als kein Spam gelernt; nicht angehakt: bleibt im Spam-Ordner, als Spam gelernt. Nur wenn der Spam-Ordner unter Einstellungen mitgelesen wird.</span><span lang="en">What the provider's filter put in the junk folder and the AI takes for no spam — judging it itself, not by the folder. Ticked: back to the inbox, learned as not spam; unticked: stays in the junk folder, learned as spam. Only if the junk folder is read, see Settings.</span></p>
-      <ul id="junk-list" class="mails"></ul>
-      <div id="junk-actions" class="actions sticky" hidden></div>
+      <div class="listbox">
+        <ul id="junk-list" class="mails"></ul>
+        <div id="junk-actions" class="actions sticky" hidden></div>
+      </div>
       <h2><span lang="de">Im Spam-Ordner, als Spam erkannt</span><span lang="en">In the junk folder, taken for spam</span></h2>
       <p class="muted"><span lang="de">Zum Durchsehen: was die KI dort für Spam hält, auch was sie selbst hineinverschoben hat. Nicht angehakt; Erwünschtes anhaken und zurückholen — oder unter Gelernt einen Absender, eine Domain oder einen Namen als immer erwünscht eintragen.</span><span lang="en">To look through: what the AI takes for spam there, also what it moved there itself. Not ticked; tick what is wanted and bring it back — or, under Learned, enter a sender, a domain or a name as always wanted.</span></p>
-      <ul id="junk-spam-list" class="mails"></ul>
-      <div id="junk-spam-actions" class="actions sticky" hidden></div>
+      <div class="listbox">
+        <ul id="junk-spam-list" class="mails"></ul>
+        <div id="junk-spam-actions" class="actions sticky" hidden></div>
+      </div>
     </section>
 
-    <!-- Coupons, those running out soonest first. -->
-    <section id="tab-coupons" class="tab" hidden>
-      <p class="muted"><span lang="de">Gutscheine, Rabattcodes und Angebote mit Ablaufdatum. Angehakt: abgelaufene, und ohne Ablaufdatum ältere als die Monate aus den Einstellungen — ein noch gültiger nie. Abgelaufene auch von selbst, siehe Einstellungen.</span><span lang="en">Vouchers, discount codes and offers with an expiry date. Ticked: expired ones, and without an expiry date those older than the months in the settings — one still valid never. Expired ones also on their own, see Settings.</span></p>
-      <ul id="coupon-list" class="mails"></ul>
-      <div id="coupon-actions" class="actions sticky" hidden></div>
-    </section>
 
-    <!-- What was taught: senders, and the mails the AI is shown as examples. -->
-    <!-- Parcels: the carriers' and shops' mails about them, those arrived ticked. -->
-    <section id="tab-shipments" class="tab" hidden>
-      <p class="muted"><span lang="de">Mails zu Sendungen: Ankündigung, unterwegs, in Zustellung, zugestellt — alle angehakt, um sie auf einmal zu löschen. Nicht angehakt: Einlieferungsbelege, nie — und Probleme mit Sendungen, die noch nicht da sind (abholen, Zoll), bis sie älter als die Monate aus den Einstellungen sind.</span><span lang="en">Mails about parcels: announced, on the way, out for delivery, delivered — all ticked, to be deleted at once. Not ticked: proofs of posting, ever — and trouble with parcels not arrived yet (to pick up, customs), until older than the months in the settings.</span></p>
-      <ul id="shipment-list" class="mails"></ul>
-      <div id="shipment-actions" class="actions sticky" hidden></div>
-    </section>
 
-    <!-- Automails: what machines send, read once — the old ones ticked; never invoices. -->
+    <!-- Automails: what machines send, read once — coupons, parcels and the rest, each its own
+         list with its own rules for what comes ticked; never invoices. -->
     <section id="tab-bulk" class="tab" hidden>
+      <h2><span lang="de">Gutscheine</span><span lang="en">Coupons</span> <span class="count" id="coupon-count"></span></h2>
+      <p class="muted"><span lang="de">Gutscheine, Rabattcodes und Angebote mit Ablaufdatum. Angehakt: abgelaufene, und ohne Ablaufdatum ältere als die Monate aus den Einstellungen — ein noch gültiger nie. Abgelaufene auch von selbst, siehe Einstellungen.</span><span lang="en">Vouchers, discount codes and offers with an expiry date. Ticked: expired ones, and without an expiry date those older than the months in the settings — one still valid never. Expired ones also on their own, see Settings.</span></p>
+      <div class="listbox">
+        <ul id="coupon-list" class="mails"></ul>
+        <div id="coupon-actions" class="actions sticky" hidden></div>
+      </div>
+      <h2><span lang="de">Sendungen</span><span lang="en">Parcels</span> <span class="count" id="shipment-count"></span></h2>
+      <p class="muted"><span lang="de">Mails zu Sendungen: Ankündigung, unterwegs, in Zustellung, zugestellt — alle angehakt, um sie auf einmal zu löschen. Nicht angehakt: Einlieferungsbelege, nie — und Probleme mit Sendungen, die noch nicht da sind (abholen, Zoll), bis sie älter als die Monate aus den Einstellungen sind.</span><span lang="en">Mails about parcels: announced, on the way, out for delivery, delivered — all ticked, to be deleted at once. Not ticked: proofs of posting, ever — and trouble with parcels not arrived yet (to pick up, customs), until older than the months in the settings.</span></p>
+      <div class="listbox">
+        <ul id="shipment-list" class="mails"></ul>
+        <div id="shipment-actions" class="actions sticky" hidden></div>
+      </div>
+      <h2><span lang="de">Weitere Automails</span><span lang="en">More automails</span> <span class="count" id="more-count"></span></h2>
       <p class="muted"><span lang="de">Automails: was Maschinen schicken und man einmal liest — Newsletter, Werbung, Benachrichtigungen (eine Nachricht bei eBay, eine Anmeldung), jeder Schritt einer Bestellung. Nie dabei: Rechnungen, Quittungen, Abrechnungen, Verträge, Dokumente. Angehakt: älter als die Monate aus den Einstellungen. Ein Haken gilt für alle Mails derselben Domain. „Löschen“ bleibt angemeldet; „Abmelden &amp; löschen“ meldet ab, wo es mit einem Klick geht.</span><span lang="en">Automails: what machines send and one reads once — newsletters, advertising, notifications (a message on eBay, a login), every step of an order. Never among them: invoices, receipts, statements, contracts, documents. Ticked: older than the months in the settings. A tick counts for every mail of the same domain. "Delete" stays subscribed; "Unsubscribe &amp; delete" leaves the list where one click allows it.</span></p>
-      <ul id="bulk-list" class="mails"></ul>
-      <div id="bulk-actions" class="actions sticky" hidden></div>
+      <div class="listbox">
+        <ul id="bulk-list" class="mails"></ul>
+        <div id="bulk-actions" class="actions sticky" hidden></div>
+      </div>
     </section>
 
     <section id="tab-learned" class="tab" hidden>

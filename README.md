@@ -55,7 +55,8 @@ with a list to check before anything happens.
   *abmeldbar*; under *Learned* the lists left, and any that failed. It can be
   switched off in the settings — for a clean-up of old issues of a newsletter
   still wanted.
-- **Automails**: what machines send and one reads once — newsletters,
+- **Automails**, one tab with three lists — coupons, parcels and the rest:
+  what machines send and one reads once — newsletters,
   advertising, notifications (a message on eBay, a login), every step of an
   order. Never an invoice, a receipt, a statement, a contract or a document. Those older than the cleanup
   months come ticked; a tick counts for the whole domain. *Delete* stays
