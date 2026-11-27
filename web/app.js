@@ -326,10 +326,22 @@ const examples = T(
   ['Delete newsletters older than 3 months', 'Amazon invoices this year', 'Expired coupons', 'Mails from banks that look like phishing', 'Delete shipping notices older than 2 weeks'],
 );
 for (const text of examples) {
-  $('examples').append(button(text, '', () => { $('question').value = text; $('question').focus(); }));
+  $('examples').append(button(text, '', () => { $('question').value = text; fitQuestion(); $('question').focus(); }));
 }
+// The question grows with what is typed, as in a chat — no scrollbar, the box as tall as its text.
+// Enter sends it, Shift+Enter makes a new line; the arrow only when there is something to send.
+function fitQuestion() {
+  const q = $('question');
+  q.style.height = 'auto';
+  q.style.height = `${q.scrollHeight}px`;
+  $('ask-go').disabled = !q.value.trim() || !!asking;
+}
+$('question').addEventListener('input', fitQuestion);
 $('question').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('ask-form').requestSubmit();
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    $('ask-form').requestSubmit();
+  }
 });
 
 function describePlan(p) {
@@ -346,6 +358,7 @@ $('ask-form').addEventListener('submit', async (e) => {
   $('progress').hidden = true;
   $('ask-note').textContent = T('Die KI überlegt …', 'The AI is thinking …');
   $('ask-go').disabled = true;
+  $('ask-go').hidden = true;
   $('ask-stop').hidden = false;
   asking = new AbortController();
   let plan = null;
@@ -411,8 +424,9 @@ $('ask-form').addEventListener('submit', async (e) => {
     }
   } finally {
     asking = null;
-    $('ask-go').disabled = false;
     $('ask-stop').hidden = true;
+    $('ask-go').hidden = false;
+    fitQuestion();
     $('progress').hidden = true;
   }
 });

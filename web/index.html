@@ -47,21 +47,23 @@
          checked and a button pressed. -->
     <section id="tab-search" class="tab" hidden>
       <!-- The AI costs: only here is it asked — a question, or sorting the mails not sorted yet. -->
+      <h2><span lang="de">Sortieren &amp; Verbrauch</span><span lang="en">Sorting &amp; spending</span></h2>
       <div class="budget">
         <span class="note grow" id="ai-spent"></span>
         <span class="note" id="ai-unsorted"></span>
         <button type="button" id="sort-now" hidden><span lang="de">Sortieren</span><span lang="en">Sort</span></button>
         <div id="sort-progress" class="progress wide" hidden><div></div></div>
       </div>
-      <form id="ask-form" class="prompt">
-        <textarea id="question" placeholder="z. B. Alle Newsletter von Shops, älter als drei Monate, löschen" data-en-placeholder="e.g. Delete all shop newsletters older than three months"></textarea>
-        <div class="examples" id="examples"></div>
-        <div class="actions">
-          <button type="submit" class="strong" id="ask-go"><span lang="de">Fragen</span><span lang="en">Ask</span></button>
-          <button type="button" id="ask-stop" hidden><span lang="de">Abbrechen</span><span lang="en">Stop</span></button>
-          <span class="note" id="ask-note"></span>
+      <h2><span lang="de">Chat</span><span lang="en">Chat</span></h2>
+      <form id="ask-form" class="composer">
+        <textarea id="question" rows="1" placeholder="Was soll ich in deinen Mails finden, zeigen oder löschen?" data-en-placeholder="What shall I find, show or delete in your mail?" aria-label="Frage" data-en-aria-label="Question"></textarea>
+        <div class="composer-bar">
+          <span class="note" id="ask-note"><span lang="de">Enter schickt ab, Umschalt+Enter macht eine neue Zeile</span><span lang="en">Enter sends, Shift+Enter makes a new line</span></span>
+          <button type="button" id="ask-stop" class="round stop" hidden aria-label="Abbrechen" data-en-aria-label="Stop" title="Abbrechen"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+          <button type="submit" id="ask-go" class="round send" disabled aria-label="Fragen" data-en-aria-label="Ask" title="Fragen"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13V3.5M3.5 8 8 3.5 12.5 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </form>
+      <div class="examples" id="examples"></div>
       <div id="plan" class="plan" hidden></div>
       <div id="progress" class="progress" hidden><div></div></div>
       <ul id="results" class="mails"></ul>
