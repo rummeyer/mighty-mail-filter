@@ -164,7 +164,7 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	}
 	st.SetFolder(a.Name, folder, folderState{UIDValidity: status.UidValidity, Synced: time.Now()})
 	criteria := imap.NewSearchCriteria()
-	criteria.Since = since
+	criteria.Since = since // zero: no limit, every mail
 	// Not those marked deleted: moved away on a server without MOVE, waiting to be expunged —
 	// read again, they would come back the moment they were deleted.
 	criteria.WithoutFlags = []string{imap.DeletedFlag}

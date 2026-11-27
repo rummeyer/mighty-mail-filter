@@ -33,13 +33,17 @@ func TestPlanAdmits(t *testing.T) {
 
 func TestBeyondRead(t *testing.T) {
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
-	if got := beyondRead(Plan{Before: "2026-08-27"}, 90, now); got != "2026-08-29" {
+	since := now.AddDate(0, 0, -90)
+	if got := beyondRead(Plan{Before: "2020-01-01"}, time.Time{}); got != "" {
+		t.Errorf("all read: %q", got)
+	}
+	if got := beyondRead(Plan{Before: "2026-08-27"}, since); got != "2026-08-29" {
 		t.Errorf("older than 3 months, 90 days read: %q", got)
 	}
-	if got := beyondRead(Plan{Before: "2026-11-01"}, 90, now); got != "" {
+	if got := beyondRead(Plan{Before: "2026-11-01"}, since); got != "" {
 		t.Errorf("within: %q", got)
 	}
-	if got := beyondRead(Plan{Since: "2026-01-01"}, 90, now); got != "2026-08-29" {
+	if got := beyondRead(Plan{Since: "2026-01-01"}, since); got != "2026-08-29" {
 		t.Errorf("since before: %q", got)
 	}
 }

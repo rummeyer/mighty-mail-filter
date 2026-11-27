@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -64,6 +65,16 @@ type Account struct {
 type ScanConfig struct {
 	Minutes int `yaml:"minutes,omitempty"`
 	Days    int `yaml:"days,omitempty"`
+	// All reads every mail, however old: no days back at all.
+	All bool `yaml:"all,omitempty"`
+}
+
+// since is from when the mail is read; zero, all of it.
+func (c *Config) since(now time.Time) time.Time {
+	if c.Scan.All {
+		return time.Time{}
+	}
+	return now.AddDate(0, 0, -c.days())
 }
 
 // SpamConfig: spam recognised is moved to the junk folder on its own, or only listed.

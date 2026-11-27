@@ -87,6 +87,11 @@ func TestSyncAndMove(t *testing.T) {
 	if coupon.From != "Shop Müller" || coupon.Subject != "Gutschein 🎁" || coupon.Snippet != "20% Rabatt mit Code WINTER\ngültig bis 31.12.2026" {
 		t.Fatalf("mail as read: %+v", coupon)
 	}
+	// All mail, no time limit: the same two, none twice.
+	all, _ := openStore(t.TempDir())
+	if n, err := syncAccount(acc, all, time.Time{}); err != nil || n != 2 {
+		t.Fatalf("all mail: %d %v", n, err)
+	}
 	// Read again: nothing new.
 	if n, err := syncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil || n != 0 {
 		t.Fatalf("again: %d %v", n, err)

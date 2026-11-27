@@ -662,6 +662,8 @@ loaders.settings = async () => {
   model.value = settings.model;
   $('minutes').value = settings.minutes;
   $('days').value = settings.days;
+  $('all-mail').checked = settings.allMail;
+  $('days').disabled = settings.allMail;
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('unsubscribe').checked = settings.unsubscribe;
@@ -676,6 +678,7 @@ loaders.settings = async () => {
   $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
 };
 
+$('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mail').checked; });
 $('account-add').addEventListener('click', () => { $('accounts').append(accountCard()); unsaved(); });
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());
@@ -688,6 +691,7 @@ $('save-settings').addEventListener('click', async () => {
     accounts: [...$('accounts').children].map((card) => card.value()),
     minutes: Number($('minutes').value) || 0,
     days: Number($('days').value) || 0,
+    allMail: $('all-mail').checked,
     spamAuto: $('spam-auto').checked,
     couponsAuto: $('coupons-auto').checked,
     unsubscribe: $('unsubscribe').checked,

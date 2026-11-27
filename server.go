@@ -540,6 +540,7 @@ type settingsOut struct {
 	Accounts    []accountOut `json:"accounts"`
 	Minutes     int          `json:"minutes"`
 	Days        int          `json:"days"`
+	AllMail     bool         `json:"allMail"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	Unsubscribe bool         `json:"unsubscribe"`
@@ -570,7 +571,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 	out := settingsOut{
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
-		Minutes: cfg.minutes(), Days: cfg.days(), SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
+		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.cleanupMonths(),
 	}
 	for _, a := range cfg.Accounts {
@@ -588,6 +589,7 @@ type settingsIn struct {
 	Accounts    []accountOut `json:"accounts"`
 	Minutes     int          `json:"minutes"`
 	Days        int          `json:"days"`
+	AllMail     *bool        `json:"allMail"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	Unsubscribe *bool        `json:"unsubscribe"`
@@ -657,6 +659,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			cfg.Accounts = append(cfg.Accounts, acc)
 		}
 		cfg.Scan.Minutes, cfg.Scan.Days = max(in.Minutes, 0), max(in.Days, 0)
+		if in.AllMail != nil {
+			cfg.Scan.All = *in.AllMail
+		}
 		cfg.Spam.AutoMove, cfg.Coupons.DeleteExpired = in.SpamAuto, in.CouponsAuto
 		if in.Unsubscribe != nil {
 			cfg.Lists.StaySubscribed = !*in.Unsubscribe

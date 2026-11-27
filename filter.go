@@ -148,7 +148,7 @@ func (f *Filter) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	since := time.Now().AddDate(0, 0, -cfg.days())
+	since := cfg.since(time.Now())
 	read := map[string]bool{}
 	var errs []error
 	for _, a := range cfg.Accounts {
@@ -583,9 +583,11 @@ type QueryEvent struct {
 
 // beyondRead is the first day of the mail read, YYYY-MM-DD, if the plan asks for older mail
 // than that — "" if it does not.
-func beyondRead(plan Plan, days int, now time.Time) string {
-	start := now.AddDate(0, 0, -days)
-	day := start.Format("2006-01-02")
+func beyondRead(plan Plan, since time.Time) string {
+	if since.IsZero() {
+		return "" // all of it is read
+	}
+	day := since.Format("2006-01-02")
 	if (plan.Before != "" && plan.Before <= day) || (plan.Since != "" && plan.Since < day) {
 		return day
 	}
@@ -608,7 +610,7 @@ func (f *Filter) Query(ctx context.Context, question, account string, emit func(
 		return err
 	}
 	emit(QueryEvent{Type: "plan", Plan: &plan})
-	readSince := beyondRead(plan, cfg.days(), time.Now())
+	readSince := beyondRead(plan, cfg.since(time.Now()))
 	candidates := f.store.All(func(m *Mail) bool { return (account == "" || m.Account == account) && plan.admits(m, time.Now()) })
 	capped := len(candidates) > maxCandidates
 	if capped {
