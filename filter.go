@@ -309,7 +309,7 @@ func tickCoupon(m Mail, old bool, now time.Time) bool {
 const autoMoveDays = 14
 
 func (f *Filter) autoActions(cfg *Config) error {
-	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired {
+	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired && !cfg.Bulk.DeleteOld {
 		return nil
 	}
 	var errs []error
@@ -320,6 +320,16 @@ func (f *Filter) autoActions(cfg *Config) error {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.log.Printf("%d expired coupon(s) moved to the trash", n)
+		}
+	}
+	if cfg.Bulk.DeleteOld {
+		// Old round mails: to the trash, the lists not left — subscribed is wanted.
+		cutoff := today.AddDate(0, -cfg.cleanupMonths(), 0)
+		old := f.store.All(func(m *Mail) bool { return isBulk(m) && m.Date.Before(cutoff) && !inJunk(cfg, m) })
+		if n, err := f.moveTo(cfg, old, false); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.log.Printf("%d bulk mail(s) older than %d months moved to the trash", n, cfg.cleanupMonths())
 		}
 	}
 	if cfg.Spam.AutoMove {

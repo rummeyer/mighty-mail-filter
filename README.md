@@ -55,6 +55,11 @@ with a list to check before anything happens.
   *abmeldbar*; under *Learned* the lists left, and any that failed. It can be
   switched off in the settings — for a clean-up of old issues of a newsletter
   still wanted.
+- **Bulk mail** (*Rundmails*): newsletters, shops' advertising, social
+  networks' news — sent to many, read once. Those older than the cleanup
+  months come ticked; a tick counts for the whole domain. *Delete* stays
+  subscribed, *Unsubscribe & delete* leaves the list too. Or deleted on their
+  own once that old, still subscribed — a setting.
 - **Coupons.** Vouchers, discount codes, limited-time deals, with their expiry
   date, those running out soonest first. Delete the expired ones at once, or
   let it happen on its own.

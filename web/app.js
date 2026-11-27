@@ -125,7 +125,7 @@ function showTab() {
 let manyAccounts = false;
 function showPick() {
   const name = (location.hash || '#search').slice(1);
-  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'coupons', 'shipments'].includes(name);
+  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'coupons', 'shipments', 'bulk'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -547,6 +547,19 @@ loaders.shipments = async () => {
     if (mails.length === 0) shipmentList.list.append(el('li', 'empty', T('Keine Sendungen gefunden.', 'No parcels found.')));
   } catch (e) { toast(e.message, true); }
 };
+const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
+  { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
+  clearButton,
+], { byDomain: true });
+loaders.bulk = async () => {
+  try {
+    const mails = mine((await api('GET', '/api/bulk')).mails);
+    bulkList.set([], {});
+    for (const m of mails) bulkList.add(m, '', m.tick);
+    if (mails.length === 0) bulkList.list.append(el('li', 'empty', T('Keine Rundmails.', 'No bulk mail.')));
+    $('bulk-count').textContent = mails.some((m) => m.tick) ? `(${mails.filter((m) => m.tick).length})` : '';
+  } catch (e) { toast(e.message, true); }
+};
 loaders.coupons = async () => {
   try {
     const mails = mine((await api('GET', '/api/coupons')).mails);
@@ -564,6 +577,9 @@ async function refreshCounts() {
     $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length})` : '';
     $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
     $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length})` : '';
+    // Round mails: only those ticked, ready to go — all of them would be a long number.
+    const bulk = mine((await api('GET', '/api/bulk')).mails).filter((m) => m.tick).length;
+    $('bulk-count').textContent = bulk ? `(${bulk})` : '';
   } catch { /* shown where it matters */ }
 }
 
@@ -751,6 +767,7 @@ loaders.settings = async () => {
   $('days').disabled = settings.allMail;
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
+  $('bulk-auto').checked = settings.bulkAuto;
   $('unsubscribe').checked = settings.unsubscribe;
   $('budget').value = settings.budget;
   $('cleanup').value = settings.cleanup;
@@ -779,6 +796,7 @@ $('save-settings').addEventListener('click', async () => {
     allMail: $('all-mail').checked,
     spamAuto: $('spam-auto').checked,
     couponsAuto: $('coupons-auto').checked,
+    bulkAuto: $('bulk-auto').checked,
     unsubscribe: $('unsubscribe').checked,
     budget: Number($('budget').value) || 0,
     cleanup: Number($('cleanup').value) || 0,
@@ -836,7 +854,7 @@ async function refreshStatus() {
     if (st.running || st.sorting) statusTimer = setTimeout(refreshStatus, 2000);
     $('sync-now').hidden = st.running || st.accounts === 0;
     // A fetch or a sort just over: the counts and the list in view anew.
-    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments']) if (location.hash === `#${name}`) loaders[name](); }
+    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments', 'bulk']) if (location.hash === `#${name}`) loaders[name](); }
     wasSorting = st.sorting;
     wasRunning = st.running;
   } catch { /* the next try */ }
@@ -880,7 +898,7 @@ async function loadAccounts() {
 function reloadForAccount() {
   refreshCounts();
   const name = (location.hash || '#search').slice(1);
-  if (['spam', 'coupons', 'shipments'].includes(name)) loaders[name]();
+  if (['spam', 'coupons', 'shipments', 'bulk'].includes(name)) loaders[name]();
 }
 
 $('account-filter').addEventListener('change', () => {

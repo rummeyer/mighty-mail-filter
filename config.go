@@ -27,6 +27,7 @@ type Config struct {
 	Scan      ScanConfig    `yaml:"scan"`
 	Spam      SpamConfig    `yaml:"spam"`
 	Coupons   CouponConfig  `yaml:"coupons"`
+	Bulk      BulkConfig    `yaml:"bulk"`
 	Lists     ListConfig    `yaml:"lists"`
 	Cleanup   CleanupConfig `yaml:"cleanup"`
 }
@@ -107,6 +108,12 @@ type ListConfig struct {
 // CouponConfig: coupons past their date are deleted on their own, or only listed.
 type CouponConfig struct {
 	DeleteExpired bool `yaml:"delete_expired,omitempty"`
+}
+
+// BulkConfig: round mails (newsletters, advertising) older than the cleanup months deleted on
+// their own — still subscribed — or only ticked.
+type BulkConfig struct {
+	DeleteOld bool `yaml:"delete_old,omitempty"`
 }
 
 func (a Account) port() int {

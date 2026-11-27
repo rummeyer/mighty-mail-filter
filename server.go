@@ -103,6 +103,7 @@ func (s *server) routes() http.Handler {
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
+	api("GET /api/bulk", s.bulkList)
 	api("GET /api/junk/ham", s.wrongJunk)
 	api("GET /api/junk/spam", s.junkSpam)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
@@ -492,6 +493,40 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": out})
 }
 
+// isBulk says whether a mail is a round mail: sent to many, read once — a newsletter, a shop's
+// advertising, a social network's news. Coupons and parcels have their own lists; spam is spam.
+func isBulk(m *Mail) bool {
+	if m.Coupon || m.Shipment != "" || m.IsSpam() {
+		return false
+	}
+	switch m.Category {
+	case "newsletter", "social", "shopping":
+		return true
+	}
+	return false
+}
+
+// bulkList are the round mails, the newest first; ticked once older than the months set.
+func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	mails := s.store.All(func(m *Mail) bool { return isBulk(m) && !inJunk(cfg, m) })
+	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
+	type bulk struct {
+		Mail
+		Tick bool `json:"tick"`
+	}
+	out := []bulk{}
+	cutoff := time.Now().AddDate(0, -cfg.cleanupMonths(), 0)
+	for i := range mails {
+		out = append(out, bulk{Mail: mails[i], Tick: mails[i].Date.Before(cutoff)})
+	}
+	reply(w, map[string]any{"mails": out})
+}
+
 // shipmentList are the parcels' mails, the newest first, each with whether its parcel arrived:
 // one of the mails with its number says delivered. A proof of posting is never "arrived": the
 // person sent it, and keeps it.
@@ -574,6 +609,7 @@ type settingsOut struct {
 	AllMail     bool         `json:"allMail"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
+	BulkAuto    bool         `json:"bulkAuto"`
 	Unsubscribe bool         `json:"unsubscribe"`
 	Budget      float64      `json:"budget"`
 	AutoSort    bool         `json:"autoSort"`
@@ -602,7 +638,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 	out := settingsOut{
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
-		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
+		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired, BulkAuto: cfg.Bulk.DeleteOld,
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.cleanupMonths(),
 	}
 	for _, a := range cfg.Accounts {
@@ -623,6 +659,7 @@ type settingsIn struct {
 	AllMail     *bool        `json:"allMail"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
+	BulkAuto    *bool        `json:"bulkAuto"`
 	Unsubscribe *bool        `json:"unsubscribe"`
 	Budget      *float64     `json:"budget"`
 	AutoSort    *bool        `json:"autoSort"`
@@ -661,6 +698,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				return errors.New(say(r, "Monate zwischen 1 und 120", "months between 1 and 120"))
 			}
 			cfg.Cleanup.Months = *in.Cleanup
+		}
+		if in.BulkAuto != nil {
+			cfg.Bulk.DeleteOld = *in.BulkAuto
 		}
 		if in.AutoSort != nil {
 			cfg.Anthropic.AutoSort = *in.AutoSort
