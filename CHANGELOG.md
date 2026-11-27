@@ -59,6 +59,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   never invoices, receipts or documents; old
   ones ticked, or deleted on their own once older than the cleanup months,
   staying subscribed.
+- A mail that came by a mailing list (List-Unsubscribe or List-Id) counts as a
+  newsletter among the automails without the AI; once sorted, the AI's word.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

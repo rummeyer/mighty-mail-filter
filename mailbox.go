@@ -228,7 +228,9 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	}
 	// Mails read before the list headers were: those read for them once, a few hundred at a time.
 	var unchecked []uint32
-	for _, m := range st.All(func(m *Mail) bool { return m.Account == a.Name && m.Folder == folder && !m.ListChecked }) {
+	for _, m := range st.All(func(m *Mail) bool {
+		return m.Account == a.Name && m.Folder == folder && (!m.ListChecked || !m.ListedChecked)
+	}) {
 		unchecked = append(unchecked, m.UID)
 	}
 	for start := 0; start < len(unchecked); start += 500 {
@@ -238,7 +240,10 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 			return gone, got, err
 		}
 		for _, uid := range chunk {
-			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) { m.Unsubscribe, m.ListChecked = links[uid], true })
+			info := links[uid]
+			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) {
+				m.Unsubscribe, m.ListChecked, m.Listed, m.ListedChecked = info.link, true, info.listed, true
+			})
 		}
 		if err := st.SaveSoon(); err != nil {
 			return gone, got, err
@@ -318,7 +323,8 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 			continue
 		}
 		m := mailOf(msg, account, folder, validity)
-		m.Unsubscribe, m.ListChecked = oneClick(listHeader(msg)), true
+		raw := listHeader(msg)
+		m.Unsubscribe, m.ListChecked, m.Listed, m.ListedChecked = oneClick(raw), true, listed(raw), true
 		byUID[msg.Uid] = m
 		mails = append(mails, m)
 		if msg.BodyStructure != nil {

@@ -457,7 +457,7 @@ func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 			}
 			if found, err := oneClicks(c, uids); err == nil {
 				for _, m := range group {
-					if link := found[m.UID]; link != "" {
+					if link := found[m.UID].link; link != "" {
 						links[m.ID] = link
 					}
 				}

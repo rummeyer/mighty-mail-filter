@@ -152,7 +152,12 @@ func (c *Config) keepWords() []string {
 // (newsletter, advertising, notification, a step of an order …), and its subject naming nothing
 // to keep. Coupons and parcels have their own lists; spam is spam.
 func (c *Config) isBulk(m *Mail) bool {
-	if m.Coupon || m.Shipment != "" || m.IsSpam() || !slices.Contains(c.bulkKinds(), m.Category) {
+	// Not sorted by the AI: a mail that came by a mailing list is a newsletter all the same.
+	kind := m.Category
+	if kind == "" && m.Listed {
+		kind = "newsletter"
+	}
+	if m.Coupon || m.Shipment != "" || m.IsSpam() || !slices.Contains(c.bulkKinds(), kind) {
 		return false
 	}
 	subject := strings.ToLower(m.Subject)

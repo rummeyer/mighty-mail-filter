@@ -46,6 +46,10 @@ type Mail struct {
 	// once its headers were read for it.
 	Unsubscribe string `json:"unsubscribe,omitempty"`
 	ListChecked bool   `json:"listChecked,omitempty"`
+	// Listed: it came by a mailing list — a List-Unsubscribe or List-Id header, whatever kind: a
+	// newsletter, without the AI. ListedChecked once read for it.
+	Listed        bool `json:"listed,omitempty"`
+	ListedChecked bool `json:"listedChecked,omitempty"`
 
 	// A parcel's mail: its state as the AI read it ("receipt", "transit", "delivered" …), the
 	// tracking or order number tying the mails of one parcel together, carrier and what. ShipChecked

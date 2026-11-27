@@ -26,7 +26,7 @@ import (
 
 // listSection is the part of a mail read for it: the two headers only.
 var listSection = &imap.BodySectionName{
-	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post"}},
+	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id"}},
 	Peek:         true,
 }
 
@@ -48,6 +48,22 @@ func oneClick(raw []byte) string {
 	return ""
 }
 
+// listed says from its headers whether a mail came by a mailing list: it names one, or how to
+// leave it, in whatever way.
+func listed(raw []byte) bool {
+	msg, err := mail.ReadMessage(io.MultiReader(bytes.NewReader(raw), strings.NewReader("\r\n\r\n")))
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(msg.Header.Get("List-Unsubscribe")) != "" || strings.TrimSpace(msg.Header.Get("List-Id")) != ""
+}
+
+// listInfo is what a mail's list headers say: its one-click link, and whether it came by a list.
+type listInfo struct {
+	link   string
+	listed bool
+}
+
 // listHeader is the headers' text in a fetched message, if it has them.
 func listHeader(msg *imap.Message) []byte {
 	for section, lit := range msg.Body {
@@ -60,9 +76,9 @@ func listHeader(msg *imap.Message) []byte {
 	return nil
 }
 
-// oneClicks reads the one-click links of mails in the folder selected, by UID: those without none.
-func oneClicks(c *client.Client, uids []uint32) (map[uint32]string, error) {
-	out := map[uint32]string{}
+// oneClicks reads the list headers of mails in the folder selected, by UID.
+func oneClicks(c *client.Client, uids []uint32) (map[uint32]listInfo, error) {
+	out := map[uint32]listInfo{}
 	if len(uids) == 0 {
 		return out, nil
 	}
@@ -73,9 +89,8 @@ func oneClicks(c *client.Client, uids []uint32) (map[uint32]string, error) {
 		return nil, err
 	}
 	for msg := range ch {
-		if link := oneClick(listHeader(msg)); link != "" {
-			out[msg.Uid] = link
-		}
+		raw := listHeader(msg)
+		out[msg.Uid] = listInfo{link: oneClick(raw), listed: listed(raw)}
 	}
 	return out, nil
 }

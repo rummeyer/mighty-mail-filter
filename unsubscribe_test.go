@@ -34,6 +34,19 @@ func TestOneClick(t *testing.T) {
 	}
 }
 
+func TestListed(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"List-Unsubscribe: <mailto:leave@list.example>\r\n": true,
+		"List-Id: Acme News <news.acme.example>\r\n":        true,
+		"Subject: hi\r\n": false,
+		"":                false,
+	} {
+		if got := listed([]byte(raw)); got != want {
+			t.Errorf("%q: %v", raw, got)
+		}
+	}
+}
+
 func TestPublicOnly(t *testing.T) {
 	for _, addr := range []string{"127.0.0.1:443", "10.0.1.1:443", "192.168.178.1:443", "[::1]:443", "169.254.1.1:443", "[fd00::1]:443", "0.0.0.0:443"} {
 		if publicOnly("tcp", addr, nil) == nil {

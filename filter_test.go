@@ -93,6 +93,9 @@ func TestIsBulk(t *testing.T) {
 		{Mail{Category: "order", Subject: "Your receipt from Playdate"}, false},
 		{Mail{Category: "notification", Subject: "Neues Dokument \"Auskunft\""}, false},
 		{Mail{Category: "personal"}, false},
+		{Mail{Listed: true}, true},                        // not sorted, by a list: a newsletter
+		{Mail{Listed: true, Category: "personal"}, false}, // the AI's word first
+		{Mail{}, false},
 	} {
 		if got := (&Config{}).isBulk(&c.m); got != c.want {
 			t.Errorf("%+v: %v", c.m, got)
