@@ -116,16 +116,21 @@ const loaders = {};
  * up to the next heading, in a box that opens and closes on its title — closed at first, the
  * count in the title telling what is inside. The save bar of the settings stays outside.
  */
-function foldGroups(container) {
+function foldGroups(container, { open = false } = {}) {
   let box = null;
   for (const node of [...container.children]) {
     if (node.tagName === 'H2') {
       box = el('details', 'group');
+      box.open = open;
       const summary = el('summary');
       node.before(box);
       summary.append(node);
       // A count for a list of mails that has none of its own yet.
-      if (!node.querySelector('.count')) node.append(' ', el('span', 'count auto'));
+      if (!node.querySelector('.count')) {
+        const icon = node.querySelector('.gicon');
+        if (icon) icon.before(el('span', 'count auto'), ' ');
+        else node.append(' ', el('span', 'count auto'));
+      }
       box.append(summary);
     } else if (box && !node.classList.contains('savebar')) {
       box.append(node);
@@ -134,7 +139,8 @@ function foldGroups(container) {
     }
   }
 }
-for (const id of ['tab-spam', 'tab-bulk', 'tab-learned', 'settings']) foldGroups($(id));
+for (const id of ['tab-spam', 'tab-bulk', 'settings']) foldGroups($(id));
+foldGroups($('tab-learned'), { open: true }); // short lists: open at first
 
 function showTab() {
   // Coupons and parcels were tabs of their own: now in Automails.

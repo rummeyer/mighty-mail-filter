@@ -322,3 +322,8 @@ details.group > summary h2::before {
 details.group[open] > summary h2::before { transform: rotate(90deg); }
 details.group > summary:hover h2 { color: var(--headline); }
 details.group > summary h2 .count { letter-spacing: 1px; font-weight: 400; }
+
+/* Icons after a group's title: spam red, not spam green, the rest in the heading's grey. */
+h2 .gicon { flex: none; margin-left: 2px; }
+h2 .gicon.bad { color: var(--bad); }
+h2 .gicon.ok { color: var(--ok); }
