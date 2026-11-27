@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"html"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -75,6 +77,7 @@ func (s *server) routes() http.Handler {
 	api("PUT /api/settings", s.putSettings)
 	api("POST /api/accounts/folders", s.folders)
 	api("GET /api/log", s.logLines)
+	api("GET /api/mails/view", s.viewMail)
 	return secure(homeOnly(mux))
 }
 
@@ -625,8 +628,55 @@ func fail(w http.ResponseWriter, code int, err error) {
 
 // say is the text in the page's language.
 func say(r *http.Request, de, en string) string {
-	if r.Header.Get("X-Lang") == "en" {
+	if r.Header.Get("X-Lang") == "en" || r.URL.Query().Get("lang") == "en" {
 		return en
 	}
 	return de
+}
+
+// viewPolicy is how a mail is shown: in a frame of this page only, no script, no form, nothing
+// from the network — a picture from the internet would tell the sender the mail was opened —
+// its own styles kept. Links open in a new tab, outside the frame.
+const viewPolicy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; " +
+	"frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox"
+
+// viewMail is a mail as a page of its own, for the frame it is opened in: its HTML if it has any,
+// else its text. Read from the mailbox each time, whole; not kept.
+func (s *server) viewMail(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Content-Security-Policy", viewPolicy)
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	page := func(status int, body string) {
+		w.WriteHeader(status)
+		io.WriteString(w, `<!doctype html><meta charset="utf-8"><base target="_blank">`+body)
+	}
+	note := func(status int, text string) {
+		page(status, `<p style="font:14px/1.5 sans-serif;color:#666;padding:12px">`+html.EscapeString(text)+`</p>`)
+	}
+	m, ok := s.store.Get(r.URL.Query().Get("id"))
+	if !ok {
+		note(http.StatusNotFound, say(r, "Diese Mail ist nicht mehr da.", "This mail is gone."))
+		return
+	}
+	cfg, err := s.cfg.read()
+	if err != nil {
+		note(http.StatusInternalServerError, err.Error())
+		return
+	}
+	a, ok := cfg.account(m.Account)
+	if !ok {
+		note(http.StatusNotFound, say(r, "Das Postfach gibt es nicht mehr.", "The mailbox is gone."))
+		return
+	}
+	text, isHTML, err := mailText(a, m)
+	switch {
+	case err != nil:
+		note(http.StatusBadGateway, err.Error())
+	case isHTML:
+		page(http.StatusOK, text)
+	case text == "":
+		note(http.StatusOK, say(r, "(kein Text)", "(no text)"))
+	default:
+		page(http.StatusOK, `<pre style="white-space:pre-wrap;word-wrap:break-word;font:14px/1.5 ui-monospace,monospace;margin:12px">`+html.EscapeString(text)+`</pre>`)
+	}
 }

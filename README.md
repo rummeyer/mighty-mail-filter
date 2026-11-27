@@ -44,6 +44,10 @@ with a list to check before anything happens.
 - **Coupons.** Vouchers, discount codes, limited-time deals, with their expiry
   date, those running out soonest first. Delete the expired ones at once, or
   let it happen on its own.
+- **Mails as written.** Opened, a mail shows whole, read from the mailbox:
+  as HTML if it is one, in a frame that runs no script, sends no form and
+  loads nothing from the internet — a picture from there would tell the sender
+  it was opened. Links open in a new tab.
 - **Nothing is erased.** Deleting moves a mail to the account's trash; spam goes
   to its junk folder. Both are found on their own (by the server's marks or
   their usual names) or set per account.

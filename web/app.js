@@ -202,8 +202,15 @@ class MailList {
         open = null;
         return;
       }
-      open = el('div', '', el('div', 'text', m.snippet || T('(kein Text)', '(no text)')),
-        el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)}`));
+      // The whole mail, as it was written — HTML in a frame that runs nothing and loads nothing
+      // from the internet.
+      const view = el('iframe', 'mailview');
+      view.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+      view.setAttribute('referrerpolicy', 'no-referrer');
+      view.title = m.subject || '';
+      view.src = `/api/mails/view?id=${encodeURIComponent(m.id)}&lang=${LANG}`;
+      open = el('div', '', view,
+        el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)} · ${T('Bilder aus dem Internet werden nicht geladen', 'pictures from the internet are not loaded')}`));
       li.append(open);
     });
     this.list.append(li);

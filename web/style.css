@@ -219,3 +219,6 @@ main.login { max-width: 560px; }
 }
 .actions.top { margin: 0 0 12px; }
 .grid label.check { grid-column: 1 / -1; }
+
+/* A mail opened: in its own frame, white as mail is written for, as tall as asked. */
+iframe.mailview { display: block; width: 100%; height: 65vh; margin-top: 8px; border: 1px solid var(--rule); background: #fff; resize: vertical; }

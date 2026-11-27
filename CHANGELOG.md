@@ -26,6 +26,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   marked *abmeldbar*, the lists left listed under Learned. Can be switched off.
 - Buttons that act ask "Sicher?" first, red and blinking, as in
   feed-my-accounting.
+- A mail opened shows whole: as HTML, if it is, in a frame that runs no
+  script and loads nothing from the internet; else as its text.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

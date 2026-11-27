@@ -362,7 +362,8 @@ var (
 
 // plainText is a part's beginning as plain text: its transfer encoding undone, its charset made
 // UTF-8, HTML made text.
-func plainText(raw []byte, p textPart) string {
+// decoded is a part's content as UTF-8: its transfer encoding and charset undone.
+func decoded(raw []byte, p textPart) string {
 	data := raw
 	switch p.encoding {
 	case "base64":
@@ -389,7 +390,11 @@ func plainText(raw []byte, p textPart) string {
 			}
 		}
 	}
-	text := strings.ToValidUTF8(string(data), "")
+	return strings.ToValidUTF8(string(data), "")
+}
+
+func plainText(raw []byte, p textPart) string {
+	text := decoded(raw, p)
 	if p.html {
 		text = reScript.ReplaceAllString(text, " ")
 		text = reBreak.ReplaceAllString(text, "\n")
@@ -400,6 +405,70 @@ func plainText(raw []byte, p textPart) string {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, " \n", "\n"), "\n ", "\n")
 	text = reLines.ReplaceAllString(text, "\n")
 	return strings.TrimSpace(text)
+}
+
+// maxViewBytes is the most of a mail's text read to show it whole.
+const maxViewBytes = 2 << 20
+
+// findHTML is a mail's HTML part, if it has one.
+func findHTML(bs *imap.BodyStructure) (textPart, bool) {
+	var found *textPart
+	bs.Walk(func(path []int, part *imap.BodyStructure) bool {
+		if found == nil && part.MIMEType == "text" && strings.EqualFold(part.MIMESubType, "html") && !strings.EqualFold(part.Disposition, "attachment") {
+			found = &textPart{path: joinPath(path), html: true, encoding: strings.ToLower(part.Encoding), charset: part.Params["charset"]}
+		}
+		return true
+	})
+	if found == nil {
+		return textPart{}, false
+	}
+	return *found, true
+}
+
+// mailText reads a mail's whole text, to show it: its HTML if it has any, else its plain text.
+func mailText(a Account, m Mail) (text string, isHTML bool, err error) {
+	c, err := dial(a)
+	if err != nil {
+		return "", false, err
+	}
+	defer c.Logout()
+	status, err := c.Select(m.Folder, true)
+	if err != nil {
+		return "", false, err
+	}
+	if status.UidValidity != m.UIDValidity {
+		return "", false, errors.New("the folder changed since the mail was read")
+	}
+	set := new(imap.SeqSet)
+	set.AddNum(m.UID)
+	ch := make(chan *imap.Message, 1)
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchBodyStructure}, ch); err != nil {
+		return "", false, err
+	}
+	msg := <-ch
+	if msg == nil || msg.BodyStructure == nil {
+		return "", false, errors.New("the mail is no longer there")
+	}
+	p, ok := findHTML(msg.BodyStructure)
+	if !ok {
+		if p, ok = findText(msg.BodyStructure); !ok {
+			return "", false, nil
+		}
+	}
+	section := &imap.BodySectionName{BodyPartName: imap.BodyPartName{Path: splitPath(p.path)}, Peek: true, Partial: []int{0, maxViewBytes}}
+	ch = make(chan *imap.Message, 1)
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, section.FetchItem()}, ch); err != nil {
+		return "", false, err
+	}
+	for msg := range ch {
+		for _, lit := range msg.Body {
+			if lit != nil {
+				raw, _ := io.ReadAll(lit)
+				return decoded(raw, p), p.html, nil
+			}
+		}
+	}
+	return "", false, nil
 }
 
 // moveMails moves mails of one folder to another: the trash, the junk folder or back.
