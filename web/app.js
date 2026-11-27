@@ -618,6 +618,8 @@ $('save-settings').addEventListener('click', async () => {
 
 // ── Status, above ──
 
+let wasSorting = false;
+let statusTimer = null;
 async function refreshStatus() {
   try {
     const st = await api('GET', '/api/status');
@@ -639,11 +641,18 @@ async function refreshStatus() {
     $('ai-spent').textContent = T(`KI diesen Monat: ${dollars(st.spent)} von ${dollars(st.budget)} · ${st.requests} Anfragen · ${model}`,
       `AI this month: ${dollars(st.spent)} of ${dollars(st.budget)} · ${st.requests} requests · ${model}`);
     $('ai-spent').classList.toggle('error', st.spent >= st.budget);
-    $('ai-unsorted').textContent = st.sorting ? T('sortiert…', 'sorting…')
+    const sorting = st.sortTotal ? T(`sortiert … ${st.sortDone} von ${st.sortTotal}`, `sorting … ${st.sortDone} of ${st.sortTotal}`)
+      : T('sortiert … erst werden die Postfächer gelesen', 'sorting … reading the mailboxes first');
+    $('sort-progress').hidden = !st.sorting;
+    $('sort-progress').firstElementChild.style.width = `${st.sortTotal ? (100 * st.sortDone) / st.sortTotal : 0}%`;
+    $('ai-unsorted').textContent = st.sorting ? sorting
       : st.unsorted ? T(`${st.unsorted} Mails nicht sortiert (Spam, Gutscheine, Sendungen) — etwa ${dollars(st.sortCost)}`, `${st.unsorted} mails not sorted (spam, coupons, parcels) — about ${dollars(st.sortCost)}`) : '';
     $('sort-now').hidden = !st.unsorted || st.sorting || st.autoSort || !st.ai;
-    if (st.sorting) setTimeout(refreshStatus, 3000);
-    if (st.running) setTimeout(refreshStatus, 3000);
+    // Once more soon while something runs — one timer, however many reasons.
+    clearTimeout(statusTimer);
+    if (st.running || st.sorting) statusTimer = setTimeout(refreshStatus, 2000);
+    if (!st.sorting && wasSorting) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments']) if (location.hash === `#${name}`) loaders[name](); }
+    wasSorting = st.sorting;
   } catch { /* the next try */ }
 }
 

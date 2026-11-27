@@ -33,6 +33,8 @@ type Filter struct {
 	wake    chan struct{}
 	// sortOnce: the mails not sorted yet shown to the AI on the next run, as asked on the KI tab.
 	sortOnce bool
+	// How far the sorting under way is: mails done of all.
+	sortDone, sortTotal int
 }
 
 // Status is what the page shows above: when the mail was last read, and how it went.
@@ -53,6 +55,9 @@ type Status struct {
 	Requests int     `json:"requests"`
 	Model    string  `json:"model"`
 	SortCost float64 `json:"sortCost"` // about what sorting the unsorted would cost, in US dollars
+	// The sorting under way: mails done of all; 0 of 0 when none is.
+	SortDone  int `json:"sortDone"`
+	SortTotal int `json:"sortTotal"`
 }
 
 // unsorted are the mails the AI has yet to sort: never shown it, or not yet asked about parcels.
@@ -70,7 +75,7 @@ func (f *Filter) SortNow() {
 
 func (f *Filter) Status() Status {
 	f.mu.Lock()
-	st := Status{Running: f.running, Last: f.last, Error: f.lastErr, Sorting: f.sortOnce}
+	st := Status{Running: f.running, Last: f.last, Error: f.lastErr, Sorting: f.sortOnce || f.sortTotal > 0, SortDone: f.sortDone, SortTotal: f.sortTotal}
 	f.mu.Unlock()
 	st.Mails, st.Classified = f.store.Count()
 	st.Unsorted = len(f.unsorted())
@@ -195,6 +200,14 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 	}
 	learned := f.store.Learned()
 	done := 0
+	f.mu.Lock()
+	f.sortDone, f.sortTotal = 0, len(todo)
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.sortDone, f.sortTotal = 0, 0
+		f.mu.Unlock()
+	}()
 	for start := 0; start < len(todo); start += classifyBatch {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -226,6 +239,9 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 		if err := f.store.Save(); err != nil {
 			return err
 		}
+		f.mu.Lock()
+		f.sortDone = start + len(batch)
+		f.mu.Unlock()
 	}
 	f.log.Printf("AI: %d mail(s) looked at", done)
 	return nil
