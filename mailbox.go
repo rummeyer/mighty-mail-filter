@@ -165,6 +165,9 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	st.SetFolder(a.Name, folder, folderState{UIDValidity: status.UidValidity, Synced: time.Now()})
 	criteria := imap.NewSearchCriteria()
 	criteria.Since = since
+	// Not those marked deleted: moved away on a server without MOVE, waiting to be expunged —
+	// read again, they would come back the moment they were deleted.
+	criteria.WithoutFlags = []string{imap.DeletedFlag}
 	uids, err := c.UidSearch(criteria)
 	if err != nil {
 		return 0, err

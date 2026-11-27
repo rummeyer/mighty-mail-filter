@@ -124,6 +124,14 @@ func TestSyncAndMove(t *testing.T) {
 	if deleted != 1 {
 		t.Errorf("want the moved mail marked deleted in INBOX, got %d", deleted)
 	}
+	// Read again, the mail marked deleted does not come back.
+	acc.Folders = []string{"INBOX"}
+	if _, err := syncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if back := st.All(func(m *Mail) bool { return m.Folder == "INBOX" && m.FromAddr == "deals@shop.example" }); len(back) != 0 {
+		t.Errorf("deleted mail read again: %+v", back)
+	}
 }
 
 func tlsListener(ln net.Listener, cfg *tls.Config) net.Listener { return tls.NewListener(ln, cfg) }
