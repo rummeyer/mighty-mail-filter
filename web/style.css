@@ -188,7 +188,16 @@ label.check input { width: auto; }
 /* A list of mails: a box, when, who, what, why; the text beneath on a click. */
 ul.mails { list-style: none; padding: 0; margin: 14px 0 0; }
 ul.mails li { border-bottom: 1px dotted var(--rule); padding: 7px 0; }
-ul.mails .line { display: grid; grid-template-columns: auto 6.5em minmax(0, 14em) minmax(0, 1fr) auto; gap: 12px; align-items: baseline; cursor: pointer; }
+ul.mails .line { display: grid; grid-template-columns: auto 6.5em minmax(0, 14em) minmax(0, 1fr) auto auto; gap: 12px; align-items: baseline; cursor: pointer; }
+/* The flap: a mail opened and closed by it alone, the triangle turning down as it opens. */
+ul.mails .flap {
+  align-self: center; width: 30px; height: 30px; margin: -6px -4px -6px 0; padding: 0; border: 0; border-radius: 6px;
+  background: none; box-shadow: none; color: var(--muted); display: grid; place-items: center; letter-spacing: 0;
+}
+ul.mails .flap:hover { background: var(--cell); color: var(--headline); }
+ul.mails .flap svg { transition: transform .15s; }
+ul.mails .flap.open svg { transform: rotate(90deg); }
+ul.mails .flap.open { color: var(--headline); }
 ul.mails .line input { margin: 0; align-self: center; }
 ul.mails .when { color: var(--muted); font-size: 13px; white-space: nowrap; }
 ul.mails .who, ul.mails .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -232,10 +241,11 @@ main.login { max-width: 560px; }
   body { font-size: 14px; padding: 16px 8px; }
   main { padding: 28px 16px 32px; }
   .tabs a { padding: 8px 8px 6px; font-size: 10px; letter-spacing: 1px; }
-  ul.mails .line { grid-template-columns: auto minmax(0, 1fr) auto; }
+  ul.mails .line { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  ul.mails .flap { grid-column: 4; grid-row: 1 / span 2; }
   ul.mails .when { grid-column: 2; grid-row: 2; }
   ul.mails .who { grid-column: 2; grid-row: 1; }
-  ul.mails .what { grid-column: 2 / -1; grid-row: 3; white-space: normal; }
+  ul.mails .what { grid-column: 2 / 4; grid-row: 3; white-space: normal; }
   ul.mails .tags { grid-column: 3; grid-row: 1; }
   ul.mails .why { margin-left: 25px; }
 }

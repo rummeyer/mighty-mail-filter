@@ -62,3 +62,22 @@ func TestExpired(t *testing.T) {
 		t.Error("no date: never expired")
 	}
 }
+
+// Taught of one mail, its sender's other mails known follow.
+func TestTeachSender(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	st.Add([]*Mail{
+		{ID: "1", FromAddr: "news@shop.example", Spam: true},
+		{ID: "2", FromAddr: "News@Shop.example", Spam: true},
+		{ID: "3", FromAddr: "other@shop.example", Spam: true},
+	})
+	m, _ := st.Get("1")
+	if err := st.Teach(m, false); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{"1": false, "2": false, "3": true} {
+		if got, _ := st.Get(id); got.IsSpam() != want {
+			t.Errorf("%s spam %v, want %v", id, got.IsSpam(), want)
+		}
+	}
+}

@@ -375,8 +375,18 @@ func (s *Store) Teach(m Mail, spam bool) error {
 			s.learned.Senders[addr] = "ham"
 		}
 	}
+	// The mail, and every mail known of its sender: the sender is spam, or not, from now on —
+	// those read before as well.
+	mark := map[bool]string{true: "spam", false: "ham"}[spam]
 	if mm, ok := s.mails[m.ID]; ok {
-		mm.Marked = map[bool]string{true: "spam", false: "ham"}[spam]
+		mm.Marked = mark
+	}
+	if addr != "" {
+		for _, mm := range s.mails {
+			if strings.EqualFold(mm.FromAddr, addr) {
+				mm.Marked = mark
+			}
+		}
 	}
 	if err := s.saveIndex(); err != nil {
 		return err

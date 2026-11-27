@@ -214,13 +214,28 @@ class MailList {
       shipmentTag(m),
       m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,
       m.unsubscribe ? el('span', 'tag', T('abmeldbar', 'can unsubscribe')) : null);
-    const line = el('div', 'line', box, el('span', 'when', when(m.date)), el('span', 'who', m.from), el('span', 'what', m.subject || T('(kein Betreff)', '(no subject)')), tags);
+    // The flap opens the mail; a click anywhere else on the row ticks it, as its box does.
+    const flap = el('button', 'flap');
+    flap.type = 'button';
+    flap.title = T('Mail öffnen', 'Open mail');
+    flap.setAttribute('aria-label', flap.title);
+    flap.setAttribute('aria-expanded', 'false');
+    flap.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const line = el('div', 'line', box, el('span', 'when', when(m.date)), el('span', 'who', m.from), el('span', 'what', m.subject || T('(kein Betreff)', '(no subject)')), tags, flap);
     line.title = `${m.from} <${m.fromAddr}>`;
+    line.addEventListener('click', (e) => {
+      if (e.target.closest('.flap') || getSelection().toString()) return;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event('change'));
+    });
     const li = el('li', m.seen ? 'seen' : '', line);
     const note = why || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
     if (note) li.append(el('div', 'why', note));
     let open = null;
-    line.addEventListener('click', () => {
+    flap.addEventListener('click', () => {
+      flap.classList.toggle('open', !open);
+      flap.setAttribute('aria-expanded', String(!open));
+      flap.title = open ? T('Mail öffnen', 'Open mail') : T('Mail schließen', 'Close mail');
       if (open) {
         open.remove();
         open = null;
@@ -314,7 +329,8 @@ async function markSpam(ids, list, spam) {
 
 const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
 const spamButton = { label: T('Spam', 'Spam'), run: (ids, list) => markSpam(ids, list, true) };
-const hamButton = { label: T('Kein Spam', 'Not spam'), run: async (ids, list) => { await markSpam(ids, list, false); if (list === spamList) list.remove(ids); } };
+// Not spam: learned, and off the list at once — done with, wherever it was.
+const hamButton = { label: T('Kein Spam', 'Not spam'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
 
 // ── Search: the question, the plan, the matches as they come ──
 
