@@ -335,3 +335,6 @@ h2 .gicon.ok { color: var(--ok); }
 /* A field that does not count now: greyed, and not to be typed in. */
 .grid label.off { opacity: 0.4; }
 input:disabled { cursor: not-allowed; }
+
+/* Above an opened mail: whether its pictures are loaded, and the button to load them. */
+.viewbar { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); padding: 6px 0; }

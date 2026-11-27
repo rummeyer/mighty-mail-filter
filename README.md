@@ -78,7 +78,9 @@ how many mails it holds.
 
 **Lists of mails** work the same everywhere: tick a mail by its box or anywhere
 on its row; the arrow on the right opens it whole — HTML mails as they were
-written, but nothing loaded from the internet and nothing run. *Alle / Keine*
+written, but nothing loaded from the internet and nothing run. **Bilder laden**
+above the mail loads its pictures from the internet, when you want them (the
+sender can then tell the mail was opened). *Alle / Keine*
 ticks all or none. Every button that acts asks **Sicher?** first, red and
 blinking — press again to go ahead. What you act on leaves the list at once;
 the mailbox catches up behind.
@@ -189,6 +191,8 @@ about. *Verwerfen* throws them away.
 **Postfächer** — one card per mailbox: server, port, user, password, the folders
 to read (comma-separated), and trash and junk folder (found on their own, else
 enter them). Read the junk folder too, so that wrongly filed mail can be found.
+**Papierkorb leeren** shows how many mails the trash holds and, after *Sicher?*,
+erases them **for good** — the only button that does not merely move mail.
 
 **KI** — API key, model, monthly budget in US dollars, and whether new mails are
 sorted on their own at every fetch (else only when you press *Sortieren*).
@@ -290,7 +294,8 @@ at all until next month or until you raise it.
 - **Unsubscribing** goes to the internet only (never into your home network), by
   POST as RFC 8058 has it, once per sender, without following redirects.
 - **Mails shown** run no script, send no form and load nothing from the
-  internet — a picture from there would tell the sender the mail was opened.
+  internet — a picture from there would tell the sender the mail was opened;
+  *Bilder laden* lets the pictures in for that one mail, still no script.
 
 ## Questions
 

@@ -64,6 +64,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - Coupons deleted on their own: past their date, and those without one once
   older than the cleanup months — as they come ticked; one valid by its date
   never.
+- **Papierkorb leeren** per mailbox under Settings, its count on the button:
+  the one action that erases for good.
+- **Bilder laden** above an opened mail: its pictures from the internet, when
+  asked for; scripts and forms stay out.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

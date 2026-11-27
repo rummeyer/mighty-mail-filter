@@ -308,8 +308,16 @@ class MailList {
       view.setAttribute('referrerpolicy', 'no-referrer');
       view.title = m.subject || '';
       view.src = `/api/mails/view?id=${encodeURIComponent(m.id)}&lang=${LANG}`;
-      open = el('div', '', view,
-        el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)} · ${T('Bilder aus dem Internet werden nicht geladen', 'pictures from the internet are not loaded')}`));
+      // Pictures from the internet only when asked: loading them tells the sender the mail was
+      // opened. Scripts and forms stay out either way.
+      const note = el('span', 'grow', T('Bilder aus dem Internet werden nicht geladen.', 'Pictures from the internet are not loaded.'));
+      const images = button(T('Bilder laden', 'Load pictures'), 'link', () => {
+        view.src = `/api/mails/view?id=${encodeURIComponent(m.id)}&lang=${LANG}&images=1`;
+        note.textContent = T('Bilder aus dem Internet geladen.', 'Pictures from the internet loaded.');
+        images.remove();
+      });
+      open = el('div', '', el('div', 'viewbar', note, images), view,
+        el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)}`));
       li.append(open);
     });
     this.list.append(li);
@@ -814,7 +822,33 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     }
   });
   load.classList.add('span');
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, load, picks, status);
+  // Emptying the trash: for a mailbox saved, after "Sicher?" — erased for good, not moved.
+  const emptyLabel = (n) => n === undefined ? T('Papierkorb leeren (endgültig)', 'Empty trash (for good)')
+    : T(`Papierkorb leeren: ${n.toLocaleString(LOCALE)} Mail(s) endgültig`, `Empty trash: ${n.toLocaleString(LOCALE)} mail(s) for good`);
+  const empty = button(emptyLabel(), 'danger', async (b) => {
+    if (!sure(b)) return;
+    b.disabled = true;
+    status.classList.remove('error');
+    status.textContent = T('leere den Papierkorb …', 'emptying the trash …');
+    try {
+      const res = await api('POST', '/api/accounts/empty-trash', { account: a.was || a.name });
+      status.textContent = T(`Papierkorb „${res.folder}“ geleert: ${res.erased} Mail(s) endgültig gelöscht.`, `Trash "${res.folder}" emptied: ${res.erased} mail(s) erased for good.`);
+      b.textContent = emptyLabel(0);
+    } catch (e) {
+      status.textContent = e.message;
+      status.classList.add('error');
+    } finally {
+      b.disabled = false;
+    }
+  });
+  empty.hidden = !a.name; // a mailbox not saved yet has no trash to empty
+  // How many are in it, before the button is pressed.
+  if (a.name) {
+    api('POST', '/api/accounts/trash', { account: a.was || a.name })
+      .then((res) => { if (!empty.classList.contains('armed')) empty.textContent = emptyLabel(res.count); empty.disabled = res.count === 0; })
+      .catch(() => { /* said when pressed */ });
+  }
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, load, picks, status, empty);
   card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => { card.remove(); unsaved(); }), grid);
   card.querySelector('.row-x').classList.add('remove');
   return card;

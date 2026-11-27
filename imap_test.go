@@ -140,3 +140,32 @@ func TestSyncAndMove(t *testing.T) {
 }
 
 func tlsListener(ln net.Listener, cfg *tls.Config) net.Listener { return tls.NewListener(ln, cfg) }
+
+// The trash: counted, then emptied for good.
+func TestEmptyTrash(t *testing.T) {
+	acc := imapServer(t, couponMail, couponMail)
+	st, _ := openStore(t.TempDir())
+	if _, err := syncAccount(acc, st, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	var uids []uint32
+	for _, m := range st.All(nil) {
+		uids = append(uids, m.UID)
+	}
+	if err := moveMails(acc, "INBOX", uids, "Trash"); err != nil {
+		t.Fatal(err)
+	}
+	// The memory server keeps a mail of its own in the inbox: all moved, however many.
+	if n, err := folderCount(acc, "Trash"); err != nil || n != len(uids) {
+		t.Fatalf("count: %d of %d %v", n, len(uids), err)
+	}
+	if n, err := emptyFolder(acc, "Trash"); err != nil || n != len(uids) {
+		t.Fatalf("emptied: %d %v", n, err)
+	}
+	if n, _ := folderCount(acc, "Trash"); n != 0 {
+		t.Errorf("left: %d", n)
+	}
+	if n, err := emptyFolder(acc, "Trash"); err != nil || n != 0 {
+		t.Errorf("empty again: %d %v", n, err)
+	}
+}

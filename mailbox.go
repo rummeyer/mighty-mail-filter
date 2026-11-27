@@ -551,3 +551,43 @@ func accountFolders(a Account) (folders []FolderInfo, trash, junk string, err er
 	junk, _ = special(a, folders, true)
 	return folders, trash, junk, nil
 }
+
+// emptyFolder erases every mail in a folder for good — the trash, when someone asks for it: each
+// marked deleted, then expunged. It says how many.
+func emptyFolder(a Account, folder string) (int, error) {
+	c, err := dial(a)
+	if err != nil {
+		return 0, err
+	}
+	defer c.Logout()
+	status, err := c.Select(folder, false)
+	if err != nil {
+		return 0, err
+	}
+	if status.Messages == 0 {
+		return 0, nil
+	}
+	all := new(imap.SeqSet)
+	all.AddRange(1, 0) // 1:*
+	if err := c.Store(all, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil); err != nil {
+		return 0, err
+	}
+	if err := c.Expunge(nil); err != nil {
+		return 0, err
+	}
+	return int(status.Messages), nil
+}
+
+// folderCount is how many mails a folder holds, by the server's count.
+func folderCount(a Account, folder string) (int, error) {
+	c, err := dial(a)
+	if err != nil {
+		return 0, err
+	}
+	defer c.Logout()
+	st, err := c.Status(folder, []imap.StatusItem{imap.StatusMessages})
+	if err != nil {
+		return 0, err
+	}
+	return int(st.Messages), nil
+}

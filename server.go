@@ -116,6 +116,8 @@ func (s *server) routes() http.Handler {
 	api("GET /api/settings", s.getSettings)
 	api("PUT /api/settings", s.putSettings)
 	api("POST /api/accounts/folders", s.folders)
+	api("POST /api/accounts/empty-trash", s.emptyTrash)
+	api("POST /api/accounts/trash", s.trashCount)
 	api("GET /api/log", s.logLines)
 	api("GET /api/mails/view", s.viewMail)
 	return secure(homeOnly(mux))
@@ -839,11 +841,83 @@ func say(r *http.Request, de, en string) string {
 const viewPolicy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; " +
 	"frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox"
 
+// viewWithImages is viewPolicy with the pictures from the internet let in, when someone asks for
+// them — still no script, no form, nothing else.
+const viewWithImages = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; " +
+	"frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox"
+
+// trashOf is a saved mailbox's trash folder, found as when deleting.
+func (s *server) trashOf(r *http.Request, name string) (Account, string, int, error) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		return Account{}, "", http.StatusInternalServerError, err
+	}
+	a, ok := cfg.account(name)
+	if !ok {
+		return a, "", http.StatusNotFound, errors.New(say(r, "Postfach nicht gefunden — erst speichern", "Mailbox not found — save it first"))
+	}
+	_, trash, _, err := accountFolders(a)
+	if err == nil && trash == "" {
+		err = errors.New(say(r, "Kein Papierkorb gefunden — unter Postfächer eintragen", "No trash folder found — enter it under Mailboxes"))
+	}
+	if err != nil {
+		return a, "", http.StatusBadGateway, err
+	}
+	return a, trash, 0, nil
+}
+
+// trashCount says how many mails a mailbox's trash holds: shown before it is emptied.
+func (s *server) trashCount(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Account string `json:"account"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	a, trash, code, err := s.trashOf(r, in.Account)
+	if err != nil {
+		fail(w, code, err)
+		return
+	}
+	n, err := folderCount(a, trash)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err)
+		return
+	}
+	reply(w, map[string]any{"count": n, "folder": trash})
+}
+
+// emptyTrash erases the mail in a mailbox's trash for good, when asked to on the page.
+func (s *server) emptyTrash(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Account string `json:"account"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	a, trash, code, err := s.trashOf(r, in.Account)
+	if err != nil {
+		fail(w, code, err)
+		return
+	}
+	n, err := emptyFolder(a, trash)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err)
+		return
+	}
+	s.filter.log.Printf("%s: trash emptied, %d mail(s) erased", a.Name, n)
+	reply(w, map[string]any{"erased": n, "folder": trash})
+}
+
 // viewMail is a mail as a page of its own, for the frame it is opened in: its HTML if it has any,
 // else its text. Read from the mailbox each time, whole; not kept.
 func (s *server) viewMail(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
-	h.Set("Content-Security-Policy", viewPolicy)
+	if r.URL.Query().Get("images") == "1" {
+		h.Set("Content-Security-Policy", viewWithImages)
+	} else {
+		h.Set("Content-Security-Policy", viewPolicy)
+	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	page := func(status int, body string) {
 		w.WriteHeader(status)
