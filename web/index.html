@@ -160,6 +160,11 @@
           <label class="check"><input type="checkbox" id="all-mail"><span lang="de">Alle Mails verarbeiten</span><span lang="en">Process all mail</span></label>
           <label id="days-label"><span lang="de">Tage zurück</span><span lang="en">Days back</span><input type="number" id="days" min="1" max="36500"></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
+          <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
+        </div>
+
+        <h2><span lang="de">Automails</span><span lang="en">Automails</span></h2>
+        <div class="grid">
           <label class="check"><input type="checkbox" id="coupons-auto"><span lang="de">Abgelaufene Gutscheine löschen</span><span lang="en">Delete expired coupons</span></label>
           <!-- One field for both: old automails deleted after it, and parcels, coupons and automails ticked from it on. -->
           <label class="check inline"><input type="checkbox" id="bulk-auto"><span lang="de">Alte Automails löschen nach</span><span lang="en">Delete old automails after</span> <input type="number" id="cleanup" min="1" max="120" title="Ab da auch angehakt: Sendungen, Gutscheine, Automails"> <span lang="de">Monaten</span><span lang="en">months</span></label>
@@ -168,7 +173,6 @@
             <div id="bulk-kinds" class="kinds"></div>
           </fieldset>
           <label class="wide"><span lang="de">Nie löschen, wenn der Betreff enthält</span><span lang="en">Never delete if the subject has</span><textarea id="keep-words" rows="5"></textarea></label>
-          <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
         </div>
 
         <h2><span lang="de">Zugang</span><span lang="en">Access</span></h2>
