@@ -178,7 +178,10 @@ class MailList {
   constructor(list, actions, buttons) {
     this.list = list;
     this.actions = actions;
-    this.buttons = buttons; // [{ label, className, run(ids, list) }]
+    // [{ label, className, run(ids, list, rest) }]: rest are the mails not ticked; a button with
+    // `decide` decides on every mail, the ticked one way, the rest the other — so it works with
+    // none ticked too.
+    this.buttons = buttons;
     this.mails = new Map();
     this.boxes = new Map();
   }
@@ -278,20 +281,21 @@ class MailList {
       this.renderActions();
     });
     const count = el('span', 'note grow', T(`${n} von ${this.mails.size} ausgewählt`, `${n} of ${this.mails.size} selected`));
-    const buttons = this.buttons.map(({ label, className, run }) => {
-      const b = button(label, className || '', async () => {
+    const buttons = this.buttons.map(({ label, className, run, decide }) => {
+      const b = button(typeof label === 'function' ? label(n, this.mails.size - n) : label, className || '', async () => {
         const ids = this.ticked();
-        if (ids.length === 0 || !sure(b)) return;
+        const rest = [...this.mails.keys()].filter((id) => !ids.includes(id));
+        if ((ids.length === 0 && !decide) || this.mails.size === 0 || !sure(b)) return;
         b.disabled = true;
         try {
-          await run(ids, this);
+          await run(ids, this, rest);
         } catch (e) {
           toast(e.message, true);
         } finally {
           b.disabled = false;
         }
       });
-      b.disabled = n === 0;
+      b.disabled = decide ? this.mails.size === 0 : n === 0;
       return b;
     });
     this.actions.replaceChildren(toggle, count, ...buttons);
@@ -458,9 +462,39 @@ $('sort-now').addEventListener('click', async () => {
 // ── Spam and coupons ──
 
 const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
-const junkList = new MailList($('junk-list'), $('junk-actions'), [backButton]);
+/**
+ * One decision for a whole list: the ticked as spam, the rest as not — or the other way round
+ * (inverse) for mails in the junk folder, where ticked means back to the inbox.
+ */
+async function decideSpam(spamIds, hamIds, list) {
+  let text = '';
+  let failed = false;
+  if (spamIds.length) {
+    const res = await api('POST', '/api/mails/spam', { ids: spamIds, spam: true });
+    text += T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
+    failed = !!res.unsubscribed?.failed;
+  }
+  if (hamIds.length) {
+    const res = await api('POST', '/api/mails/spam', { ids: hamIds, spam: false });
+    text += (text ? ' · ' : '') + T(`${res.marked} kein Spam`, `${res.marked} not spam`);
+  }
+  list.remove([...spamIds, ...hamIds]);
+  toast(text, failed);
+  refreshCounts();
+  refreshStatus();
+}
+const junkList = new MailList($('junk-list'), $('junk-actions'), [{
+  decide: true,
+  label: (n, rest) => T(`${n} zurück in den Posteingang, ${rest} bleiben Spam`, `${n} back to the inbox, ${rest} stay spam`),
+  run: (ids, list, rest) => decideSpam(rest, ids, list),
+}]);
 const junkSpamList = new MailList($('junk-spam-list'), $('junk-spam-actions'), [backButton]);
-const spamList = new MailList($('spam-list'), $('spam-actions'), [hamButton, { label: T('In Spam-Ordner', 'To junk folder'), className: 'danger', run: (ids, list) => markSpam(ids, list, true) }]);
+const spamList = new MailList($('spam-list'), $('spam-actions'), [{
+  decide: true,
+  className: 'danger',
+  label: (n, rest) => T(`${n} in den Spam-Ordner, ${rest} kein Spam`, `${n} to the junk folder, ${rest} not spam`),
+  run: (ids, list, rest) => decideSpam(ids, rest, list),
+}]);
 loaders.spam = async () => {
   try {
     const junk = mine((await api('GET', '/api/junk/ham')).mails);
