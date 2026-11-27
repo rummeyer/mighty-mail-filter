@@ -46,6 +46,14 @@ type Mail struct {
 	// once its headers were read for it.
 	Unsubscribe string `json:"unsubscribe,omitempty"`
 	ListChecked bool   `json:"listChecked,omitempty"`
+
+	// A parcel's mail: its state as the AI read it ("receipt", "transit", "delivered" …), the
+	// tracking or order number tying the mails of one parcel together, carrier and what. ShipChecked
+	// once the AI was asked about parcels — mails sorted before it was are asked again, once.
+	Shipment     string `json:"shipment,omitempty"`
+	ShipmentRef  string `json:"shipmentRef,omitempty"`
+	ShipmentWhat string `json:"shipmentWhat,omitempty"`
+	ShipChecked  bool   `json:"shipChecked,omitempty"`
 }
 
 // mailID is a mail's key: its mailbox, folder and IMAP UID within the folder's UIDVALIDITY.

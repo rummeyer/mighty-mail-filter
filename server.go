@@ -71,6 +71,11 @@ func (s *server) routes() http.Handler {
 	api("POST /api/mails/spam", s.markSpam)
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
+	api("GET /api/shipments", s.shipmentList)
+	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
+		s.filter.SortNow()
+		reply(w, map[string]bool{"ok": true})
+	})
 	api("GET /api/learned", s.learned)
 	api("POST /api/learned/forget", s.forget)
 	api("GET /api/settings", s.getSettings)
@@ -335,6 +340,8 @@ func (s *server) query(w http.ResponseWriter, r *http.Request) {
 type idsIn struct {
 	IDs  []string `json:"ids"`
 	Spam bool     `json:"spam"`
+	// Only cleared away — parcels arrived, coupons run out: their lists not left.
+	KeepLists bool `json:"keepLists"`
 }
 
 func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +349,7 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	n, u, err := s.filter.Delete(in.IDs)
+	n, u, err := s.filter.Delete(in.IDs, !in.KeepLists)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return
@@ -413,6 +420,34 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": out})
 }
 
+// shipmentList are the parcels' mails, the newest first, each with whether its parcel arrived:
+// one of the mails with its number says delivered. A proof of posting is never "arrived": the
+// person sent it, and keeps it.
+func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	mails := s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) })
+	delivered := map[string]bool{}
+	for _, m := range mails {
+		if m.Shipment == "delivered" && m.ShipmentRef != "" {
+			delivered[strings.ToLower(m.ShipmentRef)] = true
+		}
+	}
+	type shipment struct {
+		Mail
+		Arrived bool `json:"arrived"`
+	}
+	out := []shipment{}
+	for _, m := range mails {
+		arrived := m.Shipment == "delivered" || (m.ShipmentRef != "" && delivered[strings.ToLower(m.ShipmentRef)])
+		out = append(out, shipment{Mail: m, Arrived: arrived && m.Shipment != "receipt"})
+	}
+	reply(w, map[string]any{"mails": out})
+}
+
 func (s *server) learned(w http.ResponseWriter, r *http.Request) {
 	l := s.store.Learned()
 	if l.Spam == nil {
@@ -453,6 +488,8 @@ type settingsOut struct {
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	Unsubscribe bool         `json:"unsubscribe"`
+	Budget      float64      `json:"budget"`
+	AutoSort    bool         `json:"autoSort"`
 }
 
 type accountOut struct {
@@ -478,7 +515,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
 		Minutes: cfg.minutes(), Days: cfg.days(), SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
-		Unsubscribe: !cfg.Lists.StaySubscribed,
+		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort,
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk})
@@ -498,6 +535,8 @@ type settingsIn struct {
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	Unsubscribe *bool        `json:"unsubscribe"`
+	Budget      *float64     `json:"budget"`
+	AutoSort    *bool        `json:"autoSort"`
 }
 
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -520,6 +559,15 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			cfg.Anthropic.APIKey = strings.TrimSpace(in.APIKey)
 		} else if in.RemoveKey {
 			cfg.Anthropic.APIKey = ""
+		}
+		if in.Budget != nil {
+			if *in.Budget < 0 || *in.Budget > 1000 {
+				return errors.New(say(r, "das Budget liegt zwischen 0 und 1000 $", "the budget is between $0 and $1000"))
+			}
+			cfg.Anthropic.Budget = *in.Budget
+		}
+		if in.AutoSort != nil {
+			cfg.Anthropic.AutoSort = *in.AutoSort
 		}
 		cfg.Anthropic.Model = strings.TrimSpace(in.Model)
 		if cfg.Anthropic.Model == defaultModel {

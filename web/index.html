@@ -29,9 +29,10 @@
     </header>
 
     <nav class="tabs" aria-label="Bereiche" data-en-aria-label="Sections">
-      <a href="#search"><span lang="de">Suche</span><span lang="en">Search</span></a>
+      <a href="#search"><span lang="de">KI</span><span lang="en">AI</span></a>
       <a href="#spam"><span lang="de">Spam</span><span lang="en">Spam</span> <span class="count" id="spam-count"></span></a>
       <a href="#coupons"><span lang="de">Gutscheine</span><span lang="en">Coupons</span> <span class="count" id="coupon-count"></span></a>
+      <a href="#shipments"><span lang="de">Sendungen</span><span lang="en">Parcels</span> <span class="count" id="shipment-count"></span></a>
       <a href="#learned"><span lang="de">Gelernt</span><span lang="en">Learned</span></a>
       <a href="#log"><span lang="de">Protokoll</span><span lang="en">Log</span></a>
       <a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a>
@@ -41,6 +42,12 @@
          mail by mail; the matches come as they are found. Nothing happens before the list is
          checked and a button pressed. -->
     <section id="tab-search" class="tab" hidden>
+      <!-- The AI costs: only here is it asked — a question, or sorting the mails not sorted yet. -->
+      <div class="budget">
+        <span class="note grow" id="ai-spent"></span>
+        <span class="note" id="ai-unsorted"></span>
+        <button type="button" id="sort-now" hidden><span lang="de">Sortieren</span><span lang="en">Sort</span></button>
+      </div>
       <form id="ask-form" class="prompt">
         <textarea id="question" placeholder="z. B. Alle Newsletter von Shops, älter als drei Monate, löschen" data-en-placeholder="e.g. Delete all shop newsletters older than three months"></textarea>
         <div class="examples" id="examples"></div>
@@ -71,6 +78,13 @@
     </section>
 
     <!-- What was taught: senders, and the mails the AI is shown as examples. -->
+    <!-- Parcels: the carriers' and shops' mails about them, those arrived ticked. -->
+    <section id="tab-shipments" class="tab" hidden>
+      <p class="muted"><span lang="de">Mails zu Sendungen: Versand, unterwegs, zugestellt. Die von angekommenen Sendungen sind angehakt und lassen sich auf einmal löschen. Einlieferungsbelege bleiben — sie sind nie angehakt.</span><span lang="en">Mails about parcels: shipped, on the way, delivered. Those of parcels that arrived are ticked, to be deleted at once. Proofs of posting stay — they are never ticked.</span></p>
+      <ul id="shipment-list" class="mails"></ul>
+      <div id="shipment-actions" class="actions sticky" hidden></div>
+    </section>
+
     <section id="tab-learned" class="tab" hidden>
       <h2><span lang="de">Absender</span><span lang="en">Senders</span></h2>
       <ul id="senders" class="rows"></ul>
@@ -98,13 +112,15 @@
         <div class="grid">
           <label><span lang="de">Anthropic API-Key</span><span lang="en">Anthropic API key</span><input type="password" id="api-key" autocomplete="off"></label>
           <label><span lang="de">Modell</span><span lang="en">Model</span><select id="model">
-            <option value="claude-opus-5-5">Claude Opus 5.5</option>
-            <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-            <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 — 0,10 / 0,50 $</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — 2 / 10 $</option>
+            <option value="claude-opus-5-5">Claude Opus 5.5 — 4 / 20 $</option>
           </select></label>
+          <label><span lang="de">Budget im Monat ($)</span><span lang="en">Budget a month ($)</span><input type="number" id="budget" min="0" max="1000" step="0.5"></label>
+          <label class="check"><input type="checkbox" id="auto-sort"><span lang="de">Neue Mails von selbst von der KI sortieren lassen (kostet bei jedem Abruf)</span><span lang="en">Have new mails sorted by the AI on their own (costs on every fetch)</span></label>
         </div>
         <p class="note" id="key-note"></p>
-        <p class="note"><span lang="de">Die Mails gehen dafür an die Anthropic API: Absender, Betreff und der Anfang des Textes. Opus ist am gründlichsten; Haiku kostet einen Bruchteil.</span><span lang="en">For this the mails go to the Anthropic API: sender, subject and the beginning of the text. Opus is the most thorough; Haiku costs a fraction.</span></p>
+        <p class="note"><span lang="de">Die Mails gehen dafür an die Anthropic API: Absender, Betreff und der Anfang des Textes. Preise je Million Tokens, Eingabe / Ausgabe. Haiku kostet ein Vierzigstel von Opus und reicht zum Sortieren und Suchen. Die KI wird nur auf dem Reiter KI gefragt; ist das Budget des Monats verbraucht, gar nicht mehr.</span><span lang="en">For this the mails go to the Anthropic API: sender, subject and the beginning of the text. Prices per million tokens, input / output. Haiku costs a fortieth of Opus and does for sorting and searching. The AI is only asked on the AI tab; once the month's budget is used up, not at all.</span></p>
 
         <h2><span lang="de">Abruf &amp; Automatik</span><span lang="en">Fetching &amp; automatic</span></h2>
         <div class="grid">

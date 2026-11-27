@@ -31,6 +31,8 @@ type Filter struct {
 	last    time.Time
 	lastErr string
 	wake    chan struct{}
+	// sortOnce: the mails not sorted yet shown to the AI on the next run, as asked on the KI tab.
+	sortOnce bool
 }
 
 // Status is what the page shows above: when the mail was last read, and how it went.
@@ -42,16 +44,45 @@ type Status struct {
 	Classified int       `json:"classified"`
 	AI         bool      `json:"ai"`
 	Accounts   int       `json:"accounts"`
+	// The AI: the mails it has yet to sort, whether it sorts them on its own, the month's spending.
+	Unsorted int     `json:"unsorted"`
+	AutoSort bool    `json:"autoSort"`
+	Sorting  bool    `json:"sorting"`
+	Spent    float64 `json:"spent"`
+	Budget   float64 `json:"budget"`
+	Requests int     `json:"requests"`
+	Model    string  `json:"model"`
+	SortCost float64 `json:"sortCost"` // about what sorting the unsorted would cost, in US dollars
+}
+
+// unsorted are the mails the AI has yet to sort: never shown it, or not yet asked about parcels.
+func (f *Filter) unsorted() []Mail {
+	return f.store.All(func(m *Mail) bool { return !m.Classified || (!m.ShipChecked && maybeParcel(m.Category)) })
+}
+
+// SortNow has the mails not sorted yet shown to the AI, now.
+func (f *Filter) SortNow() {
+	f.mu.Lock()
+	f.sortOnce = true
+	f.mu.Unlock()
+	f.Wake()
 }
 
 func (f *Filter) Status() Status {
 	f.mu.Lock()
-	st := Status{Running: f.running, Last: f.last, Error: f.lastErr}
+	st := Status{Running: f.running, Last: f.last, Error: f.lastErr, Sorting: f.sortOnce}
 	f.mu.Unlock()
 	st.Mails, st.Classified = f.store.Count()
+	st.Unsorted = len(f.unsorted())
+	st.Spent, st.Requests = meter.Spent()
 	if cfg, err := f.cfg.read(); err == nil {
 		st.AI = cfg.apiKey() != ""
 		st.Accounts = len(cfg.Accounts)
+		st.AutoSort, st.Budget, st.Model = cfg.Anthropic.AutoSort, cfg.budget(), cfg.model()
+		// A mail sorted is about 700 tokens in (its 1200 characters and its share of the
+		// instructions) and 120 out.
+		p := priceOf(st.Model)
+		st.SortCost = float64(st.Unsorted) * (700*p.in + 120*p.out) / 1e6
 	}
 	return st
 }
@@ -127,8 +158,18 @@ func (f *Filter) run(ctx context.Context) error {
 	if err := f.store.Save(); err != nil {
 		errs = append(errs, err)
 	}
-	if err := f.classify(ctx, cfg); err != nil && !errors.Is(err, ErrNoKey) {
-		errs = append(errs, err)
+	// The AI only on its own when the settings say so; else when asked on the KI tab.
+	f.mu.Lock()
+	sort := cfg.Anthropic.AutoSort || f.sortOnce
+	f.mu.Unlock()
+	if sort {
+		err := f.classify(ctx, cfg)
+		f.mu.Lock()
+		f.sortOnce = false
+		f.mu.Unlock()
+		if err != nil && !errors.Is(err, ErrNoKey) {
+			errs = append(errs, err)
+		}
 	}
 	if err := f.autoActions(cfg); err != nil {
 		errs = append(errs, err)
@@ -139,7 +180,12 @@ func (f *Filter) run(ctx context.Context) error {
 // classify shows the mails the AI has not looked at to it, a batch at a time. A sender someone
 // taught is spam or not without asking.
 func (f *Filter) classify(ctx context.Context, cfg *Config) error {
-	todo := f.store.All(func(m *Mail) bool { return !m.Classified })
+	// Sorted before parcels were asked about: the kinds a parcel's mail may be of are asked again,
+	// once; the rest are known not to be one.
+	for _, m := range f.store.All(func(m *Mail) bool { return m.Classified && !m.ShipChecked && !maybeParcel(m.Category) }) {
+		f.store.Update(m.ID, func(mm *Mail) { mm.ShipChecked = true })
+	}
+	todo := f.store.All(func(m *Mail) bool { return !m.Classified || !m.ShipChecked })
 	if len(todo) == 0 {
 		return nil
 	}
@@ -167,6 +213,7 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 				mm.Classified = true
 				mm.Category, mm.Spam, mm.SpamWhy = v.Category, v.Spam, v.SpamWhy
 				mm.Coupon, mm.CouponWhat, mm.CouponExpires = v.Coupon, v.CouponWhat, v.CouponExpires
+				mm.Shipment, mm.ShipmentRef, mm.ShipmentWhat, mm.ShipChecked = v.Shipment, strings.TrimSpace(v.ShipmentRef), v.ShipmentWhat, true
 				switch learned.Senders[strings.ToLower(mm.FromAddr)] {
 				case "spam":
 					mm.Spam, mm.SpamWhy = true, "sender marked as spam"
@@ -182,6 +229,15 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 	}
 	f.log.Printf("AI: %d mail(s) looked at", done)
 	return nil
+}
+
+// maybeParcel says whether a mail of the kind may be about a parcel.
+func maybeParcel(category string) bool {
+	switch category {
+	case "order", "notification", "shopping", "other", "":
+		return true
+	}
+	return false
 }
 
 // autoActions moves spam and coupons past their date, as far as the settings say so.
@@ -382,14 +438,18 @@ func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 	return out
 }
 
-// Delete moves the mails with the IDs to the trash, the lists they came by left first.
-func (f *Filter) Delete(ids []string) (int, Unsubscribed, error) {
+// Delete moves the mails with the IDs to the trash, the lists they came by left first — unless
+// they are only cleared away (parcels arrived, coupons run out): then only moved.
+func (f *Filter) Delete(ids []string, leave bool) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
 		return 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
-	u := f.unsubscribe(cfg, mails)
+	var u Unsubscribed
+	if leave {
+		u = f.unsubscribe(cfg, mails)
+	}
 	n, err := f.moveTo(cfg, mails, false)
 	if n > 0 {
 		f.log.Printf("%d mail(s) moved to the trash", n)

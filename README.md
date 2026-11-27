@@ -18,10 +18,19 @@ with a list to check before anything happens.
   Outlook, your own server — each with the folders you choose. Read every few
   minutes, so many days back. Only the header and the beginning of each mail's
   text are kept, in a file beside the settings.
-- **Sorted by AI.** Every new mail is shown to Claude once: spam or not and why,
-  what kind of mail it is (newsletter, order, finance, travel …), and whether it
-  is a coupon — what for and until when.
-- **Search in words.** Ask as you would ask someone. The AI first narrows the
+- **Sorted by AI, when asked.** On the *KI* tab, the mails not sorted yet are
+  shown to Claude once, at a press of the button with what it will about cost:
+  spam or not and why, what kind of mail it is (newsletter, order, finance,
+  travel …), whether it is a coupon — what for and until when — and whether it
+  tells of a parcel, and how far it got. Every new mail on its own only if the
+  settings say so.
+- **Parcels.** The carriers' and shops' mails about a parcel, together by its
+  number; those of parcels that arrived ticked, to be deleted at once. Proofs of
+  posting are never ticked.
+- **A budget.** The AI is only asked on the *KI* tab, which shows what it cost
+  this month. Past the month's budget (5 $ unless set otherwise) it is not
+  asked at all.
+- **Search in words**, on the *KI* tab. Ask as you would ask someone. The AI first narrows the
   question down (accounts, folders, dates, sender, kind), then reads the
   remaining mails a batch at a time; the matches show up as they are found, each
   with why. Asked to delete or to mark as spam, the matches come ticked — you
@@ -72,8 +81,9 @@ Then open `http://<host>:8596` and fill in **Settings**:
   *Connect & load folders* checks the login and lets you tick the folders.
 - **AI:** an Anthropic API key from
   [console.anthropic.com](https://console.anthropic.com), or the environment
-  variable `ANTHROPIC_API_KEY`. The model is Claude Opus 5.5 by default — the
-  most thorough; Sonnet 5.5 and Haiku 5.5 cost less. Without a key the mail is
+  variable `ANTHROPIC_API_KEY`. The model is Claude Haiku 5.5 by default — a
+  fortieth of Opus 5.5's price, and enough to sort and search; Sonnet 5.5 and
+  Opus 5.5 are there to choose. Without a key the mail is
   only read and listed.
 - **Fetching & automatic:** how often and how far back; whether spam is moved
   and expired coupons deleted on their own, or only listed.

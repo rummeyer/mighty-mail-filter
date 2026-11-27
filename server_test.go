@@ -1,12 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testServer(t *testing.T) *server {
@@ -160,5 +162,42 @@ func TestSecurityHeaders(t *testing.T) {
 	w := do(h, "GET", "/login", "", "127.0.0.1:1")
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("CSP: %q", w.Header().Get("Content-Security-Policy"))
+	}
+}
+
+// Parcels: all the mails of one that arrived count as arrived, a proof of posting never does.
+func TestShipments(t *testing.T) {
+	s := testServer(t)
+	h := s.routes()
+	now := time.Now()
+	s.store.Add([]*Mail{
+		{ID: "1", Account: "Acme", Folder: "INBOX", Date: now.Add(-3 * time.Hour), Classified: true, Shipment: "transit", ShipmentRef: "JJD0001"},
+		{ID: "2", Account: "Acme", Folder: "INBOX", Date: now.Add(-2 * time.Hour), Classified: true, Shipment: "delivered", ShipmentRef: "jjd0001"},
+		{ID: "3", Account: "Acme", Folder: "INBOX", Date: now.Add(-1 * time.Hour), Classified: true, Shipment: "transit", ShipmentRef: "JJD0002"},
+		{ID: "4", Account: "Acme", Folder: "INBOX", Date: now, Classified: true, Shipment: "receipt", ShipmentRef: "JJD0001"},
+		{ID: "5", Account: "Acme", Folder: "INBOX", Date: now, Classified: true, Category: "order"},
+	})
+	w := do(h, "GET", "/api/shipments", "", "127.0.0.1:1")
+	var out struct {
+		Mails []struct {
+			ID      string `json:"id"`
+			Arrived bool   `json:"arrived"`
+		} `json:"mails"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, m := range out.Mails {
+		got[m.ID] = m.Arrived
+	}
+	want := map[string]bool{"1": true, "2": true, "3": false, "4": false}
+	if len(got) != len(want) {
+		t.Fatalf("parcels: %v", got)
+	}
+	for id, arrived := range want {
+		if got[id] != arrived {
+			t.Errorf("%s arrived %v, want %v", id, got[id], arrived)
+		}
 	}
 }

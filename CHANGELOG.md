@@ -28,6 +28,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   feed-my-accounting.
 - A mail opened shows whole: as HTML, if it is, in a frame that runs no
   script and loads nothing from the internet; else as its text.
+- **Parcels** tab: the mails of parcels that arrived ticked, to be deleted at
+  once; proofs of posting never.
+- The AI only asked on the **KI** tab — a question, or sorting the mails not
+  sorted yet at a press of a button — unless set to sort on its own; its
+  spending counted, and refused past the month's budget. Claude Haiku 5.5 by
+  default.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

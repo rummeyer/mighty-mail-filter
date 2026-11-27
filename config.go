@@ -16,7 +16,7 @@ import (
 // only: it holds the mailboxes' passwords and the API key. The page never gets them back.
 
 // defaultModel is the Claude model asked unless the settings name another.
-const defaultModel = "claude-opus-5-5"
+const defaultModel = "claude-haiku-5-5"
 
 // Config is config.yaml.
 type Config struct {
@@ -40,6 +40,10 @@ type WebConfig struct {
 type AIConfig struct {
 	APIKey string `yaml:"api_key,omitempty"`
 	Model  string `yaml:"model,omitempty"`
+	// Budget is the most the AI may cost in a month, in US dollars; 0 is defaultBudget.
+	Budget float64 `yaml:"budget,omitempty"`
+	// AutoSort has every new mail shown to the AI as it is read; else only when asked, on the KI tab.
+	AutoSort bool `yaml:"auto_sort,omitempty"`
 }
 
 // Account is one mailbox by IMAP, and the folders read in it.
@@ -90,6 +94,13 @@ func (a Account) folders() []string {
 		return []string{"INBOX"}
 	}
 	return a.Folders
+}
+
+func (c *Config) budget() float64 {
+	if c.Anthropic.Budget <= 0 {
+		return defaultBudget
+	}
+	return c.Anthropic.Budget
 }
 
 func (c *Config) model() string {

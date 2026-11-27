@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -36,7 +37,7 @@ func TestClassify(t *testing.T) {
 		{"id":"1","spam":false,"spam_reason":"","category":"coupon","coupon":true,"coupon_what":"20 % off","coupon_expires":"2026-12-24"},
 		{"id":"2","spam":true,"spam_reason":"phishing","category":"spam","coupon":false,"coupon_what":"","coupon_expires":"soon"},
 		{"id":"9","spam":true,"spam_reason":"","category":"spam","coupon":false,"coupon_what":"","coupon_expires":""}]}`)
-	ai, err := newAI(&Config{Anthropic: AIConfig{APIKey: "test"}})
+	ai, err := newAI(&Config{Anthropic: AIConfig{APIKey: "test", Model: "claude-opus-5-5"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestClassify(t *testing.T) {
 		t.Errorf("a date that is none is dropped: %q", got[1].CouponExpires)
 	}
 	req := (*requests)[0]
-	if req["model"] != defaultModel {
+	if req["model"] != "claude-opus-5-5" {
 		t.Errorf("model %v", req["model"])
 	}
 	if _, ok := req["fallbacks"]; !ok {
@@ -122,5 +123,37 @@ func TestQueryWithoutCriteria(t *testing.T) {
 	}
 	if strings.Join(ids, ",") != "a" || events[0].Type != "plan" || events[len(events)-1].Type != "done" {
 		t.Errorf("events: %+v", events)
+	}
+}
+
+// The month's budget: counted from the answers' tokens, refused past it, new each month.
+func TestMeter(t *testing.T) {
+	fakeAPI(t, `{"mails":[]}`)
+	m, err := openMeter(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	meter = m
+	t.Cleanup(func() { meter = nil })
+	if got := cost("claude-haiku-5-5", anthropic.BetaUsage{InputTokens: 1_000_000, OutputTokens: 1_000_000}); got < 0.5999 || got > 0.6001 {
+		t.Errorf("haiku: %v", got)
+	}
+	if got := cost("claude-unknown", anthropic.BetaUsage{OutputTokens: 1_000_000}); got != 40 {
+		t.Errorf("unknown model counted as the dearest: %v", got)
+	}
+	ai, _ := newAI(&Config{Anthropic: AIConfig{APIKey: "test", Budget: 0.01}})
+	if _, err := ai.Classify(context.Background(), []Mail{{From: "x"}}, Learned{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, n := m.Spent(); n != 1 {
+		t.Errorf("requests counted: %d", n)
+	}
+	m.Dollars = 0.02
+	if _, err := ai.Classify(context.Background(), []Mail{{From: "x"}}, Learned{}); err == nil || !strings.Contains(err.Error(), "budget") {
+		t.Errorf("past the budget: %v", err)
+	}
+	m.Month = "2000-01"
+	if err := m.Allow(0.01); err != nil {
+		t.Errorf("a new month: %v", err)
 	}
 }

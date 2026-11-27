@@ -147,6 +147,20 @@ function couponTag(m) {
   return el('span', `tag ${cls}`, text);
 }
 
+/** A parcel's mail: its state as a tag; a proof of posting and a delivery in green, trouble in yellow. */
+const SHIPMENT = {
+  receipt: ['Einlieferungsbeleg', 'proof of posting', 'coupon'],
+  announced: ['angekündigt', 'announced', ''],
+  transit: ['unterwegs', 'on its way', ''],
+  out_for_delivery: ['in Zustellung', 'out for delivery', ''],
+  delivered: ['zugestellt', 'delivered', 'coupon'],
+  problem: ['Problem', 'problem', 'soon'],
+};
+function shipmentTag(m) {
+  const s = SHIPMENT[m.shipment];
+  return s ? el('span', `tag ${s[2]}`, T(s[0], s[1])) : null;
+}
+
 /**
  * MailList: a list with a box for each mail, the text beneath on a click, and a row of buttons
  * below acting on the ones ticked.
@@ -188,6 +202,7 @@ class MailList {
     const tags = el('span', 'tags',
       m.marked === 'spam' || (m.spam && m.marked !== 'ham') ? el('span', 'tag spam', 'spam') : null,
       couponTag(m),
+      shipmentTag(m),
       m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,
       m.unsubscribe ? el('span', 'tag', T('abmeldbar', 'can unsubscribe')) : null);
     const line = el('div', 'line', box, el('span', 'when', when(m.date)), el('span', 'who', m.from), el('span', 'what', m.subject || T('(kein Betreff)', '(no subject)')), tags);
@@ -267,12 +282,16 @@ function leftText(u) {
   return text;
 }
 
-/** Moves the mails to the trash, the newsletters among them unsubscribed from first. */
-async function deleteMails(ids, list) {
-  const res = await api('POST', '/api/mails/delete', { ids });
+/**
+ * Moves the mails to the trash, the newsletters among them unsubscribed from first — unless they
+ * are only cleared away (keepLists): parcels arrived, coupons run out.
+ */
+async function deleteMails(ids, list, keepLists = false) {
+  const res = await api('POST', '/api/mails/delete', { ids, keepLists });
   list.remove(ids);
   toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
+  refreshStatus();
 }
 
 /** Teaches the mails as spam (moving them to the junk folder) or not. */
@@ -281,6 +300,7 @@ async function markSpam(ids, list, spam) {
   if (spam) list.remove(ids);
   toast((spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
+  refreshStatus();
 }
 
 const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
@@ -386,6 +406,13 @@ $('ask-form').addEventListener('submit', async (e) => {
   }
 });
 $('ask-stop').addEventListener('click', () => asking?.abort());
+$('sort-now').addEventListener('click', async () => {
+  if (!sure($('sort-now'))) return;
+  try {
+    await api('POST', '/api/sort');
+    setTimeout(refreshStatus, 500);
+  } catch (e) { toast(e.message, true); }
+});
 
 // ── Spam and coupons ──
 
@@ -397,7 +424,21 @@ loaders.spam = async () => {
   } catch (e) { toast(e.message, true); }
 };
 
-const couponList = new MailList($('coupon-list'), $('coupon-actions'), [deleteButton]);
+const clearButton = { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) };
+const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton]);
+
+const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton]);
+loaders.shipments = async () => {
+  try {
+    const { mails } = await api('GET', '/api/shipments');
+    shipmentList.set([], {});
+    for (const m of mails) {
+      const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
+      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, m.arrived);
+    }
+    if (mails.length === 0) shipmentList.list.append(el('li', 'empty', T('Keine Sendungen gefunden.', 'No parcels found.')));
+  } catch (e) { toast(e.message, true); }
+};
 loaders.coupons = async () => {
   try {
     const { mails } = await api('GET', '/api/coupons');
@@ -409,7 +450,9 @@ loaders.coupons = async () => {
 
 async function refreshCounts() {
   try {
-    const [spam, coupons] = await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons')]);
+    const [spam, coupons, parcels] = await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments')]);
+    const arrived = parcels.mails.filter((m) => m.arrived).length;
+    $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length}${arrived ? T(`, ${arrived} angekommen`, `, ${arrived} arrived`) : ''})` : '';
     $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
     const expired = coupons.mails.filter((m) => m.expired).length;
     $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length}${expired ? T(`, ${expired} abgelaufen`, `, ${expired} expired`) : ''})` : '';
@@ -536,6 +579,8 @@ loaders.settings = async () => {
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('unsubscribe').checked = settings.unsubscribe;
+  $('budget').value = settings.budget;
+  $('auto-sort').checked = settings.autoSort;
   $('web-password').value = '';
   $('access-note').textContent = settings.hasPassword
     ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort. Hier lässt es sich ändern.', 'The page answers the home network only and always asks for the password. It can be changed here.')
@@ -559,6 +604,8 @@ $('save-settings').addEventListener('click', async () => {
     spamAuto: $('spam-auto').checked,
     couponsAuto: $('coupons-auto').checked,
     unsubscribe: $('unsubscribe').checked,
+    budget: Number($('budget').value) || 0,
+    autoSort: $('auto-sort').checked,
   };
   try {
     await api('PUT', '/api/settings', body);
@@ -586,6 +633,16 @@ async function refreshStatus() {
     if (!st.ai) text += T(' · KI ohne Key', ' · AI without key');
     s.textContent = text;
     s.title = st.error || '';
+    // The AI's month, on its tab: spent, and what is left to sort.
+    const dollars = (n) => `${n.toFixed(2).replace('.', T(',', '.'))} $`;
+    const model = (st.model || '').replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2').replace(/^./, (c) => c.toUpperCase());
+    $('ai-spent').textContent = T(`KI diesen Monat: ${dollars(st.spent)} von ${dollars(st.budget)} · ${st.requests} Anfragen · ${model}`,
+      `AI this month: ${dollars(st.spent)} of ${dollars(st.budget)} · ${st.requests} requests · ${model}`);
+    $('ai-spent').classList.toggle('error', st.spent >= st.budget);
+    $('ai-unsorted').textContent = st.sorting ? T('sortiert…', 'sorting…')
+      : st.unsorted ? T(`${st.unsorted} Mails nicht sortiert (Spam, Gutscheine, Sendungen) — etwa ${dollars(st.sortCost)}`, `${st.unsorted} mails not sorted (spam, coupons, parcels) — about ${dollars(st.sortCost)}`) : '';
+    $('sort-now').hidden = !st.unsorted || st.sorting || st.autoSort || !st.ai;
+    if (st.sorting) setTimeout(refreshStatus, 3000);
     if (st.running) setTimeout(refreshStatus, 3000);
   } catch { /* the next try */ }
 }
