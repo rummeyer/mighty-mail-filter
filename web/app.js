@@ -879,7 +879,7 @@ loaders.settings = async () => {
   $('auto-sort').checked = settings.autoSort;
   $('web-password').value = '';
   $('access-note').textContent = settings.hasPassword
-    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort. Hier lässt es sich ändern.', 'The page answers the home network only and always asks for the password. It can be changed here.')
+    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort.', 'The page answers the home network only and always asks for the password.')
     : T('Die Seite antwortet nur im Heimnetz, noch ohne Passwort. Ist eines gesetzt, fragt sie immer danach.', 'The page answers the home network only, no password yet. Once one is set, it always asks for it.');
   $('password-de').textContent = settings.hasPassword ? 'Neues Passwort' : 'Passwort setzen';
   $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
