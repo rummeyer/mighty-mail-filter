@@ -217,7 +217,10 @@ function senderDomain(addr = '') {
  * below acting on the ones ticked.
  */
 class MailList {
-  constructor(list, actions, buttons, { byDomain = false, picks = [] } = {}) {
+  constructor(list, actions, buttons, { byDomain = false, picks = [], tabCount = null } = {}) {
+    // tabCount: the counter on the tab that shows this list's size — kept as the list changes,
+    // not only when the server has caught up.
+    this.tabCount = tabCount;
     // picks: buttons that tick exactly the mails a test picks, e.g. those taken for spam.
     this.picks = picks;
     // byDomain: ticking or unticking a mail does the same to every mail from its sender's domain.
@@ -328,6 +331,7 @@ class MailList {
   renderActions() {
     const auto = this.list.closest('details')?.querySelector('summary .count.auto');
     if (auto) auto.textContent = this.mails.size ? `(${this.mails.size})` : '';
+    if (this.tabCount) $(this.tabCount).textContent = this.mails.size ? `(${this.mails.size})` : '';
     if (!this.actions) return;
     const n = this.ticked().length;
     this.actions.hidden = this.mails.size === 0;
@@ -579,7 +583,7 @@ const spamList = new MailList($('spam-list'), $('spam-actions'), [{
   className: 'danger',
   label: (n, rest) => T(`${n} in den Spam-Ordner, ${rest} kein Spam`, `${n} to the junk folder, ${rest} not spam`),
   run: (ids, list, rest) => decideSpam(ids, rest, list),
-}], { byDomain: true });
+}], { byDomain: true, tabCount: 'spam-count' });
 loaders.spam = async () => {
   try {
     const junk = mine((await api('GET', '/api/junk')).mails);
