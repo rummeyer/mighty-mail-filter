@@ -325,7 +325,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 	if cfg.Bulk.DeleteOld {
 		// Old automails: to the trash, the lists not left — subscribed is wanted.
 		cutoff := today.AddDate(0, -cfg.cleanupMonths(), 0)
-		old := f.store.All(func(m *Mail) bool { return isBulk(m) && m.Date.Before(cutoff) && !inJunk(cfg, m) })
+		old := f.store.All(func(m *Mail) bool { return cfg.isBulk(m) && m.Date.Before(cutoff) && !inJunk(cfg, m) })
 		if n, err := f.moveTo(cfg, old, false); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {

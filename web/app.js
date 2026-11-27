@@ -768,6 +768,20 @@ loaders.settings = async () => {
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('bulk-auto').checked = settings.bulkAuto;
+  // The kinds the AI tells apart, those that are automails ticked.
+  const KIND = {
+    newsletter: ['Newsletter', 'Newsletters'], shopping: ['Werbung & Shops', 'Advertising & shops'], social: ['Soziale Netze', 'Social networks'],
+    notification: ['Benachrichtigungen (eBay-Nachricht, Anmeldung …)', 'Notifications (eBay message, login …)'],
+    order: ['Bestellschritte (bestellt, bezahlt …)', 'Order steps (ordered, paid …)'], travel: ['Reisen', 'Travel'], other: ['Sonstiges', 'Other'],
+  };
+  $('bulk-kinds').replaceChildren(...settings.bulkChoices.map((k) => {
+    const box = el('input');
+    box.type = 'checkbox';
+    box.value = k;
+    box.checked = settings.bulkKinds.includes(k);
+    return el('label', 'check', box, T(...(KIND[k] || [k, k])));
+  }));
+  $('keep-words').value = settings.keepWords.join(', ');
   $('unsubscribe').checked = settings.unsubscribe;
   $('budget').value = settings.budget;
   $('cleanup').value = settings.cleanup;
@@ -797,6 +811,8 @@ $('save-settings').addEventListener('click', async () => {
     spamAuto: $('spam-auto').checked,
     couponsAuto: $('coupons-auto').checked,
     bulkAuto: $('bulk-auto').checked,
+    bulkKinds: [...$('bulk-kinds').querySelectorAll('input:checked')].map((b) => b.value),
+    keepWords: $('keep-words').value.split(/[,\n]/).map((w) => w.trim()).filter(Boolean),
     unsubscribe: $('unsubscribe').checked,
     budget: Number($('budget').value) || 0,
     cleanup: Number($('cleanup').value) || 0,

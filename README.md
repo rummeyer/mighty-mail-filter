@@ -100,6 +100,11 @@ Then open `http://<host>:8596` and fill in **Settings**:
   and expired coupons deleted on their own, or only listed. Spam is moved on
   its own only when at most two weeks old; older mail, read in later, waits
   under *Spam* to be looked through.
+- **Automails:** which kinds count (newsletters, advertising, social networks,
+  notifications, order steps, travel, other) and the words that keep a mail
+  out of them when in its subject (by default invoices, receipts, statements,
+  contracts, documents and the like); in `config.yaml` as `bulk.kinds` and
+  `bulk.keep`.
 - **Access:** the page answers the home network only — loopback, private and
   link-local addresses, also behind a reverse proxy on the same machine: the
   mailbox passwords are behind it, so from outside there is not even a login.

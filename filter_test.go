@@ -94,8 +94,26 @@ func TestIsBulk(t *testing.T) {
 		{Mail{Category: "notification", Subject: "Neues Dokument \"Auskunft\""}, false},
 		{Mail{Category: "personal"}, false},
 	} {
-		if got := isBulk(&c.m); got != c.want {
+		if got := (&Config{}).isBulk(&c.m); got != c.want {
 			t.Errorf("%+v: %v", c.m, got)
+		}
+	}
+}
+
+// The kinds and the words to keep, as set.
+func TestBulkSettings(t *testing.T) {
+	c := &Config{Bulk: BulkConfig{Kinds: []string{"newsletter"}, Keep: []string{"Wichtig"}}}
+	for _, x := range []struct {
+		m    Mail
+		want bool
+	}{
+		{Mail{Category: "newsletter", Subject: "Neu im Shop"}, true},
+		{Mail{Category: "order", Subject: "Bestellt"}, false},
+		{Mail{Category: "newsletter", Subject: "WICHTIG: neue AGB"}, false},
+		{Mail{Category: "newsletter", Subject: "Ihre Rechnung"}, true},
+	} {
+		if got := c.isBulk(&x.m); got != x.want {
+			t.Errorf("%+v: %v", x.m, got)
 		}
 	}
 }

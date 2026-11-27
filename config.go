@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -113,7 +114,54 @@ type CouponConfig struct {
 // BulkConfig: automails (newsletters, advertising, notifications, order steps) older than the cleanup months deleted on
 // their own — still subscribed — or only ticked.
 type BulkConfig struct {
-	DeleteOld bool `yaml:"delete_old,omitempty"`
+	DeleteOld bool     `yaml:"delete_old,omitempty"`
+	Kinds     []string `yaml:"kinds,omitempty"` // the AI's categories that are automails; default bulkKinds
+	Keep      []string `yaml:"keep,omitempty"`  // words in a subject that keep a mail out; default keepWords
+}
+
+// bulkKinds are the kinds of mail that are automails, unless the settings say others; those that
+// may be chosen are bulkChoices.
+var (
+	bulkKinds   = []string{"newsletter", "shopping", "social", "notification", "order"}
+	bulkChoices = []string{"newsletter", "shopping", "social", "notification", "order", "travel", "other"}
+)
+
+// keepWords are what in a subject marks a mail to keep, unless the settings say others: invoices,
+// receipts, statements, contracts, documents — for the tax, the warranty, the files.
+var keepWords = []string{
+	"Rechnung", "Invoice", "Receipt", "Quittung", "Beleg", "Kaufbestätigung", "Abrechnung", "Kontoauszug",
+	"Gutschrift", "Erstattung", "Refund", "Steuer", "Vertrag", "Contract", "Police", "Dokument", "Document",
+	"Kündigung", "Zertifikat", "Certificate", "Garantie", "Warranty",
+}
+
+func (c *Config) bulkKinds() []string {
+	if len(c.Bulk.Kinds) == 0 {
+		return bulkKinds
+	}
+	return c.Bulk.Kinds
+}
+
+func (c *Config) keepWords() []string {
+	if len(c.Bulk.Keep) == 0 {
+		return keepWords
+	}
+	return c.Bulk.Keep
+}
+
+// isBulk says whether a mail is an automail: sent by a machine, read once — of a kind chosen
+// (newsletter, advertising, notification, a step of an order …), and its subject naming nothing
+// to keep. Coupons and parcels have their own lists; spam is spam.
+func (c *Config) isBulk(m *Mail) bool {
+	if m.Coupon || m.Shipment != "" || m.IsSpam() || !slices.Contains(c.bulkKinds(), m.Category) {
+		return false
+	}
+	subject := strings.ToLower(m.Subject)
+	for _, w := range c.keepWords() {
+		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && strings.Contains(subject, w) {
+			return false
+		}
+	}
+	return true
 }
 
 func (a Account) port() int {

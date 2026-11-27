@@ -297,3 +297,12 @@ button.link.more { font-size: 11px; letter-spacing: 1px; padding: 4px 0; }
 
 /* iOS Safari enlarges text it thinks too small or too wide on its own: not here. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+fieldset.wide, label.wide { grid-column: 1 / -1; }
+fieldset.wide { border: 1px solid var(--rule); padding: 8px 12px 10px; margin: 0; min-width: 0; }
+fieldset.wide legend { padding: 0 4px; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+#keep-words { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* A long text beside a box must not squeeze it to a dot. */
+label.check input[type=checkbox] { flex: none; }

@@ -30,3 +30,8 @@ spam:
 
 coupons:
   delete_expired: false # move expired coupons to the trash on its own
+
+bulk: # automails: what machines send, read once
+  delete_old: false # move those older than cleanup.months to the trash on their own, staying subscribed
+  # kinds: [newsletter, shopping, social, notification, order] # also: travel, other
+  # keep: [Rechnung, Invoice, Receipt, Quittung, Beleg, Vertrag, Dokument] # a subject with one: never an automail

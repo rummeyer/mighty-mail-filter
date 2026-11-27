@@ -7,13 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -494,25 +494,6 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": out})
 }
 
-// isBulk says whether a mail is an automail: sent by a machine, read once — a newsletter, a
-// shop's advertising, a social network's news, a notification (a message on eBay, a login), a
-// step of an order. Never an invoice, a receipt, a statement or a document: those are kept.
-// Coupons and parcels have their own lists; spam is spam.
-func isBulk(m *Mail) bool {
-	if m.Coupon || m.Shipment != "" || m.IsSpam() || keepWords.MatchString(m.Subject) {
-		return false
-	}
-	switch m.Category {
-	case "newsletter", "social", "shopping", "notification", "order":
-		return true
-	}
-	return false
-}
-
-// keepWords are what in a subject marks a mail to keep: invoices, receipts, statements,
-// contracts, documents — for the tax, the warranty, the files.
-var keepWords = regexp.MustCompile(`(?i)rechnung|invoice|receipt|quittung|beleg|kaufbestätigung|kaufbeleg|abrechnung|kontoauszug|gutschrift|erstattung|refund|steuer|\btax\b|vertrag|contract|police|dokument|document|kündigung|zertifikat|certificate|garantie|warranty`)
-
 // bulkList are the automails, the newest first; ticked once older than the months set.
 func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 	cfg, err := s.cfg.read()
@@ -520,7 +501,7 @@ func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	mails := s.store.All(func(m *Mail) bool { return isBulk(m) && !inJunk(cfg, m) })
+	mails := s.store.All(func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) })
 	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
 	type bulk struct {
 		Mail
@@ -617,6 +598,9 @@ type settingsOut struct {
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	BulkAuto    bool         `json:"bulkAuto"`
+	BulkKinds   []string     `json:"bulkKinds"`
+	BulkChoices []string     `json:"bulkChoices"`
+	KeepWords   []string     `json:"keepWords"`
 	Unsubscribe bool         `json:"unsubscribe"`
 	Budget      float64      `json:"budget"`
 	AutoSort    bool         `json:"autoSort"`
@@ -646,6 +630,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
 		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired, BulkAuto: cfg.Bulk.DeleteOld,
+		BulkKinds: cfg.bulkKinds(), BulkChoices: bulkChoices, KeepWords: cfg.keepWords(),
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.cleanupMonths(),
 	}
 	for _, a := range cfg.Accounts {
@@ -667,6 +652,8 @@ type settingsIn struct {
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
 	BulkAuto    *bool        `json:"bulkAuto"`
+	BulkKinds   []string     `json:"bulkKinds"`
+	KeepWords   []string     `json:"keepWords"`
 	Unsubscribe *bool        `json:"unsubscribe"`
 	Budget      *float64     `json:"budget"`
 	AutoSort    *bool        `json:"autoSort"`
@@ -708,6 +695,30 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.BulkAuto != nil {
 			cfg.Bulk.DeleteOld = *in.BulkAuto
+		}
+		if in.BulkKinds != nil {
+			for _, k := range in.BulkKinds {
+				if !slices.Contains(bulkChoices, k) {
+					return fmt.Errorf("%s: %q", say(r, "Unbekannte Art", "Unknown kind"), k)
+				}
+			}
+			// The defaults are kept as none, so that later defaults reach them too.
+			if slices.Equal(in.BulkKinds, bulkKinds) {
+				in.BulkKinds = nil
+			}
+			cfg.Bulk.Kinds = in.BulkKinds
+		}
+		if in.KeepWords != nil {
+			var words []string
+			for _, w := range in.KeepWords {
+				if w = strings.TrimSpace(w); w != "" && !slices.Contains(words, w) {
+					words = append(words, w)
+				}
+			}
+			if slices.Equal(words, keepWords) {
+				words = nil // empty, or as by default: the defaults
+			}
+			cfg.Bulk.Keep = words
 		}
 		if in.AutoSort != nil {
 			cfg.Anthropic.AutoSort = *in.AutoSort
