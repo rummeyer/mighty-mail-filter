@@ -527,15 +527,26 @@ loaders.learned = async () => {
     const examples = (list) => list.slice().reverse().map((e) => el('li', '',
       el('span', 'grow', `${e.from} — ${e.subject}`),
       removeX(T('Vergessen', 'Forget'), () => forget({ from: e.from, subject: e.subject }))));
-    $('ex-spam').replaceChildren(...examples(l.spam));
-    $('ex-ham').replaceChildren(...examples(l.ham));
+    shortList($('ex-spam'), examples(l.spam));
+    shortList($('ex-ham'), examples(l.ham));
     const left = (l.unsubscribed || []).slice().reverse();
-    $('left').replaceChildren(...left.map((u) => el('li', '',
+    shortList($('left'), left.map((u) => el('li', '',
       el('span', 'when', when(u.at)), el('span', 'grow', u.from && u.from !== u.addr ? `${u.from} <${u.addr}>` : u.addr),
       u.error ? el('span', 'tag spam', T(`fehlgeschlagen: ${u.error}`, `failed: ${u.error}`)) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
     if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
   } catch (e) { toast(e.message, true); }
 };
+
+/** A list of the latest ten, the rest behind "alle zeigen" — the newest first already. */
+const SHORT = 10;
+function shortList(ul, items) {
+  ul.replaceChildren(...items.slice(0, SHORT));
+  if (items.length <= SHORT) return;
+  const more = button(T(`alle zeigen (${items.length})`, `show all (${items.length})`), 'link more', () => {
+    ul.replaceChildren(...items);
+  });
+  ul.append(el('li', 'more-row', more));
+}
 
 // ── Log ──
 
