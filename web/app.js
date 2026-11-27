@@ -50,26 +50,26 @@ async function api(method, path, body) {
   return data;
 }
 
-/** Asks text, yes or no: resolves true on yes. */
-function ask(text, { yes = 'OK', no = T('Abbrechen', 'Cancel') } = {}) {
-  const dialog = $('ask');
-  $('ask-text').textContent = text;
-  $('ask-yes').textContent = yes;
-  $('ask-no').textContent = no;
-  return new Promise((resolve) => {
-    const done = (answer) => {
-      dialog.removeEventListener('cancel', escape);
-      $('ask-yes').onclick = $('ask-no').onclick = null;
-      dialog.close();
-      resolve(answer);
-    };
-    const escape = (e) => { e.preventDefault(); done(false); };
-    dialog.addEventListener('cancel', escape);
-    $('ask-yes').onclick = () => done(true);
-    $('ask-no').onclick = () => done(false);
-    dialog.showModal();
-    $('ask-yes').focus();
-  });
+/**
+ * Asked once more, as feed-my-accounting asks: the first click turns the button red and blinking,
+ * "Sicher?"; only a second one within four seconds does it. True when this click is that second one.
+ */
+function sure(b) {
+  const disarm = () => {
+    clearTimeout(b.armed);
+    b.armed = null;
+    b.classList.remove('armed');
+    b.replaceChildren(...b.label);
+  };
+  if (b.armed) {
+    disarm();
+    return true;
+  }
+  b.label = [...b.childNodes];
+  b.classList.add('armed');
+  b.textContent = T('Sicher?', 'Sure?');
+  b.armed = setTimeout(disarm, 4000);
+  return false;
 }
 
 /** A short notice at the bottom, gone after a while. */
@@ -234,7 +234,7 @@ class MailList {
     const buttons = this.buttons.map(({ label, className, run }) => {
       const b = button(label, className || '', async () => {
         const ids = this.ticked();
-        if (ids.length === 0) return;
+        if (ids.length === 0 || !sure(b)) return;
         b.disabled = true;
         try {
           await run(ids, this);
@@ -251,9 +251,8 @@ class MailList {
   }
 }
 
-/** Moves the mails to the trash, after asking. */
+/** Moves the mails to the trash. */
 async function deleteMails(ids, list) {
-  if (!await ask(T(`${ids.length} Mail(s) in den Papierkorb verschieben?`, `Move ${ids.length} mail(s) to the trash?`), { yes: T('Löschen', 'Delete') })) return;
   const res = await api('POST', '/api/mails/delete', { ids });
   list.remove(ids);
   toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`));
@@ -519,8 +518,9 @@ loaders.settings = async () => {
 
 $('account-add').addEventListener('click', () => $('accounts').append(accountCard()));
 
-$('settings').addEventListener('submit', async (e) => {
-  e.preventDefault();
+$('settings').addEventListener('submit', (e) => e.preventDefault());
+$('save-settings').addEventListener('click', async () => {
+  if (!sure($('save-settings'))) return;
   const body = {
     password: $('web-password').value,
     apiKey: $('api-key').value.trim(),

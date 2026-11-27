@@ -127,6 +127,9 @@ button.strong { background: var(--headline); color: var(--panel); border-color: 
 button.strong:not(:disabled):hover { color: var(--panel); opacity: 0.9; }
 button.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
 button.danger:not(:disabled):hover { color: #fff; filter: brightness(1.1); }
+/* "Sicher?": red and blinking until the second click, as in feed-my-accounting. */
+button.armed, button.armed:not(:disabled):hover { background: var(--bad); color: #fff; border-color: var(--bad); animation: armed 0.8s steps(1) infinite; }
+@keyframes armed { 50% { background: var(--panel); color: var(--muted); border-color: var(--rule); } }
 button.link { box-shadow: none; border: 0; background: none; padding: 2px 6px; color: var(--muted); font-size: 10px; }
 button.link:hover { color: var(--bad); }
 button.link.row-x { font-size: 22px; line-height: 1; padding: 0 4px; letter-spacing: 0; color: var(--bad); }
@@ -192,9 +195,6 @@ ul.rows li .grow { flex: 1; overflow-wrap: anywhere; }
 
 .savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 14px; background: var(--panel); border-top: 2px dotted var(--rule); padding: 14px 0; margin-top: 32px; }
 
-dialog.ask { width: min(460px, calc(100vw - 32px)); background: var(--panel); color: var(--ink); border: 1px solid var(--panel-edge); padding: 20px; box-shadow: 4px 4px 0 var(--rule); }
-dialog.ask::backdrop { background: rgb(0 0 0 / 0.45); }
-.ask-text { margin: 0 0 6px; white-space: pre-line; line-height: 1.5; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--headline); color: var(--panel); padding: 10px 18px; font-size: 13px; box-shadow: 3px 3px 0 var(--rule); z-index: 10; max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--bad); color: #fff; }
