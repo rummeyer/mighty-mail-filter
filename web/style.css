@@ -348,5 +348,6 @@ input:disabled { cursor: not-allowed; }
   .actions.sticky.pinned { position: fixed; z-index: 5; margin: 0; box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.08); }
 }
 
-/* The button that empties a trash: one line, its count included. */
-.account button.danger { white-space: nowrap; justify-self: start; }
+/* A mailbox card's buttons, side by side at its foot: connect, and empty its trash. */
+.card-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.card-actions button { white-space: nowrap; }

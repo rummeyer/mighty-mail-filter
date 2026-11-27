@@ -853,7 +853,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   });
   card.value = value;
   // Only checks the login and lists the folders: mail is read once the settings are saved.
-  const load = button(T('Verbinden', 'Connect'), 'span', async (b) => {
+  const load = button(T('Verbinden', 'Connect'), '', async (b) => {
     b.disabled = true;
     status.textContent = T('verbinde …', 'connecting …');
     status.classList.remove('error');
@@ -873,6 +873,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       }));
       status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}. Ordner wählen, dann unten speichern.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}. Choose the folders, then save below.`);
       unsaved();
+      showEmpty();
     } catch (e) {
       status.textContent = e.message;
       status.classList.add('error');
@@ -880,7 +881,6 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       b.disabled = false;
     }
   });
-  load.classList.add('span');
   // Emptying the trash: for a mailbox saved, after "Sicher?" — erased for good, not moved.
   const emptyLabel = (n) => n === undefined ? T('Papierkorb leeren', 'Empty trash')
     : T(`Papierkorb leeren (${n.toLocaleString(LOCALE)})`, `Empty trash (${n.toLocaleString(LOCALE)})`);
@@ -901,14 +901,20 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     }
   });
   empty.title = T('Löscht alle Mails im Papierkorb endgültig — nicht wiederherstellbar', 'Erases every mail in the trash for good — no way back');
-  empty.hidden = !a.name; // a mailbox not saved yet has no trash to empty
-  // How many are in it, before the button is pressed.
-  if (a.name) {
+  // Shown only once "Verbinden" worked, for a mailbox saved: then with how many are in it.
+  empty.hidden = true;
+  const showEmpty = () => {
+    if (!a.name) return; // not saved yet: no trash of it known to empty
     api('POST', '/api/accounts/trash', { account: a.was || a.name })
-      .then((res) => { if (!empty.classList.contains('armed')) empty.textContent = emptyLabel(res.count); empty.disabled = res.count === 0; })
-      .catch(() => { /* said when pressed */ });
-  }
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, load, picks, status, empty);
+      .then((res) => {
+        empty.textContent = emptyLabel(res.count);
+        empty.disabled = res.count === 0;
+        empty.hidden = false;
+      })
+      .catch(() => { /* the folder may not be there; then no button */ });
+  };
+  const buttons = el('div', 'card-actions span', load, empty);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, picks, status, buttons);
   card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => { card.remove(); unsaved(); }), grid);
   card.querySelector('.row-x').classList.add('remove');
   return card;
