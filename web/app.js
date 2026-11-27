@@ -510,11 +510,7 @@ loaders.settings = async () => {
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('web-password').value = '';
-  $('remove-password').checked = false;
-  $('remove-password-label').hidden = !settings.hasPassword;
-  $('access-note').textContent = settings.hasPassword
-    ? T('Die Seite antwortet nur im Heimnetz, dort mit Anmeldung.', 'The page answers the home network only, there with a login.')
-    : T('Die Seite antwortet nur im Heimnetz. Ein Passwort schützt sie dort zusätzlich.', 'The page answers the home network only. A password guards it there as well.');
+  $('access-note').textContent = T('Die Seite antwortet nur im Heimnetz, und immer erst nach der Anmeldung.', 'The page answers the home network only, and always after a login.');
 };
 
 $('account-add').addEventListener('click', () => $('accounts').append(accountCard()));
@@ -523,7 +519,6 @@ $('settings').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = {
     password: $('web-password').value,
-    removePassword: $('remove-password').checked,
     apiKey: $('api-key').value.trim(),
     model: $('model').value,
     accounts: [...$('accounts').children].map((card) => card.value()),

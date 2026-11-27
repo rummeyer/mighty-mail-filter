@@ -128,14 +128,15 @@ func atHome(ip net.IP) bool {
 	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
-// allowed says whether the request gets in, at home already: logged in, or no password set.
+// allowed says whether the request gets in, at home already: logged in, always. Without a
+// password set nobody does — it is set with --set-password, on the machine itself.
 func (s *server) allowed(r *http.Request) (bool, error) {
 	cfg, err := s.cfg.read()
 	if err != nil {
 		return false, err
 	}
 	if cfg.Web.Password == "" {
-		return true, nil
+		return false, nil
 	}
 	return s.loggedIn(r), nil
 }
@@ -196,7 +197,7 @@ func (s *server) session(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok, _ := s.allowed(r)
-	reply(w, map[string]any{"required": cfg.Web.Password != "", "allowed": ok})
+	reply(w, map[string]any{"set": cfg.Web.Password != "", "allowed": ok})
 }
 
 // locked is how long an address waits after wrong passwords: 15 min after five, doubling.
@@ -241,7 +242,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cfg.Web.Password == "" {
-		reply(w, map[string]bool{"ok": true})
+		fail(w, http.StatusServiceUnavailable, errors.New(say(r, "noch kein Passwort gesetzt", "no password set yet")))
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(cfg.Web.Password), []byte(in.Password)) != nil {
@@ -472,16 +473,15 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 // settingsIn are the settings as the page sends them: a secret left empty stays as it was.
 type settingsIn struct {
-	Password       string       `json:"password"`
-	RemovePassword bool         `json:"removePassword"`
-	APIKey         string       `json:"apiKey"`
-	RemoveKey      bool         `json:"removeKey"`
-	Model          string       `json:"model"`
-	Accounts       []accountOut `json:"accounts"`
-	Minutes        int          `json:"minutes"`
-	Days           int          `json:"days"`
-	SpamAuto       bool         `json:"spamAuto"`
-	CouponsAuto    bool         `json:"couponsAuto"`
+	Password    string       `json:"password"`
+	APIKey      string       `json:"apiKey"`
+	RemoveKey   bool         `json:"removeKey"`
+	Model       string       `json:"model"`
+	Accounts    []accountOut `json:"accounts"`
+	Minutes     int          `json:"minutes"`
+	Days        int          `json:"days"`
+	SpamAuto    bool         `json:"spamAuto"`
+	CouponsAuto bool         `json:"couponsAuto"`
 }
 
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -499,8 +499,6 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			cfg.Web.Password = string(hash)
-		} else if in.RemovePassword {
-			cfg.Web.Password = ""
 		}
 		if in.APIKey != "" {
 			cfg.Anthropic.APIKey = strings.TrimSpace(in.APIKey)

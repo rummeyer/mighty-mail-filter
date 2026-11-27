@@ -26,6 +26,7 @@ const version = "0.1.0"
 func main() {
 	configPath := flag.String("config", "config.yaml", "the settings file; the mail known is kept beside it")
 	showVersion := flag.Bool("version", false, "print the version")
+	setPassword := flag.Bool("set-password", false, "set the page's password, asked for on the terminal, and quit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -34,6 +35,13 @@ func main() {
 	path, err := filepath.Abs(*configPath)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *setPassword {
+		if err := askPassword(&configFile{path: path}); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("Password set. Restart the service if it runs, so it is asked for.")
+		return
 	}
 	if err := serve(path); err != nil {
 		log.Fatal(err)

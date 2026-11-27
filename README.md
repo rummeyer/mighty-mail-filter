@@ -45,7 +45,16 @@ go build -o mighty-mail-filter .
 ./mighty-mail-filter --config config.yaml
 ```
 
-Then open `http://<host>:8596` and fill in **Settings**:
+First set the page's password, on the machine itself — typed twice, not shown,
+at least ten characters:
+
+```sh
+./mighty-mail-filter --config config.yaml --set-password
+```
+
+Without one the page lets nobody in, and the page cannot set the first one, so
+nobody else at home can set it before you. Then open `http://<host>:8596`, log
+in, and fill in **Settings** (where the password can be changed, not removed):
 
 ![Settings](docs/settings.png)
 
@@ -60,10 +69,10 @@ Then open `http://<host>:8596` and fill in **Settings**:
 - **Fetching & automatic:** how often and how far back; whether spam is moved
   and expired coupons deleted on their own, or only listed.
 - **Access:** the page answers the home network only — loopback, private and
-  link-local addresses, also behind a reverse proxy on the same machine — with
-  or without a password: the mailbox passwords are behind it, so from outside
-  there is not even a login. A password (at least ten characters) guards it at
-  home as well; five wrong tries lock the address out for 15 minutes, doubling.
+  link-local addresses, also behind a reverse proxy on the same machine: the
+  mailbox passwords are behind it, so from outside there is not even a login.
+  At home it always asks for its password; five wrong tries lock the address
+  out for 15 minutes, doubling.
 
 Everything is kept in `config.yaml` (see [config.yaml.example](config.yaml.example)),
 readable by its owner only; the page never gets the passwords or the key back.
