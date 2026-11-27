@@ -586,7 +586,8 @@ func beyondRead(plan Plan, days int, now time.Time) string {
 }
 
 // Query answers a question about the mail, handing on what it finds as it goes.
-func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEvent)) error {
+// Query answers a question about the mail of one account, or of all ("").
+func (f *Filter) Query(ctx context.Context, question, account string, emit func(QueryEvent)) error {
 	cfg, err := f.cfg.read()
 	if err != nil {
 		return err
@@ -601,7 +602,7 @@ func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEven
 	}
 	emit(QueryEvent{Type: "plan", Plan: &plan})
 	readSince := beyondRead(plan, cfg.days(), time.Now())
-	candidates := f.store.All(func(m *Mail) bool { return plan.admits(m, time.Now()) })
+	candidates := f.store.All(func(m *Mail) bool { return (account == "" || m.Account == account) && plan.admits(m, time.Now()) })
 	capped := len(candidates) > maxCandidates
 	if capped {
 		candidates = candidates[:maxCandidates]

@@ -112,7 +112,7 @@ func TestQueryWithoutCriteria(t *testing.T) {
 	})
 	f := &Filter{cfg: cfg, store: st}
 	var events []QueryEvent
-	if err := f.Query(context.Background(), "delete amazon mails before 2026", func(e QueryEvent) { events = append(events, e) }); err != nil {
+	if err := f.Query(context.Background(), "delete amazon mails before 2026", "", func(e QueryEvent) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
 	var ids []string

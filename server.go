@@ -349,6 +349,7 @@ func (s *server) sync(w http.ResponseWriter, r *http.Request) {
 func (s *server) query(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Question string `json:"question"`
+		Account  string `json:"account"` // "" for all
 	}
 	if !read(w, r, &in) {
 		return
@@ -367,7 +368,7 @@ func (s *server) query(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.filter.log.Printf("question: %s", in.Question)
-	if err := s.filter.Query(r.Context(), in.Question, emit); err != nil && r.Context().Err() == nil {
+	if err := s.filter.Query(r.Context(), in.Question, in.Account, emit); err != nil && r.Context().Err() == nil {
 		emit(QueryEvent{Type: "error", Error: err.Error()})
 	}
 }

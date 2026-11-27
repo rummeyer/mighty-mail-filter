@@ -37,6 +37,9 @@
       <a href="#log"><span lang="de">Protokoll</span><span lang="en">Log</span></a>
       <a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a>
     </nav>
+    <!-- With more than one mailbox: the one worked on, or all. -->
+    <label class="account-pick" id="account-pick" hidden><span lang="de">Postfach</span><span lang="en">Mailbox</span>
+      <select id="account-filter"><option value="" data-all>Alle</option></select></label>
 
     <!-- The question: in words, as one would ask someone. The AI narrows it down, then reads
          mail by mail; the matches come as they are found. Nothing happens before the list is

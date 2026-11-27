@@ -345,7 +345,7 @@ $('ask-form').addEventListener('submit', async (e) => {
     const res = await fetch('/api/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Lang': LANG },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, account: account() }),
       signal: asking.signal,
     });
     if (res.status === 401) location.href = '/login';
@@ -370,6 +370,8 @@ $('ask-form').addEventListener('submit', async (e) => {
           $('progress').hidden = false;
           $('progress').firstElementChild.style.width = `${ev.total ? (100 * ev.done) / ev.total : 100}%`;
           $('ask-note').textContent = T(`${ev.done} von ${ev.total} Mails gelesen, ${matched} gefunden`, `${ev.done} of ${ev.total} mails read, ${matched} found`);
+        } else if (ev.type === 'match' && account() && ev.mail.account !== account()) {
+          // Not of the mailbox worked on: the server asked for it only, but to be sure.
         } else if (ev.type === 'match') {
           matched++;
           // Asked to delete or mark: everything found ticked, to be looked through.
@@ -419,7 +421,7 @@ $('sort-now').addEventListener('click', async () => {
 const spamList = new MailList($('spam-list'), $('spam-actions'), [hamButton, { label: T('In Spam-Ordner', 'To junk folder'), className: 'danger', run: (ids, list) => markSpam(ids, list, true) }]);
 loaders.spam = async () => {
   try {
-    const { mails } = await api('GET', '/api/spam');
+    const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
   } catch (e) { toast(e.message, true); }
 };
@@ -430,7 +432,7 @@ const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearBut
 const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton]);
 loaders.shipments = async () => {
   try {
-    const { mails } = await api('GET', '/api/shipments');
+    const mails = mine((await api('GET', '/api/shipments')).mails);
     shipmentList.set([], {});
     for (const m of mails) {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
@@ -443,7 +445,7 @@ loaders.shipments = async () => {
 };
 loaders.coupons = async () => {
   try {
-    const { mails } = await api('GET', '/api/coupons');
+    const mails = mine((await api('GET', '/api/coupons')).mails);
     couponList.set([], {});
     for (const m of mails) couponList.add(m, m.couponWhat, m.tick);
     if (mails.length === 0) couponList.list.append(el('li', 'empty', T('Keine Gutscheine gefunden.', 'No coupons found.')));
@@ -452,7 +454,8 @@ loaders.coupons = async () => {
 
 async function refreshCounts() {
   try {
-    const [spam, coupons, parcels] = await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments')]);
+    const [spam, coupons, parcels] = (await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments')]))
+      .map((r) => ({ mails: mine(r.mails) }));
     const arrived = parcels.mails.filter((m) => m.arrived).length;
     $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length}${arrived ? T(`, ${arrived} angekommen`, `, ${arrived} arrived`) : ''})` : '';
     $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
@@ -617,6 +620,7 @@ $('save-settings').addEventListener('click', async () => {
     loaders.settings();
     refreshStatus();
     showLogout();
+    loadAccounts();
   } catch (err) { toast(err.message, true); }
 });
 
@@ -672,3 +676,37 @@ showTab();
 refreshStatus();
 refreshCounts();
 setInterval(() => { refreshStatus(); refreshCounts(); }, 60000);
+
+// ── The mailbox worked on: with more than one, a pick under the tabs; remembered in the browser ──
+
+function account() { return $('account-filter').value; }
+/** The mails of the mailbox worked on: all of them, without a pick. */
+function mine(mails) { return account() ? mails.filter((m) => m.account === account()) : mails; }
+
+async function loadAccounts() {
+  try {
+    const { accounts } = await api('GET', '/api/settings');
+    const select = $('account-filter');
+    let saved = '';
+    try { saved = localStorage.getItem('mmf-account') || ''; } catch { /* none kept */ }
+    select.querySelector('[data-all]').textContent = T('Alle', 'All');
+    select.replaceChildren(select.querySelector('[data-all]'), ...accounts.map((a) => el('option', '', a.name)));
+    for (const o of select.options) if (!o.hasAttribute('data-all')) o.value = o.textContent;
+    select.value = accounts.some((a) => a.name === saved) ? saved : '';
+    $('account-pick').hidden = accounts.length < 2;
+    if (select.value) reloadForAccount();
+  } catch { /* the settings say why */ }
+}
+
+function reloadForAccount() {
+  refreshCounts();
+  const name = (location.hash || '#search').slice(1);
+  if (['spam', 'coupons', 'shipments'].includes(name)) loaders[name]();
+}
+
+$('account-filter').addEventListener('change', () => {
+  try { localStorage.setItem('mmf-account', account()); } catch { /* not kept then */ }
+  results.clear();
+  reloadForAccount();
+});
+loadAccounts();
