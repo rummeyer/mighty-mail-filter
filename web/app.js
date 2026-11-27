@@ -851,6 +851,7 @@ loaders.settings = async () => {
   $('days').value = settings.days;
   $('all-mail').checked = settings.allMail;
   $('days').disabled = settings.allMail;
+  $('days-label').classList.toggle('off', settings.allMail);
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
   $('bulk-auto').checked = settings.bulkAuto;
@@ -880,7 +881,7 @@ loaders.settings = async () => {
   $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
 };
 
-$('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mail').checked; });
+$('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mail').checked; $('days-label').classList.toggle('off', $('all-mail').checked); });
 $('account-add').addEventListener('click', () => { $('accounts').append(accountCard()); unsaved(); });
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());

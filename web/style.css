@@ -331,3 +331,7 @@ h2 .gicon.ok { color: var(--ok); }
 /* A box, its words and a number on one line: "Alte Automails löschen nach [2] Monaten". */
 .grid label.check.inline { flex-wrap: nowrap; white-space: nowrap; }
 .grid label.check.inline input[type=number] { width: 3.2em; min-width: 0; flex: none; padding: 4px 6px; text-align: center; }
+
+/* A field that does not count now: greyed, and not to be typed in. */
+.grid label.off { opacity: 0.4; }
+input:disabled { cursor: not-allowed; }
