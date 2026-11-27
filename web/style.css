@@ -51,6 +51,9 @@
 [hidden] { display: none !important; }
 html, body { min-height: 100%; }
 html { zoom: 0.9; }
+/* iPad and iPhone: no zoom — Safari there places what sticks to the bottom (the action bars) by
+   the unzoomed page, so they floated up when scrolling. Touch wants the full size anyway. */
+@supports (-webkit-touch-callout: none) { html { zoom: 1; } }
 body {
   margin: 0; background-color: var(--bg); color: var(--ink); font-family: var(--mono);
   font-size: 15px; line-height: 1.55; font-variant-numeric: tabular-nums; padding: 40px 24px;
