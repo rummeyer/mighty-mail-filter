@@ -131,6 +131,7 @@ type Store struct {
 	mails   map[string]*Mail
 	folders map[string]folderState
 	learned Learned
+	saved   time.Time // when the index was last written
 }
 
 type indexFile struct {
@@ -199,6 +200,23 @@ func (s *Store) saveIndex() error {
 func (s *Store) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.saved = time.Now()
+	return s.saveIndex()
+}
+
+// saveEvery is how often a long read or sort writes what it has so far: the whole file each
+// time, ten years of mail some megabytes — not after every few mails, on a Pi's SD card.
+const saveEvery = 15 * time.Second
+
+// SaveSoon writes the mail known if it was not written for a while: during a long read or sort,
+// so that a restart loses little. The end of the read or sort saves for good.
+func (s *Store) SaveSoon() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if time.Since(s.saved) < saveEvery {
+		return nil
+	}
+	s.saved = time.Now()
 	return s.saveIndex()
 }
 

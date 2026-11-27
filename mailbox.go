@@ -195,7 +195,7 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		}
 		st.Add(mails)
 		added += len(mails)
-		if err := st.Save(); err != nil {
+		if err := st.SaveSoon(); err != nil {
 			return added, err
 		}
 	}
@@ -213,7 +213,7 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		for _, uid := range chunk {
 			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) { m.Unsubscribe, m.ListChecked = links[uid], true })
 		}
-		if err := st.Save(); err != nil {
+		if err := st.SaveSoon(); err != nil {
 			return added, err
 		}
 	}

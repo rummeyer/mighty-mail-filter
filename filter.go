@@ -240,12 +240,15 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 			})
 			done++
 		}
-		if err := f.store.Save(); err != nil {
+		if err := f.store.SaveSoon(); err != nil {
 			return err
 		}
 		f.mu.Lock()
 		f.sortDone = start + len(batch)
 		f.mu.Unlock()
+	}
+	if err := f.store.Save(); err != nil {
+		return err
 	}
 	f.log.Printf("AI: %d mail(s) looked at", done)
 	return nil
