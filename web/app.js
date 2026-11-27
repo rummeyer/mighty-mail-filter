@@ -117,6 +117,15 @@ function showTab() {
   for (const tab of document.querySelectorAll('.tab')) tab.hidden = tab.id !== `tab-${known}`;
   for (const a of document.querySelectorAll('.tabs a')) a.classList.toggle('on', a.getAttribute('href') === `#${known}`);
   loaders[known]?.();
+  showPick();
+}
+
+// The mailbox pick: only where lists of mails are, and only with more than one mailbox. Learned,
+// log and settings are of all mailboxes alike.
+let manyAccounts = false;
+function showPick() {
+  const name = (location.hash || '#search').slice(1);
+  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'coupons', 'shipments'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -498,9 +507,10 @@ loaders.log = async () => {
   } catch (e) { toast(e.message, true); }
 };
 $('sync-now').addEventListener('click', async () => {
-  await api('POST', '/api/sync');
-  toast(T('Abruf gestartet', 'Fetching started'));
-  setTimeout(refreshStatus, 1000);
+  try {
+    await api('POST', '/api/sync');
+    setTimeout(refreshStatus, 800);
+  } catch (e) { toast(e.message, true); }
 });
 
 // ── Settings ──
@@ -627,6 +637,7 @@ $('save-settings').addEventListener('click', async () => {
 // ── Status, above ──
 
 let wasSorting = false;
+let wasRunning = false;
 let statusTimer = null;
 async function refreshStatus() {
   try {
@@ -637,7 +648,10 @@ async function refreshStatus() {
     let text;
     if (st.accounts === 0) text = T('Noch kein Postfach — siehe Einstellungen', 'No mailbox yet — see Settings');
     else if (st.running) text = T('Abruf läuft', 'Fetching');
-    else if (st.last && !st.last.startsWith('0001')) text = T(`Abruf ${when(st.last)}`, `Fetched ${when(st.last)}`);
+    else if (st.last && !st.last.startsWith('0001')) {
+      text = T(`Abruf ${when(st.last)}`, `Fetched ${when(st.last)}`);
+      if (st.next && !st.next.startsWith('0001')) text += T(`, nächster ${when(st.next)}`, `, next ${when(st.next)}`);
+    }
     else text = T('Noch nicht abgerufen', 'Not fetched yet');
     text += T(` · ${st.mails} Mails, ${st.classified} gesehen`, ` · ${st.mails} mails, ${st.classified} looked at`);
     if (!st.ai) text += T(' · KI ohne Key', ' · AI without key');
@@ -659,8 +673,11 @@ async function refreshStatus() {
     // Once more soon while something runs — one timer, however many reasons.
     clearTimeout(statusTimer);
     if (st.running || st.sorting) statusTimer = setTimeout(refreshStatus, 2000);
-    if (!st.sorting && wasSorting) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments']) if (location.hash === `#${name}`) loaders[name](); }
+    $('sync-now').hidden = st.running || st.accounts === 0;
+    // A fetch or a sort just over: the counts and the list in view anew.
+    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'coupons', 'shipments']) if (location.hash === `#${name}`) loaders[name](); }
     wasSorting = st.sorting;
+    wasRunning = st.running;
   } catch { /* the next try */ }
 }
 
@@ -693,7 +710,8 @@ async function loadAccounts() {
     select.replaceChildren(select.querySelector('[data-all]'), ...accounts.map((a) => el('option', '', a.name)));
     for (const o of select.options) if (!o.hasAttribute('data-all')) o.value = o.textContent;
     select.value = accounts.some((a) => a.name === saved) ? saved : '';
-    $('account-pick').hidden = accounts.length < 2;
+    manyAccounts = accounts.length > 1;
+    showPick();
     if (select.value) reloadForAccount();
   } catch { /* the settings say why */ }
 }

@@ -41,6 +41,7 @@ type Filter struct {
 type Status struct {
 	Running    bool      `json:"running"`
 	Last       time.Time `json:"last"`
+	Next       time.Time `json:"next"` // when the mail is read again on its own
 	Error      string    `json:"error,omitempty"`
 	Mails      int       `json:"mails"`
 	Classified int       `json:"classified"`
@@ -84,6 +85,9 @@ func (f *Filter) Status() Status {
 		st.AI = cfg.apiKey() != ""
 		st.Accounts = len(cfg.Accounts)
 		st.AutoSort, st.Budget, st.Model = cfg.Anthropic.AutoSort, cfg.budget(), cfg.model()
+		if !st.Last.IsZero() {
+			st.Next = st.Last.Add(time.Duration(cfg.minutes()) * time.Minute)
+		}
 		// A mail sorted is about 700 tokens in (its 1200 characters and its share of the
 		// instructions) and 120 out.
 		p := priceOf(st.Model)
