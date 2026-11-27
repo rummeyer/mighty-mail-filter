@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -493,20 +494,26 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": out})
 }
 
-// isBulk says whether a mail is a round mail: sent to many, read once — a newsletter, a shop's
-// advertising, a social network's news. Coupons and parcels have their own lists; spam is spam.
+// isBulk says whether a mail is an automail: sent by a machine, read once — a newsletter, a
+// shop's advertising, a social network's news, a notification (a message on eBay, a login), a
+// step of an order. Never an invoice, a receipt, a statement or a document: those are kept.
+// Coupons and parcels have their own lists; spam is spam.
 func isBulk(m *Mail) bool {
-	if m.Coupon || m.Shipment != "" || m.IsSpam() {
+	if m.Coupon || m.Shipment != "" || m.IsSpam() || keepWords.MatchString(m.Subject) {
 		return false
 	}
 	switch m.Category {
-	case "newsletter", "social", "shopping":
+	case "newsletter", "social", "shopping", "notification", "order":
 		return true
 	}
 	return false
 }
 
-// bulkList are the round mails, the newest first; ticked once older than the months set.
+// keepWords are what in a subject marks a mail to keep: invoices, receipts, statements,
+// contracts, documents — for the tax, the warranty, the files.
+var keepWords = regexp.MustCompile(`(?i)rechnung|invoice|receipt|quittung|beleg|kaufbestätigung|kaufbeleg|abrechnung|kontoauszug|gutschrift|erstattung|refund|steuer|\btax\b|vertrag|contract|police|dokument|document|kündigung|zertifikat|certificate|garantie|warranty`)
+
+// bulkList are the automails, the newest first; ticked once older than the months set.
 func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 	cfg, err := s.cfg.read()
 	if err != nil {

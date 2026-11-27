@@ -48,7 +48,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - Spam moved on its own only when at most two weeks old: old mail, read later,
   is listed instead. The junk folder's mails taken for spam listed under Spam,
   to be looked through.
-- **Bulk mail** tab (*Rundmails*): newsletters, advertising, social news; old
+- **Automails** tab: newsletters, advertising, notifications, order steps —
+  never invoices, receipts or documents; old
   ones ticked, or deleted on their own once older than the cleanup months,
   staying subscribed.
 - Deleting is moving to the trash, never erasing.

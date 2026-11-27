@@ -556,7 +556,7 @@ loaders.bulk = async () => {
     const mails = mine((await api('GET', '/api/bulk')).mails);
     bulkList.set([], {});
     for (const m of mails) bulkList.add(m, '', m.tick);
-    if (mails.length === 0) bulkList.list.append(el('li', 'empty', T('Keine Rundmails.', 'No bulk mail.')));
+    if (mails.length === 0) bulkList.list.append(el('li', 'empty', T('Keine Automails.', 'No automails.')));
     $('bulk-count').textContent = mails.some((m) => m.tick) ? `(${mails.filter((m) => m.tick).length})` : '';
   } catch (e) { toast(e.message, true); }
 };
@@ -577,7 +577,7 @@ async function refreshCounts() {
     $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length})` : '';
     $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
     $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length})` : '';
-    // Round mails: only those ticked, ready to go — all of them would be a long number.
+    // Automails: only those ticked, ready to go — all of them would be a long number.
     const bulk = mine((await api('GET', '/api/bulk')).mails).filter((m) => m.tick).length;
     $('bulk-count').textContent = bulk ? `(${bulk})` : '';
   } catch { /* shown where it matters */ }

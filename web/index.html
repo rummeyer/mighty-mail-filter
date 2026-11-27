@@ -34,7 +34,7 @@
       <a href="#spam"><span lang="de">Spam</span><span lang="en">Spam</span> <span class="count" id="spam-count"></span></a>
       <a href="#coupons"><span lang="de">Gutscheine</span><span lang="en">Coupons</span> <span class="count" id="coupon-count"></span></a>
       <a href="#shipments"><span lang="de">Sendungen</span><span lang="en">Parcels</span> <span class="count" id="shipment-count"></span></a>
-      <a href="#bulk"><span lang="de">Rundmails</span><span lang="en">Bulk</span> <span class="count" id="bulk-count"></span></a>
+      <a href="#bulk"><span lang="de">Automails</span><span lang="en">Automails</span> <span class="count" id="bulk-count"></span></a>
       <a href="#learned"><span lang="de">Gelernt</span><span lang="en">Learned</span></a>
       <a href="#log"><span lang="de">Protokoll</span><span lang="en">Log</span></a>
       <a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a>
@@ -102,9 +102,9 @@
       <div id="shipment-actions" class="actions sticky" hidden></div>
     </section>
 
-    <!-- Round mails: newsletters, shops' advertising, social networks — the old ones ticked. -->
+    <!-- Automails: what machines send, read once — the old ones ticked; never invoices. -->
     <section id="tab-bulk" class="tab" hidden>
-      <p class="muted"><span lang="de">Rundmails: Newsletter, Werbung von Shops, Neuigkeiten aus sozialen Netzen — an viele verschickt, einmal gelesen. Angehakt: älter als die Monate aus den Einstellungen. Ein Haken gilt für alle Mails derselben Domain. „Löschen“ bleibt angemeldet; „Abmelden &amp; löschen“ meldet ab, wo es mit einem Klick geht.</span><span lang="en">Bulk mail: newsletters, shops' advertising, news from social networks — sent to many, read once. Ticked: older than the months in the settings. A tick counts for every mail of the same domain. "Delete" stays subscribed; "Unsubscribe &amp; delete" leaves the list where one click allows it.</span></p>
+      <p class="muted"><span lang="de">Automails: was Maschinen schicken und man einmal liest — Newsletter, Werbung, Benachrichtigungen (eine Nachricht bei eBay, eine Anmeldung), jeder Schritt einer Bestellung. Nie dabei: Rechnungen, Quittungen, Abrechnungen, Verträge, Dokumente. Angehakt: älter als die Monate aus den Einstellungen. Ein Haken gilt für alle Mails derselben Domain. „Löschen“ bleibt angemeldet; „Abmelden &amp; löschen“ meldet ab, wo es mit einem Klick geht.</span><span lang="en">Automails: what machines send and one reads once — newsletters, advertising, notifications (a message on eBay, a login), every step of an order. Never among them: invoices, receipts, statements, contracts, documents. Ticked: older than the months in the settings. A tick counts for every mail of the same domain. "Delete" stays subscribed; "Unsubscribe &amp; delete" leaves the list where one click allows it.</span></p>
       <ul id="bulk-list" class="mails"></ul>
       <div id="bulk-actions" class="actions sticky" hidden></div>
     </section>
@@ -159,8 +159,8 @@
           <label class="check"><input type="checkbox" id="all-mail"><span lang="de">Alle Mails lesen, egal wie alt (statt „Tage zurück“)</span><span lang="en">Read all mail, however old (instead of "days back")</span></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
           <label class="check"><input type="checkbox" id="coupons-auto"><span lang="de">Abgelaufene Gutscheine von selbst löschen</span><span lang="en">Delete expired coupons on their own</span></label>
-          <label class="check"><input type="checkbox" id="bulk-auto"><span lang="de">Rundmails von selbst löschen, wenn älter als die Monate unten — angemeldet bleiben</span><span lang="en">Delete bulk mail on its own once older than the months below — staying subscribed</span></label>
-          <label><span lang="de">Sendungen, Gutscheine &amp; Rundmails angehakt ab … Monaten</span><span lang="en">Parcels, coupons &amp; bulk mail ticked after … months</span><input type="number" id="cleanup" min="1" max="120"></label>
+          <label class="check"><input type="checkbox" id="bulk-auto"><span lang="de">Automails von selbst löschen, wenn älter als die Monate unten — angemeldet bleiben</span><span lang="en">Delete automails on their own once older than the months below — staying subscribed</span></label>
+          <label><span lang="de">Sendungen, Gutscheine &amp; Automails angehakt ab … Monaten</span><span lang="en">Parcels, coupons &amp; automails ticked after … months</span><input type="number" id="cleanup" min="1" max="120"></label>
           <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
         </div>
 

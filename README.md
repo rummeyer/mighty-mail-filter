@@ -55,8 +55,9 @@ with a list to check before anything happens.
   *abmeldbar*; under *Learned* the lists left, and any that failed. It can be
   switched off in the settings — for a clean-up of old issues of a newsletter
   still wanted.
-- **Bulk mail** (*Rundmails*): newsletters, shops' advertising, social
-  networks' news — sent to many, read once. Those older than the cleanup
+- **Automails**: what machines send and one reads once — newsletters,
+  advertising, notifications (a message on eBay, a login), every step of an
+  order. Never an invoice, a receipt, a statement, a contract or a document. Those older than the cleanup
   months come ticked; a tick counts for the whole domain. *Delete* stays
   subscribed, *Unsubscribe & delete* leaves the list too. Or deleted on their
   own once that old, still subscribed — a setting.

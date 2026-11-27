@@ -110,7 +110,7 @@ type CouponConfig struct {
 	DeleteExpired bool `yaml:"delete_expired,omitempty"`
 }
 
-// BulkConfig: round mails (newsletters, advertising) older than the cleanup months deleted on
+// BulkConfig: automails (newsletters, advertising, notifications, order steps) older than the cleanup months deleted on
 // their own — still subscribed — or only ticked.
 type BulkConfig struct {
 	DeleteOld bool `yaml:"delete_old,omitempty"`

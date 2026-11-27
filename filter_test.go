@@ -73,7 +73,7 @@ func TestTicks(t *testing.T) {
 	}
 }
 
-// Round mails: newsletters, advertising, social news — not coupons, parcels or spam.
+// Automails: newsletters, advertising, notifications, order steps — not coupons, parcels, spam or invoices.
 func TestIsBulk(t *testing.T) {
 	for _, c := range []struct {
 		m    Mail
@@ -87,7 +87,12 @@ func TestIsBulk(t *testing.T) {
 		{Mail{Category: "newsletter", Spam: true}, false},
 		{Mail{Category: "newsletter", Spam: true, Marked: "ham"}, true},
 		{Mail{Category: "finance"}, false},
-		{Mail{Category: "notification"}, false},
+		{Mail{Category: "notification", Subject: "Neue Nachricht von einem Mitglied"}, true},
+		{Mail{Category: "order", Subject: "Bestellt: Levi's 511"}, true},
+		{Mail{Category: "order", Subject: "Rechnung zu deiner Bestellung"}, false},
+		{Mail{Category: "order", Subject: "Your receipt from Playdate"}, false},
+		{Mail{Category: "notification", Subject: "Neues Dokument \"Auskunft\""}, false},
+		{Mail{Category: "personal"}, false},
 	} {
 		if got := isBulk(&c.m); got != c.want {
 			t.Errorf("%+v: %v", c.m, got)
