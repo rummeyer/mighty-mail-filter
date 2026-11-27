@@ -323,7 +323,12 @@ func (f *Filter) autoActions(cfg *Config) error {
 		f.log.Printf("%d mail(s) of senders taught as spam moved to the junk folder", n)
 	}
 	if cfg.Coupons.DeleteExpired {
-		expired := f.store.All(func(m *Mail) bool { return m.Expired(today) && !m.IsSpam() })
+		// Past their date — and those without one older than the months set: as they come
+		// ticked, so they go. One still valid by its date never.
+		cutoff := today.AddDate(0, -cfg.cleanupMonths(), 0)
+		expired := f.store.All(func(m *Mail) bool {
+			return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) && tickCoupon(*m, m.Date.Before(cutoff), today)
+		})
 		if n, err := f.moveTo(cfg, expired, false); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {
