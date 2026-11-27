@@ -367,8 +367,18 @@ function leftText(u) {
  * are only cleared away (keepLists): parcels arrived, coupons run out.
  */
 async function deleteMails(ids, list, keepLists = false) {
-  const res = await api('POST', '/api/mails/delete', { ids, keepLists });
+  // Off the list at once; the mailbox catches up behind — on an error the list as it really is.
   list.remove(ids);
+  toast(T('Wird gelöscht …', 'Deleting …'));
+  let res;
+  try {
+    res = await api('POST', '/api/mails/delete', { ids, keepLists });
+  } catch (e) {
+    toast(e.message, true);
+    const name = (location.hash || '#search').slice(1);
+    if (loaders[name] && name !== 'search') loaders[name]();
+    return;
+  }
   toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
   refreshStatus();
@@ -546,6 +556,9 @@ async function decideSpam(spamIds, hamIds, list) {
 const isSpam = (m) => m.marked === 'spam' || (m.spam && m.marked !== 'ham');
 const junkList = new MailList($('junk-list'), $('junk-actions'), [
   { label: T('In den Posteingang', 'To the inbox'), run: (ids, list) => decideSpam([], ids, list) },
+  // Out of the junk folder into the trash: nothing learned, no list left — a reply to spam,
+  // even an unsubscribing one, tells its sender the address is read.
+  { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) },
 ], {
   byDomain: true,
   picks: [
