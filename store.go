@@ -371,47 +371,51 @@ func (s *Store) Learned() Learned {
 }
 
 // Teach notes a mail as spam or not: the mail as an example, its sender as always so.
-func (s *Store) Teach(m Mail, spam bool) error {
+func (s *Store) Teach(m Mail, spam bool) error { return s.TeachAll([]Mail{m}, spam) }
+
+// TeachAll notes mails as spam or not, all at once: one pass over the mail known, one write —
+// hundreds taught in a moment, not one write of the whole index each.
+func (s *Store) TeachAll(mails []Mail, spam bool) error {
+	if len(mails) == 0 {
+		return nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ex := Example{From: m.From, Subject: m.Subject, Snippet: cut(m.Snippet, 300), At: time.Now()}
-	addr := strings.ToLower(m.FromAddr)
-	// The same sender's example of the other kind goes: someone changed their mind.
-	drop := func(list []Example) []Example {
-		var out []Example
-		for _, e := range list {
-			if !strings.EqualFold(e.From, m.From) || e.Subject != m.Subject {
-				out = append(out, e)
-			}
-		}
-		return out
-	}
-	s.learned.Spam, s.learned.Ham = drop(s.learned.Spam), drop(s.learned.Ham)
-	if spam {
-		s.learned.Spam = latest(append(s.learned.Spam, ex))
-		if addr != "" {
-			s.learned.Senders[addr] = "spam"
-		}
-	} else {
-		s.learned.Ham = latest(append(s.learned.Ham, ex))
-		if addr != "" {
-			s.learned.Senders[addr] = "ham"
-		}
-	}
-	// The mail, and every mail known of its sender: the sender is spam, or not, from now on —
-	// those read before as well.
 	mark := map[bool]string{true: "spam", false: "ham"}[spam]
-	if mm, ok := s.mails[m.ID]; ok {
-		mm.Marked = mark
-	}
-	if addr != "" {
-		for _, mm := range s.mails {
-			if strings.EqualFold(mm.FromAddr, addr) {
-				mm.Marked = mark
+	addrs := map[string]bool{}
+	for _, m := range mails {
+		ex := Example{From: m.From, Subject: m.Subject, Snippet: cut(m.Snippet, 300), At: time.Now()}
+		// The same mail's example of the other kind goes: someone changed their mind.
+		drop := func(list []Example) []Example {
+			var out []Example
+			for _, e := range list {
+				if !strings.EqualFold(e.From, m.From) || e.Subject != m.Subject {
+					out = append(out, e)
+				}
 			}
+			return out
+		}
+		s.learned.Spam, s.learned.Ham = drop(s.learned.Spam), drop(s.learned.Ham)
+		if spam {
+			s.learned.Spam = latest(append(s.learned.Spam, ex))
+		} else {
+			s.learned.Ham = latest(append(s.learned.Ham, ex))
+		}
+		if addr := strings.ToLower(m.FromAddr); addr != "" {
+			s.learned.Senders[addr] = mark
+			addrs[addr] = true
+		}
+		if mm, ok := s.mails[m.ID]; ok {
+			mm.Marked = mark
 		}
 	}
-	s.relearn() // the sender's domain, for not spam
+	// Every mail known of those senders: spam, or not, from now on — those read before as well.
+	for _, mm := range s.mails {
+		if addrs[strings.ToLower(mm.FromAddr)] {
+			mm.Marked = mark
+		}
+	}
+	s.relearn() // the senders' domains, for not spam
 	if err := s.saveIndex(); err != nil {
 		return err
 	}
@@ -502,27 +506,45 @@ func matches(key string, m Mail) bool {
 // else a domain or name, not spam before spam; else an address taught as not spam vouches for
 // its whole domain (dkb.de for emails.dkb.de) — not where anyone can have an address, a mail
 // provider's or a marketplace's.
-func (l Learned) Verdict(m Mail) string {
-	if v := l.Senders[strings.ToLower(m.FromAddr)]; v != "" {
+func (l Learned) Verdict(m Mail) string { return l.judge().verdict(m) }
+
+// judge is what was taught, laid out to judge many mails quickly.
+type judge struct {
+	addrs map[string]string // address → verdict
+	rules [][2]string       // domain or name rules: key, verdict
+	vouch map[string]bool   // domains vouched for by an address taught as not spam
+}
+
+func (l Learned) judge() judge {
+	j := judge{addrs: map[string]string{}, vouch: map[string]bool{}}
+	for key, v := range l.Senders {
+		if strings.Contains(key, "@") && !strings.HasPrefix(key, "@") {
+			j.addrs[key] = v
+			if d := vouchDomain(key); v == "ham" && d != "" {
+				j.vouch[d] = true
+			}
+		} else {
+			j.rules = append(j.rules, [2]string{key, v})
+		}
+	}
+	return j
+}
+
+func (j judge) verdict(m Mail) string {
+	if v := j.addrs[strings.ToLower(m.FromAddr)]; v != "" {
 		return v
 	}
 	found := ""
-	for key, v := range l.Senders {
-		if !strings.Contains(key, "@") || strings.HasPrefix(key, "@") {
-			if matches(key, m) && (found == "" || v == "ham") {
-				found = v
-			}
+	for _, r := range j.rules {
+		if matches(r[0], m) && (found == "" || r[1] == "ham") {
+			found = r[1]
 		}
 	}
 	if found != "" {
 		return found
 	}
-	if base := vouchDomain(m.FromAddr); base != "" {
-		for key, v := range l.Senders {
-			if v == "ham" && strings.Contains(key, "@") && !strings.HasPrefix(key, "@") && vouchDomain(key) == base {
-				return "ham"
-			}
-		}
+	if d := vouchDomain(m.FromAddr); d != "" && j.vouch[d] {
+		return "ham"
 	}
 	return ""
 }
@@ -593,9 +615,10 @@ func (s *Store) Rule(text string, spam bool) (int, error) {
 // relearn marks the mails not marked yet whose sender was taught: those read, or sorted, before.
 func (s *Store) relearn() int {
 	n := 0
+	j := s.learned.judge()
 	for _, mm := range s.mails {
 		if mm.Marked == "" {
-			if v := s.learned.Verdict(*mm); v != "" {
+			if v := j.verdict(*mm); v != "" {
 				mm.Marked = v
 				n++
 			}

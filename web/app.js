@@ -478,25 +478,32 @@ $('sort-now').addEventListener('click', async () => {
 
 // ── Spam and coupons ──
 
-const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
+const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: (ids, list) => decideSpam([], ids, list) };
 /**
  * One decision for a whole list: the ticked as spam, the rest as not — or the other way round
  * (inverse) for mails in the junk folder, where ticked means back to the inbox.
  */
 async function decideSpam(spamIds, hamIds, list) {
+  // Off the list at once: decided is decided; the mailbox catches up behind.
+  list.remove([...spamIds, ...hamIds]);
+  toast(T('Wird erledigt …', 'Working on it …'));
   let text = '';
   let failed = false;
-  if (spamIds.length) {
-    const res = await api('POST', '/api/mails/spam', { ids: spamIds, spam: true });
-    text += T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
-    failed = !!res.unsubscribed?.failed;
+  try {
+    if (hamIds.length) {
+      const res = await api('POST', '/api/mails/spam', { ids: hamIds, spam: false });
+      text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
+    }
+    if (spamIds.length) {
+      const res = await api('POST', '/api/mails/spam', { ids: spamIds, spam: true });
+      text += (text ? ' · ' : '') + T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
+      failed = !!res.unsubscribed?.failed;
+    }
+    toast(text, failed);
+  } catch (e) {
+    toast(e.message, true);
+    loaders.spam(); // as it really is
   }
-  if (hamIds.length) {
-    const res = await api('POST', '/api/mails/spam', { ids: hamIds, spam: false });
-    text += (text ? ' · ' : '') + T(`${res.marked} kein Spam`, `${res.marked} not spam`);
-  }
-  list.remove([...spamIds, ...hamIds]);
-  toast(text, failed);
   refreshCounts();
   refreshStatus();
 }

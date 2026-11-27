@@ -535,10 +535,8 @@ func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
 		return 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
-	for _, m := range mails {
-		if err := f.store.Teach(m, spam); err != nil {
-			return 0, Unsubscribed{}, err
-		}
+	if err := f.store.TeachAll(mails, spam); err != nil {
+		return 0, Unsubscribed{}, err
 	}
 	if spam {
 		u := f.unsubscribe(cfg, mails)
@@ -556,12 +554,25 @@ func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
 			back = append(back, m)
 		}
 	}
+	// One connection a folder, not one a mail.
+	type place struct{ account, folder string }
+	groups := map[place][]Mail{}
 	for _, m := range back {
-		a, _ := cfg.account(m.Account)
-		if err := moveMails(a, m.Folder, []uint32{m.UID}, "INBOX"); err != nil {
+		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
+	}
+	for p, ms := range groups {
+		a, _ := cfg.account(p.account)
+		var uids []uint32
+		var gone []string
+		for _, m := range ms {
+			uids = append(uids, m.UID)
+			gone = append(gone, m.ID)
+		}
+		if err := moveMails(a, p.folder, uids, "INBOX"); err != nil {
+			f.log.Printf("moving back to the inbox: %v", err)
 			return 0, Unsubscribed{}, err
 		}
-		f.store.Remove([]string{m.ID})
+		f.store.Remove(gone)
 	}
 	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
 	return len(mails), Unsubscribed{}, f.store.Save()
