@@ -349,10 +349,16 @@ $('ask-form').addEventListener('submit', async (e) => {
           results.add(ev.mail, ev.why, plan && plan.action !== 'list');
         } else if (ev.type === 'done') {
           $('progress').hidden = true;
-          let note = T(`${ev.matches} gefunden`, `${ev.matches} found`);
+          const n = ev.matches ?? 0;
+          let note = T(`${n} gefunden`, `${n} found`);
           if (ev.capped) note += T(' — nur die neuesten 1500 Mails gelesen, bitte enger fragen', ' — only the newest 1500 mails read, please narrow it down');
           $('ask-note').textContent = note;
-          if (ev.matches === 0) results.list.append(el('li', 'empty', T('Nichts gefunden.', 'Nothing found.')));
+          if (n === 0) {
+            const since = ev.readSince ? T(` Eingelesen sind nur Mails seit ${day(ev.readSince)} — weiter zurück unter Einstellungen → Tage zurück.`, ` Only mails since ${day(ev.readSince)} are read — further back under Settings → Days back.`) : '';
+            results.list.append(el('li', 'empty', T('Nichts gefunden.', 'Nothing found.') + since));
+          } else if (ev.readSince) {
+            $('ask-note').textContent += T(` — nur Mails seit ${day(ev.readSince)} eingelesen`, ` — only mails since ${day(ev.readSince)} read`);
+          }
         } else if (ev.type === 'error') {
           throw new Error(ev.error);
         }

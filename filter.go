@@ -457,7 +457,20 @@ type QueryEvent struct {
 	Why     string `json:"why,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Capped  bool   `json:"capped,omitempty"`
-	Matches int    `json:"matches,omitempty"`
+	Matches int    `json:"matches"`
+	// Set when the question reaches further back than the mail read: since when it was.
+	ReadSince string `json:"readSince,omitempty"`
+}
+
+// beyondRead is the first day of the mail read, YYYY-MM-DD, if the plan asks for older mail
+// than that — "" if it does not.
+func beyondRead(plan Plan, days int, now time.Time) string {
+	start := now.AddDate(0, 0, -days)
+	day := start.Format("2006-01-02")
+	if (plan.Before != "" && plan.Before <= day) || (plan.Since != "" && plan.Since < day) {
+		return day
+	}
+	return ""
 }
 
 // Query answers a question about the mail, handing on what it finds as it goes.
@@ -475,6 +488,7 @@ func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEven
 		return err
 	}
 	emit(QueryEvent{Type: "plan", Plan: &plan})
+	readSince := beyondRead(plan, cfg.days(), time.Now())
 	candidates := f.store.All(func(m *Mail) bool { return plan.admits(m, time.Now()) })
 	capped := len(candidates) > maxCandidates
 	if capped {
@@ -486,7 +500,7 @@ func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEven
 		for i := range candidates {
 			emit(QueryEvent{Type: "match", Mail: &candidates[i]})
 		}
-		emit(QueryEvent{Type: "done", Matches: len(candidates), Total: len(candidates), Capped: capped})
+		emit(QueryEvent{Type: "done", Matches: len(candidates), Total: len(candidates), Capped: capped, ReadSince: readSince})
 		return nil
 	}
 	emit(QueryEvent{Type: "progress", Done: 0, Total: len(candidates), Capped: capped})
@@ -506,7 +520,7 @@ func (f *Filter) Query(ctx context.Context, question string, emit func(QueryEven
 		}
 		emit(QueryEvent{Type: "progress", Done: start + len(batch), Total: len(candidates), Capped: capped})
 	}
-	emit(QueryEvent{Type: "done", Matches: matches, Total: len(candidates), Capped: capped})
+	emit(QueryEvent{Type: "done", Matches: matches, Total: len(candidates), Capped: capped, ReadSince: readSince})
 	return nil
 }
 

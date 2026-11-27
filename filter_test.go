@@ -30,3 +30,16 @@ func TestPlanAdmits(t *testing.T) {
 		}
 	}
 }
+
+func TestBeyondRead(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	if got := beyondRead(Plan{Before: "2026-08-27"}, 90, now); got != "2026-08-29" {
+		t.Errorf("older than 3 months, 90 days read: %q", got)
+	}
+	if got := beyondRead(Plan{Before: "2026-11-01"}, 90, now); got != "" {
+		t.Errorf("within: %q", got)
+	}
+	if got := beyondRead(Plan{Since: "2026-01-01"}, 90, now); got != "2026-08-29" {
+		t.Errorf("since before: %q", got)
+	}
+}
