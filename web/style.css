@@ -109,6 +109,7 @@ main {
 .tabs a:hover { color: var(--headline); }
 .tabs a.on { color: var(--headline); font-weight: 700; background: var(--panel); border-color: var(--panel-edge); border-bottom: 2px solid var(--panel); }
 .tabs .count { color: var(--muted); font-weight: 400; }
+.tabs a { white-space: nowrap; }
 
 h2 {
   font-size: 13px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: var(--muted);

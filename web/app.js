@@ -495,11 +495,10 @@ async function refreshCounts() {
   try {
     const [spam, coupons, parcels] = (await Promise.all([api('GET', '/api/spam'), api('GET', '/api/coupons'), api('GET', '/api/shipments')]))
       .map((r) => ({ mails: mine(r.mails) }));
-    const arrived = parcels.mails.filter((m) => m.arrived).length;
-    $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length}${arrived ? T(`, ${arrived} angekommen`, `, ${arrived} arrived`) : ''})` : '';
+    // Counts only, short: a tab's name and its number stay on one line.
+    $('shipment-count').textContent = parcels.mails.length ? `(${parcels.mails.length})` : '';
     $('spam-count').textContent = spam.mails.length ? `(${spam.mails.length})` : '';
-    const expired = coupons.mails.filter((m) => m.expired).length;
-    $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length}${expired ? T(`, ${expired} abgelaufen`, `, ${expired} expired`) : ''})` : '';
+    $('coupon-count').textContent = coupons.mails.length ? `(${coupons.mails.length})` : '';
   } catch { /* shown where it matters */ }
 }
 
