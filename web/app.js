@@ -564,7 +564,8 @@ loaders.learned = async () => {
       const list = senders.filter(([, k]) => k === kind).map(([a]) => a)
         .sort((a, b) => a.replace(/^@/, '').localeCompare(b.replace(/^@/, ''), LOCALE, { sensitivity: 'base' }));
       if (list.length === 0) return null;
-      const chips = list.map((a, i) => (i < list.length - 1 ? [chip([a, kind]), ', '] : [chip([a, kind])])).flat();
+      // The comma stays with its sender: a line never starts with one.
+      const chips = list.map((a, i) => el('span', 'chip', chip([a, kind]), i < list.length - 1 ? ', ' : '')).flatMap((c) => [c, ' ']);
       return el('p', 'senders', el('strong', '', `${title} (${list.length}): `), ...chips);
     };
     const groups = [group('spam', 'Spam'), group('ham', T('Kein Spam', 'Not spam'))].filter(Boolean);

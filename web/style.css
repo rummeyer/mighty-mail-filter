@@ -288,3 +288,6 @@ button.link.more { font-size: 11px; letter-spacing: 1px; padding: 4px 0; }
 
 .rule-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .rule-form input { flex: 1 1 220px; min-width: 0; }
+.senders .chip { white-space: nowrap; }
+#tab-learned h3 { margin: 18px 0 0; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--headline); }
+.rule-form input { border: 1px solid var(--rule); padding: 8px 10px; }
