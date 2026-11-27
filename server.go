@@ -339,12 +339,12 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	n, err := s.filter.Delete(in.IDs)
+	n, u, err := s.filter.Delete(in.IDs)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return
 	}
-	reply(w, map[string]int{"moved": n})
+	reply(w, map[string]any{"moved": n, "unsubscribed": u})
 }
 
 func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
@@ -352,12 +352,12 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	n, err := s.filter.MarkSpam(in.IDs, in.Spam)
+	n, u, err := s.filter.MarkSpam(in.IDs, in.Spam)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return
 	}
-	reply(w, map[string]int{"marked": n})
+	reply(w, map[string]any{"marked": n, "unsubscribed": u})
 }
 
 // inJunk says by its name whether a mail's folder is its account's junk or trash folder.
@@ -449,6 +449,7 @@ type settingsOut struct {
 	Days        int          `json:"days"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
+	Unsubscribe bool         `json:"unsubscribe"`
 }
 
 type accountOut struct {
@@ -474,6 +475,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
 		Minutes: cfg.minutes(), Days: cfg.days(), SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
+		Unsubscribe: !cfg.Lists.StaySubscribed,
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk})
@@ -492,6 +494,7 @@ type settingsIn struct {
 	Days        int          `json:"days"`
 	SpamAuto    bool         `json:"spamAuto"`
 	CouponsAuto bool         `json:"couponsAuto"`
+	Unsubscribe *bool        `json:"unsubscribe"`
 }
 
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -541,6 +544,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		cfg.Scan.Minutes, cfg.Scan.Days = max(in.Minutes, 0), max(in.Days, 0)
 		cfg.Spam.AutoMove, cfg.Coupons.DeleteExpired = in.SpamAuto, in.CouponsAuto
+		if in.Unsubscribe != nil {
+			cfg.Lists.StaySubscribed = !*in.Unsubscribe
+		}
 		return nil
 	})
 	if err != nil {

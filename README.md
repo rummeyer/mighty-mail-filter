@@ -31,6 +31,16 @@ with a list to check before anything happens.
   from now on. *Not spam* works the same way round, and moves a mail out of the
   junk folder back to the inbox. Under *Learned* you see — and can forget —
   everything it was taught.
+- **Newsletters left, not only deleted.** Delete a newsletter, or mark it as
+  spam, and its list is left too: in one click, as the mail offers it
+  (RFC 8058) — a POST to the link in its `List-Unsubscribe` header, which bulk
+  senders have to offer since 2024 and which is made for a program to use. Each
+  sender once, to the internet only, never into the home network. A mail that
+  only offers a link to open, or a mail to send, is moved and nothing else:
+  opening a link in spam tells its sender the address is read. Such mails show
+  *abmeldbar*; under *Learned* the lists left, and any that failed. It can be
+  switched off in the settings — for a clean-up of old issues of a newsletter
+  still wanted.
 - **Coupons.** Vouchers, discount codes, limited-time deals, with their expiry
   date, those running out soonest first. Delete the expired ones at once, or
   let it happen on its own.

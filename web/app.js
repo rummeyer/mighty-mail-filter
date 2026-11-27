@@ -188,7 +188,8 @@ class MailList {
     const tags = el('span', 'tags',
       m.marked === 'spam' || (m.spam && m.marked !== 'ham') ? el('span', 'tag spam', 'spam') : null,
       couponTag(m),
-      m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null);
+      m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,
+      m.unsubscribe ? el('span', 'tag', T('abmeldbar', 'can unsubscribe')) : null);
     const line = el('div', 'line', box, el('span', 'when', when(m.date)), el('span', 'who', m.from), el('span', 'what', m.subject || T('(kein Betreff)', '(no subject)')), tags);
     line.title = `${m.from} <${m.fromAddr}>`;
     const li = el('li', m.seen ? 'seen' : '', line);
@@ -251,11 +252,19 @@ class MailList {
   }
 }
 
-/** Moves the mails to the trash. */
+/** What leaving the lists came to, for the notice: "" if nothing was tried. */
+function leftText(u) {
+  if (!u || (!u.left && !u.failed)) return '';
+  let text = T(` · ${u.left} abgemeldet`, ` · ${u.left} unsubscribed`);
+  if (u.failed) text += T(`, ${u.failed} fehlgeschlagen (Protokoll)`, `, ${u.failed} failed (log)`);
+  return text;
+}
+
+/** Moves the mails to the trash, the newsletters among them unsubscribed from first. */
 async function deleteMails(ids, list) {
   const res = await api('POST', '/api/mails/delete', { ids });
   list.remove(ids);
-  toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`));
+  toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
 }
 
@@ -263,7 +272,7 @@ async function deleteMails(ids, list) {
 async function markSpam(ids, list, spam) {
   const res = await api('POST', '/api/mails/spam', { ids, spam });
   if (spam) list.remove(ids);
-  toast(spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`));
+  toast((spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
 }
 
@@ -410,6 +419,11 @@ loaders.learned = async () => {
       removeX(T('Vergessen', 'Forget'), () => forget({ from: e.from, subject: e.subject }))));
     $('ex-spam').replaceChildren(...examples(l.spam));
     $('ex-ham').replaceChildren(...examples(l.ham));
+    const left = (l.unsubscribed || []).slice().reverse();
+    $('left').replaceChildren(...left.map((u) => el('li', '',
+      el('span', 'when', when(u.at)), el('span', 'grow', u.from && u.from !== u.addr ? `${u.from} <${u.addr}>` : u.addr),
+      u.error ? el('span', 'tag spam', T(`fehlgeschlagen: ${u.error}`, `failed: ${u.error}`)) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
+    if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
   } catch (e) { toast(e.message, true); }
 };
 
@@ -508,6 +522,7 @@ loaders.settings = async () => {
   $('days').value = settings.days;
   $('spam-auto').checked = settings.spamAuto;
   $('coupons-auto').checked = settings.couponsAuto;
+  $('unsubscribe').checked = settings.unsubscribe;
   $('web-password').value = '';
   $('access-note').textContent = settings.hasPassword
     ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort. Hier lässt es sich ändern.', 'The page answers the home network only and always asks for the password. It can be changed here.')
@@ -530,6 +545,7 @@ $('save-settings').addEventListener('click', async () => {
     days: Number($('days').value) || 0,
     spamAuto: $('spam-auto').checked,
     couponsAuto: $('coupons-auto').checked,
+    unsubscribe: $('unsubscribe').checked,
   };
   try {
     await api('PUT', '/api/settings', body);

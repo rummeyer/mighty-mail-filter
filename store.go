@@ -41,6 +41,11 @@ type Mail struct {
 	CouponExpires string `json:"couponExpires,omitempty"` // YYYY-MM-DD, "" if it does not say
 	// Someone said so: spam or not, whatever the AI thinks.
 	Marked string `json:"marked,omitempty"` // "spam", "ham" or ""
+
+	// Where the mailing list it came by can be left in one click (RFC 8058), if it can; ListChecked
+	// once its headers were read for it.
+	Unsubscribe string `json:"unsubscribe,omitempty"`
+	ListChecked bool   `json:"listChecked,omitempty"`
 }
 
 // mailID is a mail's key: its mailbox, folder and IMAP UID within the folder's UIDVALIDITY.
@@ -93,7 +98,20 @@ type Learned struct {
 	Spam    []Example         `json:"spam"`
 	Ham     []Example         `json:"ham"`
 	Senders map[string]string `json:"senders"` // address → "spam" or "ham"
+	// The lists left, the latest last: to look up, not shown to the AI.
+	Unsubscribed []Left `json:"unsubscribed,omitempty"`
 }
+
+// Left is a list left, or tried to: the sender, when, and what went wrong if it did.
+type Left struct {
+	From  string    `json:"from"`
+	Addr  string    `json:"addr"`
+	At    time.Time `json:"at"`
+	Error string    `json:"error,omitempty"`
+}
+
+// maxLeft is how many lists left are kept to look up.
+const maxLeft = 200
 
 // maxExamples is how many marked mails of each kind the AI is shown: the latest.
 const maxExamples = 40
@@ -313,7 +331,8 @@ func (s *Store) Count() (all, classified int) {
 func (s *Store) Learned() Learned {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l := Learned{Spam: append([]Example(nil), s.learned.Spam...), Ham: append([]Example(nil), s.learned.Ham...), Senders: map[string]string{}}
+	l := Learned{Spam: append([]Example(nil), s.learned.Spam...), Ham: append([]Example(nil), s.learned.Ham...), Senders: map[string]string{},
+		Unsubscribed: append([]Left(nil), s.learned.Unsubscribed...)}
 	for k, v := range s.learned.Senders {
 		l.Senders[k] = v
 	}
@@ -375,6 +394,20 @@ func (s *Store) Unlearn(sender, from, subject string) error {
 			return out
 		}
 		s.learned.Spam, s.learned.Ham = keep(s.learned.Spam), keep(s.learned.Ham)
+	}
+	return writeJSON(s.learnedPath(), s.learned)
+}
+
+// Leave notes lists left, or tried to.
+func (s *Store) Leave(left []Left) error {
+	if len(left) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.learned.Unsubscribed = append(s.learned.Unsubscribed, left...)
+	if n := len(s.learned.Unsubscribed); n > maxLeft {
+		s.learned.Unsubscribed = s.learned.Unsubscribed[n-maxLeft:]
 	}
 	return writeJSON(s.learnedPath(), s.learned)
 }

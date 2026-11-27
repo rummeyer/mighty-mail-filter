@@ -196,6 +196,24 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 			return added, err
 		}
 	}
+	// Mails read before the list headers were: those read for them once, a few hundred at a time.
+	var unchecked []uint32
+	for _, m := range st.All(func(m *Mail) bool { return m.Account == a.Name && m.Folder == folder && !m.ListChecked }) {
+		unchecked = append(unchecked, m.UID)
+	}
+	for start := 0; start < len(unchecked); start += 500 {
+		chunk := unchecked[start:min(start+500, len(unchecked))]
+		links, err := oneClicks(c, chunk)
+		if err != nil {
+			return added, err
+		}
+		for _, uid := range chunk {
+			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) { m.Unsubscribe, m.ListChecked = links[uid], true })
+		}
+		if err := st.Save(); err != nil {
+			return added, err
+		}
+	}
 	return added, nil
 }
 
@@ -258,7 +276,7 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 	set := new(imap.SeqSet)
 	set.AddNum(uids...)
 	ch := make(chan *imap.Message, len(uids))
-	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchEnvelope, imap.FetchFlags, imap.FetchBodyStructure}, ch); err != nil {
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchEnvelope, imap.FetchFlags, imap.FetchBodyStructure, listSection.FetchItem()}, ch); err != nil {
 		return nil, err
 	}
 	byUID := map[uint32]*Mail{}
@@ -270,6 +288,7 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 			continue
 		}
 		m := mailOf(msg, account, folder, validity)
+		m.Unsubscribe, m.ListChecked = oneClick(listHeader(msg)), true
 		byUID[msg.Uid] = m
 		mails = append(mails, m)
 		if msg.BodyStructure != nil {

@@ -21,6 +21,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   the other way round, back to the inbox from the junk folder.
 - **Coupons** with their expiry date, those running out first; expired ones
   deleted at once, or on their own.
+- **Newsletters unsubscribed from** when deleted or marked as spam: in one
+  click (RFC 8058), where the mail offers it, to the internet only; such mails
+  marked *abmeldbar*, the lists left listed under Learned. Can be switched off.
+- Buttons that act ask "Sicher?" first, red and blinking, as in
+  feed-my-accounting.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

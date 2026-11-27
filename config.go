@@ -26,6 +26,7 @@ type Config struct {
 	Scan      ScanConfig   `yaml:"scan"`
 	Spam      SpamConfig   `yaml:"spam"`
 	Coupons   CouponConfig `yaml:"coupons"`
+	Lists     ListConfig   `yaml:"lists"`
 }
 
 // WebConfig is where the page is served, and its password's bcrypt hash: without one, the page
@@ -63,6 +64,12 @@ type ScanConfig struct {
 // SpamConfig: spam recognised is moved to the junk folder on its own, or only listed.
 type SpamConfig struct {
 	AutoMove bool `yaml:"auto_move,omitempty"`
+}
+
+// ListConfig: whether a newsletter deleted or marked as spam by hand is unsubscribed from too —
+// in one click, where it offers that — or only moved.
+type ListConfig struct {
+	StaySubscribed bool `yaml:"stay_subscribed,omitempty"`
 }
 
 // CouponConfig: coupons past their date are deleted on their own, or only listed.

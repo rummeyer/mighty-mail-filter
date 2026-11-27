@@ -274,36 +274,147 @@ func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
 	return moved, errors.Join(errs...)
 }
 
-// Delete moves the mails with the IDs to the trash.
-func (f *Filter) Delete(ids []string) (int, error) {
+// Unsubscribed is what leaving the mails' lists came to: lists left, tries that failed, and
+// mails that offered no way in one click.
+type Unsubscribed struct {
+	Left    int `json:"left"`
+	Failed  int `json:"failed"`
+	Without int `json:"without"`
+}
+
+// unsubscribe leaves the lists the mails came by, where they offer it in one click — before
+// they are moved away, their headers read afresh where it is: each sender's list once. Not if the
+// settings say to stay subscribed.
+func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
+	var out Unsubscribed
+	if cfg.Lists.StaySubscribed || len(mails) == 0 {
+		return out
+	}
+	type place struct{ account, folder string }
+	groups := map[place][]Mail{}
+	for _, m := range mails {
+		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
+	}
+	links := map[string]string{} // mail ID → link
+	for k, group := range groups {
+		a, ok := cfg.account(k.account)
+		if !ok {
+			continue
+		}
+		c, err := dial(a)
+		if err != nil {
+			f.log.Printf("unsubscribe: %s: %v", a.Name, err)
+			continue
+		}
+		if _, err := c.Select(k.folder, true); err == nil {
+			uids := make([]uint32, 0, len(group))
+			for _, m := range group {
+				uids = append(uids, m.UID)
+			}
+			if found, err := oneClicks(c, uids); err == nil {
+				for _, m := range group {
+					if link := found[m.UID]; link != "" {
+						links[m.ID] = link
+					}
+				}
+			}
+		}
+		c.Logout()
+	}
+	// Each sender once; at most four at a time.
+	type try struct {
+		mail Mail
+		link string
+	}
+	var tries []try
+	seen := map[string]bool{}
+	for _, m := range mails {
+		link := links[m.ID]
+		if link == "" {
+			link = m.Unsubscribe // read before, should the server not say now
+		}
+		if link == "" {
+			out.Without++
+			continue
+		}
+		key := m.FromAddr
+		if key == "" {
+			key = link
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		tries = append(tries, try{m, link})
+	}
+	left := make([]Left, len(tries))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 4)
+	for i, t := range tries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+			defer cancel()
+			left[i] = Left{From: t.mail.From, Addr: t.mail.FromAddr, At: time.Now()}
+			if err := postOneClick(ctx, t.link); err != nil {
+				left[i].Error = err.Error()
+			}
+		}()
+	}
+	wg.Wait()
+	for _, l := range left {
+		if l.Error != "" {
+			out.Failed++
+			f.log.Printf("unsubscribe from %s failed: %s", l.Addr, l.Error)
+		} else {
+			out.Left++
+		}
+	}
+	if err := f.store.Leave(left); err != nil {
+		f.log.Printf("unsubscribe: %v", err)
+	}
+	if len(tries) > 0 {
+		f.log.Printf("unsubscribed from %d list(s), %d failed", out.Left, out.Failed)
+	}
+	return out
+}
+
+// Delete moves the mails with the IDs to the trash, the lists they came by left first.
+func (f *Filter) Delete(ids []string) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
-		return 0, err
+		return 0, Unsubscribed{}, err
 	}
-	n, err := f.moveTo(cfg, f.byIDs(ids), false)
+	mails := f.byIDs(ids)
+	u := f.unsubscribe(cfg, mails)
+	n, err := f.moveTo(cfg, mails, false)
 	if n > 0 {
 		f.log.Printf("%d mail(s) moved to the trash", n)
 	}
-	return n, err
+	return n, u, err
 }
 
-// MarkSpam teaches the mails as spam and moves them to the junk folder — or teaches them as not
-// spam, and moves those in the junk folder back to the inbox.
-func (f *Filter) MarkSpam(ids []string, spam bool) (int, error) {
+// MarkSpam teaches the mails as spam and moves them to the junk folder, the lists they came by
+// left first — or teaches them as not spam, and moves those in the junk folder back to the inbox.
+func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
-		return 0, err
+		return 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
 	for _, m := range mails {
 		if err := f.store.Teach(m, spam); err != nil {
-			return 0, err
+			return 0, Unsubscribed{}, err
 		}
 	}
 	if spam {
+		u := f.unsubscribe(cfg, mails)
 		n, err := f.moveTo(cfg, mails, true)
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
-		return len(mails), err
+		return len(mails), u, err
 	}
 	var back []Mail
 	for _, m := range mails {
@@ -318,12 +429,12 @@ func (f *Filter) MarkSpam(ids []string, spam bool) (int, error) {
 	for _, m := range back {
 		a, _ := cfg.account(m.Account)
 		if err := moveMails(a, m.Folder, []uint32{m.UID}, "INBOX"); err != nil {
-			return 0, err
+			return 0, Unsubscribed{}, err
 		}
 		f.store.Remove([]string{m.ID})
 	}
 	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
-	return len(mails), f.store.Save()
+	return len(mails), Unsubscribed{}, f.store.Save()
 }
 
 func (f *Filter) byIDs(ids []string) []Mail {
