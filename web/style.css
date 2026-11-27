@@ -309,3 +309,16 @@ label.check input[type=checkbox] { flex: none; }
 
 /* A list and its buttons: the buttons stick to the bottom while their list is in view, not over the next. */
 .listbox { position: relative; }
+
+/* Groups that fold: the heading is the title, a triangle before it turning down as it opens. */
+details.group { margin: 0; }
+details.group > summary { list-style: none; cursor: pointer; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary h2 { display: flex; align-items: center; gap: 8px; margin: 22px 0 14px; }
+details.group > summary h2::before {
+  content: ''; flex: none; width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 7px;
+  border-color: transparent transparent transparent currentColor; transition: transform .15s;
+}
+details.group[open] > summary h2::before { transform: rotate(90deg); }
+details.group > summary:hover h2 { color: var(--headline); }
+details.group > summary h2 .count { letter-spacing: 1px; font-weight: 400; }

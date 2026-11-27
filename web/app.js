@@ -111,6 +111,31 @@ labelTheme();
 // ── Tabs ──
 
 const loaders = {};
+/**
+ * Groups that fold, as in feed-my-accounting: each heading of a long tab with what follows it,
+ * up to the next heading, in a box that opens and closes on its title — closed at first, the
+ * count in the title telling what is inside. The save bar of the settings stays outside.
+ */
+function foldGroups(container) {
+  let box = null;
+  for (const node of [...container.children]) {
+    if (node.tagName === 'H2') {
+      box = el('details', 'group');
+      const summary = el('summary');
+      node.before(box);
+      summary.append(node);
+      // A count for a list of mails that has none of its own yet.
+      if (!node.querySelector('.count')) node.append(' ', el('span', 'count auto'));
+      box.append(summary);
+    } else if (box && !node.classList.contains('savebar')) {
+      box.append(node);
+    } else if (node.classList.contains('savebar')) {
+      box = null;
+    }
+  }
+}
+for (const id of ['tab-spam', 'tab-bulk', 'tab-learned', 'settings']) foldGroups($(id));
+
 function showTab() {
   // Coupons and parcels were tabs of their own: now in Automails.
   if (['#coupons', '#shipments'].includes(location.hash)) { history.replaceState(null, '', '#bulk'); }
@@ -291,6 +316,8 @@ class MailList {
   ticked() { return [...this.boxes].filter(([, b]) => b.checked).map(([id]) => id); }
 
   renderActions() {
+    const auto = this.list.closest('details')?.querySelector('summary .count.auto');
+    if (auto) auto.textContent = this.mails.size ? `(${this.mails.size})` : '';
     if (!this.actions) return;
     const n = this.ticked().length;
     this.actions.hidden = this.mails.size === 0;
