@@ -549,17 +549,26 @@ loaders.learned = async () => {
   try {
     const l = await api('GET', '/api/learned');
     const forget = async (body) => { await api('POST', '/api/learned/forget', body); loaders.learned(); };
-    const senders = Object.entries(l.senders || {}).sort(([a], [b]) => a.localeCompare(b));
-    // Compact, one after the other: the address, a red ✗ for spam, a green ✓ for not spam. A click
-    // forgets it — after "Sicher?", as everywhere.
-    const items = senders.map(([addr, kind], i) => {
+    const senders = Object.entries(l.senders || {});
+    // Two groups, spam first, each in alphabetical order; compact, one after the other: the
+    // address, a red ✗ for spam, a green ✓ for not spam. A click forgets it — after "Sicher?", as
+    // everywhere.
+    const chip = ([addr, kind]) => {
       const b = el('button', `sender ${kind === 'spam' ? 'is-spam' : 'is-ham'}`, addr, el('span', 'mark', kind === 'spam' ? '✗' : '✓'));
       b.type = 'button';
       b.title = `${kind === 'spam' ? 'Spam' : T('kein Spam', 'not spam')} — ${T('klicken zum Vergessen', 'click to forget')}`;
       b.addEventListener('click', () => { if (sure(b)) forget({ sender: addr }); });
-      return i < senders.length - 1 ? [b, ', '] : [b];
-    }).flat();
-    $('senders').replaceChildren(...items);
+      return b;
+    };
+    const group = (kind, title) => {
+      const list = senders.filter(([, k]) => k === kind).map(([a]) => a)
+        .sort((a, b) => a.replace(/^@/, '').localeCompare(b.replace(/^@/, ''), LOCALE, { sensitivity: 'base' }));
+      if (list.length === 0) return null;
+      const chips = list.map((a, i) => (i < list.length - 1 ? [chip([a, kind]), ', '] : [chip([a, kind])])).flat();
+      return el('p', 'senders', el('strong', '', `${title} (${list.length}): `), ...chips);
+    };
+    const groups = [group('spam', 'Spam'), group('ham', T('Kein Spam', 'Not spam'))].filter(Boolean);
+    $('senders').replaceChildren(...groups);
     if (senders.length === 0) $('senders').textContent = T('Noch nichts gelernt: Mails als Spam oder kein Spam markieren.', 'Nothing learned yet: mark mails as spam or not spam.');
     const examples = (list) => list.slice().reverse().map((e) => el('li', '',
       el('span', 'grow', `${e.from} — ${e.subject}`),
