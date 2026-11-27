@@ -40,7 +40,7 @@ func main() {
 		if err := askPassword(&configFile{path: path}); err != nil {
 			log.Fatal(err)
 		}
-		fmt.Println("Password set. Restart the service if it runs, so it is asked for.")
+		fmt.Println("Password set. The page asks for it from now on.")
 		return
 	}
 	if err := serve(path); err != nil {
