@@ -130,10 +130,16 @@ func arrayOf(item map[string]any) map[string]any {
 }
 
 // mailBlock is a mail as the AI is shown it: marked as data, under a short number.
-func mailBlock(n int, m Mail, snippet int) string {
+// Sorting, the folder is left out: a mail in the junk folder is judged by what it is, not by
+// where a provider's filter put it — that may have been wrong.
+func mailBlock(n int, m Mail, snippet int, folder bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<mail id=\"%d\">\nFrom: %s <%s>\nDate: %s\nFolder: %s/%s\nSubject: %s\n", n, m.From, m.FromAddr, m.Date.Local().Format("2006-01-02 15:04"), m.Account, m.Folder, m.Subject)
-	if m.Classified {
+	fmt.Fprintf(&b, "<mail id=\"%d\">\nFrom: %s <%s>\nDate: %s\n", n, m.From, m.FromAddr, m.Date.Local().Format("2006-01-02 15:04"))
+	if folder {
+		fmt.Fprintf(&b, "Folder: %s/%s\n", m.Account, m.Folder)
+	}
+	fmt.Fprintf(&b, "Subject: %s\n", m.Subject)
+	if m.Classified && folder {
 		fmt.Fprintf(&b, "Kind: %s", m.Category)
 		if m.IsSpam() {
 			b.WriteString(", spam")
@@ -226,7 +232,7 @@ func (ai *AI) Classify(ctx context.Context, mails []Mail, l Learned) (map[int]Ve
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s.\n\n", time.Now().Format("2006-01-02 (Monday)"))
 	for i, m := range mails {
-		b.WriteString(mailBlock(i+1, m, 1200))
+		b.WriteString(mailBlock(i+1, m, 1200, false))
 	}
 	var out struct {
 		Mails []struct {
@@ -326,7 +332,7 @@ func (ai *AI) Matches(ctx context.Context, question, criteria string, mails []Ma
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s.\nThe request: %s\nTo judge: %s\n\n", time.Now().Format("2006-01-02 (Monday)"), question, criteria)
 	for i, m := range mails {
-		b.WriteString(mailBlock(i+1, m, 500))
+		b.WriteString(mailBlock(i+1, m, 500, true))
 	}
 	var out struct {
 		Matches []struct {

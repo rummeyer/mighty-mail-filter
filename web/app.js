@@ -457,9 +457,13 @@ $('sort-now').addEventListener('click', async () => {
 
 // ── Spam and coupons ──
 
+const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
+const junkList = new MailList($('junk-list'), $('junk-actions'), [backButton]);
 const spamList = new MailList($('spam-list'), $('spam-actions'), [hamButton, { label: T('In Spam-Ordner', 'To junk folder'), className: 'danger', run: (ids, list) => markSpam(ids, list, true) }]);
 loaders.spam = async () => {
   try {
+    const junk = mine((await api('GET', '/api/junk/ham')).mails);
+    junkList.set(junk, { checked: true, empty: T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.') });
     const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
   } catch (e) { toast(e.message, true); }

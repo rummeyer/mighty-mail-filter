@@ -75,6 +75,10 @@ func TestClassify(t *testing.T) {
 	if len(decoded) != 1 || !strings.Contains(decoded[0].Content[0].Text, `<mail id="1">`) {
 		t.Errorf("mails not marked as data: %s", msgs)
 	}
+	// Sorting judges a mail by itself, not by the folder a provider's filter put it in.
+	if strings.Contains(decoded[0].Content[0].Text, "Folder:") {
+		t.Errorf("folder shown when sorting: %s", decoded[0].Content[0].Text)
+	}
 }
 
 func TestHaikuWithoutFallback(t *testing.T) {

@@ -103,6 +103,7 @@ func (s *server) routes() http.Handler {
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
+	api("GET /api/junk/ham", s.wrongJunk)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
@@ -423,6 +424,26 @@ func (s *server) spamList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) }))})
+}
+
+// inJunkFolder says by its name whether a mail is in its account's junk folder (not the trash).
+func inJunkFolder(cfg *Config, m *Mail) bool {
+	a, _ := cfg.account(m.Account)
+	if a.Junk != "" {
+		return m.Folder == a.Junk
+	}
+	return slices.ContainsFunc(junkNames, func(n string) bool { return strings.EqualFold(n, m.Folder) })
+}
+
+// wrongJunk are the mails in a junk folder that the AI, judging them itself, takes for no spam:
+// the provider's filter got them wrong, they are to go back to the inbox.
+func (s *server) wrongJunk(w http.ResponseWriter, r *http.Request) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.Classified && !m.IsSpam() && inJunkFolder(cfg, m) }))})
 }
 
 // couponList are the coupons, those running out soonest first, those without a date last.

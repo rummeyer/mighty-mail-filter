@@ -38,6 +38,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   default.
 - With more than one mailbox, a pick under the tabs: Spam, Coupons and Parcels
   show its mails only, and a question on the KI tab reads only its mail.
+- The junk folder read too: the AI judges its mails by themselves, never by the
+  folder, and those it takes for no spam are listed under Spam, ticked, to go
+  back to the inbox.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it
