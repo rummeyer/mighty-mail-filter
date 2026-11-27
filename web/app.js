@@ -434,10 +434,9 @@ loaders.shipments = async () => {
     shipmentList.set([], {});
     for (const m of mails) {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
-      // Ticked: announcements, tracking, deliveries — all but proofs of posting, and trouble with a
-      // parcel not arrived yet (to be picked up, customs): that still wants doing.
-      const tick = m.shipment !== 'receipt' && (m.shipment !== 'problem' || m.arrived);
-      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, tick);
+      // Ticked as the server says: all but proofs of posting, and trouble with a parcel not arrived
+      // yet — until that is old.
+      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, m.tick);
     }
     if (mails.length === 0) shipmentList.list.append(el('li', 'empty', T('Keine Sendungen gefunden.', 'No parcels found.')));
   } catch (e) { toast(e.message, true); }
@@ -446,7 +445,7 @@ loaders.coupons = async () => {
   try {
     const { mails } = await api('GET', '/api/coupons');
     couponList.set([], {});
-    for (const m of mails) couponList.add(m, m.couponWhat, m.expired);
+    for (const m of mails) couponList.add(m, m.couponWhat, m.tick);
     if (mails.length === 0) couponList.list.append(el('li', 'empty', T('Keine Gutscheine gefunden.', 'No coupons found.')));
   } catch (e) { toast(e.message, true); }
 };
@@ -583,6 +582,7 @@ loaders.settings = async () => {
   $('coupons-auto').checked = settings.couponsAuto;
   $('unsubscribe').checked = settings.unsubscribe;
   $('budget').value = settings.budget;
+  $('cleanup').value = settings.cleanup;
   $('auto-sort').checked = settings.autoSort;
   $('web-password').value = '';
   $('access-note').textContent = settings.hasPassword
@@ -608,6 +608,7 @@ $('save-settings').addEventListener('click', async () => {
     couponsAuto: $('coupons-auto').checked,
     unsubscribe: $('unsubscribe').checked,
     budget: Number($('budget').value) || 0,
+    cleanup: Number($('cleanup').value) || 0,
     autoSort: $('auto-sort').checked,
   };
   try {

@@ -446,11 +446,13 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	type coupon struct {
 		Mail
 		Expired bool `json:"expired"`
+		Tick    bool `json:"tick"`
 	}
 	out := []coupon{}
 	now := time.Now()
+	cutoff := now.AddDate(0, -cfg.cleanupMonths(), 0)
 	for i := range mails {
-		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now)})
+		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now), Tick: tickCoupon(mails[i], mails[i].Date.Before(cutoff), now)})
 	}
 	reply(w, map[string]any{"mails": out})
 }
@@ -465,20 +467,16 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mails := s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) })
-	delivered := map[string]bool{}
-	for _, m := range mails {
-		if m.Shipment == "delivered" && m.ShipmentRef != "" {
-			delivered[strings.ToLower(m.ShipmentRef)] = true
-		}
-	}
+	arrived := arrivals(mails)
 	type shipment struct {
 		Mail
 		Arrived bool `json:"arrived"`
+		Tick    bool `json:"tick"`
 	}
 	out := []shipment{}
+	cutoff := time.Now().AddDate(0, -cfg.cleanupMonths(), 0)
 	for _, m := range mails {
-		arrived := m.Shipment == "delivered" || (m.ShipmentRef != "" && delivered[strings.ToLower(m.ShipmentRef)])
-		out = append(out, shipment{Mail: m, Arrived: arrived && m.Shipment != "receipt"})
+		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: tickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
 	}
 	reply(w, map[string]any{"mails": out})
 }
@@ -525,6 +523,7 @@ type settingsOut struct {
 	Unsubscribe bool         `json:"unsubscribe"`
 	Budget      float64      `json:"budget"`
 	AutoSort    bool         `json:"autoSort"`
+	Cleanup     int          `json:"cleanup"`
 }
 
 type accountOut struct {
@@ -550,7 +549,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
 		Minutes: cfg.minutes(), Days: cfg.days(), SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired,
-		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort,
+		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.cleanupMonths(),
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk})
@@ -572,6 +571,7 @@ type settingsIn struct {
 	Unsubscribe *bool        `json:"unsubscribe"`
 	Budget      *float64     `json:"budget"`
 	AutoSort    *bool        `json:"autoSort"`
+	Cleanup     *int         `json:"cleanup"`
 }
 
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -600,6 +600,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				return errors.New(say(r, "das Budget liegt zwischen 0 und 1000 $", "the budget is between $0 and $1000"))
 			}
 			cfg.Anthropic.Budget = *in.Budget
+		}
+		if in.Cleanup != nil {
+			if *in.Cleanup < 1 || *in.Cleanup > 120 {
+				return errors.New(say(r, "Monate zwischen 1 und 120", "months between 1 and 120"))
+			}
+			cfg.Cleanup.Months = *in.Cleanup
 		}
 		if in.AutoSort != nil {
 			cfg.Anthropic.AutoSort = *in.AutoSort

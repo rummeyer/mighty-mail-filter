@@ -30,7 +30,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   script and loads nothing from the internet; else as its text.
 - **Parcels** tab: announcements, tracking and deliveries ticked, to be
   deleted at once; proofs of posting never, nor trouble with a parcel not
-  arrived yet.
+  arrived yet — until older than two months (as set). Coupons older than that
+  without a date ticked too, a valid one never.
 - The AI only asked on the **KI** tab — a question, or sorting the mails not
   sorted yet at a press of a button — unless set to sort on its own; its
   spending counted, and refused past the month's budget. Claude Haiku 5.5 by

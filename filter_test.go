@@ -43,3 +43,28 @@ func TestBeyondRead(t *testing.T) {
 		t.Errorf("since before: %q", got)
 	}
 }
+
+// Ticked: parcels clearable or old, never a proof of posting; coupons expired, or old without a
+// date, never one still valid.
+func TestTicks(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name      string
+		got, want bool
+	}{
+		{"transit new", tickParcel(Mail{Shipment: "transit"}, false, false), true},
+		{"receipt old", tickParcel(Mail{Shipment: "receipt"}, false, true), false},
+		{"problem open, new", tickParcel(Mail{Shipment: "problem"}, false, false), false},
+		{"problem open, old", tickParcel(Mail{Shipment: "problem"}, false, true), true},
+		{"problem arrived", tickParcel(Mail{Shipment: "problem"}, true, false), true},
+		{"coupon expired", tickCoupon(Mail{Coupon: true, CouponExpires: "2026-09-30"}, false, now), true},
+		{"coupon undated, new", tickCoupon(Mail{Coupon: true}, false, now), false},
+		{"coupon undated, old", tickCoupon(Mail{Coupon: true}, true, now), true},
+		{"gift card valid, old", tickCoupon(Mail{Coupon: true, CouponExpires: "2027-12-31"}, true, now), false},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, c.got, c.want)
+		}
+	}
+}

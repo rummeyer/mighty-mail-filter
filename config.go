@@ -20,13 +20,14 @@ const defaultModel = "claude-haiku-5-5"
 
 // Config is config.yaml.
 type Config struct {
-	Web       WebConfig    `yaml:"web"`
-	Anthropic AIConfig     `yaml:"anthropic"`
-	Accounts  []Account    `yaml:"accounts"`
-	Scan      ScanConfig   `yaml:"scan"`
-	Spam      SpamConfig   `yaml:"spam"`
-	Coupons   CouponConfig `yaml:"coupons"`
-	Lists     ListConfig   `yaml:"lists"`
+	Web       WebConfig     `yaml:"web"`
+	Anthropic AIConfig      `yaml:"anthropic"`
+	Accounts  []Account     `yaml:"accounts"`
+	Scan      ScanConfig    `yaml:"scan"`
+	Spam      SpamConfig    `yaml:"spam"`
+	Coupons   CouponConfig  `yaml:"coupons"`
+	Lists     ListConfig    `yaml:"lists"`
+	Cleanup   CleanupConfig `yaml:"cleanup"`
 }
 
 // WebConfig is where the page is served, and its password's bcrypt hash: without one, the page
@@ -68,6 +69,22 @@ type ScanConfig struct {
 // SpamConfig: spam recognised is moved to the junk folder on its own, or only listed.
 type SpamConfig struct {
 	AutoMove bool `yaml:"auto_move,omitempty"`
+}
+
+// CleanupConfig: parcel and coupon mails older than so many months come ticked, to be deleted
+// with the rest; 0 is defaultCleanupMonths.
+type CleanupConfig struct {
+	Months int `yaml:"months,omitempty"`
+}
+
+// defaultCleanupMonths is after how many months parcel and coupon mails come ticked.
+const defaultCleanupMonths = 2
+
+func (c *Config) cleanupMonths() int {
+	if c.Cleanup.Months <= 0 {
+		return defaultCleanupMonths
+	}
+	return c.Cleanup.Months
 }
 
 // ListConfig: whether a newsletter deleted or marked as spam by hand is unsubscribed from too —

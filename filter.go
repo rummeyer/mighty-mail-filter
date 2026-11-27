@@ -257,6 +257,42 @@ func maybeParcel(category string) bool {
 }
 
 // autoActions moves spam and coupons past their date, as far as the settings say so.
+// arrivals says of each parcel mail, by ID, whether its parcel arrived: it, or a mail with its
+// number, says delivered.
+func arrivals(mails []Mail) map[string]bool {
+	delivered := map[string]bool{}
+	for _, m := range mails {
+		if m.Shipment == "delivered" && m.ShipmentRef != "" {
+			delivered[strings.ToLower(m.ShipmentRef)] = true
+		}
+	}
+	out := map[string]bool{}
+	for _, m := range mails {
+		if m.Shipment != "" {
+			out[m.ID] = m.Shipment != "receipt" && (m.Shipment == "delivered" || (m.ShipmentRef != "" && delivered[strings.ToLower(m.ShipmentRef)]))
+		}
+	}
+	return out
+}
+
+// clearable says whether a parcel mail may go without asking: not a proof of posting, and not
+// trouble with a parcel still out (to be picked up, customs) — that still wants doing.
+func clearable(m Mail, arrived bool) bool {
+	return m.Shipment != "" && m.Shipment != "receipt" && (m.Shipment != "problem" || arrived)
+}
+
+// tickParcel says whether a parcel mail comes ticked: clearable, or old — anything but a proof
+// of posting, which is kept whatever its age.
+func tickParcel(m Mail, arrived, old bool) bool {
+	return clearable(m, arrived) || (old && m.Shipment != "receipt")
+}
+
+// tickCoupon says whether a coupon mail comes ticked: expired, or old and not valid by its date
+// any more — a gift card still valid stays unticked, however old.
+func tickCoupon(m Mail, old bool, now time.Time) bool {
+	return m.Expired(now) || (old && m.CouponExpires == "")
+}
+
 func (f *Filter) autoActions(cfg *Config) error {
 	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired {
 		return nil

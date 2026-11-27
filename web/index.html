@@ -73,7 +73,7 @@
 
     <!-- Coupons, those running out soonest first. -->
     <section id="tab-coupons" class="tab" hidden>
-      <p class="muted"><span lang="de">Gutscheine, Rabattcodes und Angebote mit Ablaufdatum. Abgelaufene lassen sich auf einmal löschen — oder in den Einstellungen von selbst.</span><span lang="en">Vouchers, discount codes and offers with an expiry date. Expired ones can be deleted at once — or on their own, see Settings.</span></p>
+      <p class="muted"><span lang="de">Gutscheine, Rabattcodes und Angebote mit Ablaufdatum. Angehakt: abgelaufene, und ohne Ablaufdatum ältere als die Monate aus den Einstellungen — ein noch gültiger nie. Abgelaufene auch von selbst, siehe Einstellungen.</span><span lang="en">Vouchers, discount codes and offers with an expiry date. Ticked: expired ones, and without an expiry date those older than the months in the settings — one still valid never. Expired ones also on their own, see Settings.</span></p>
       <ul id="coupon-list" class="mails"></ul>
       <div id="coupon-actions" class="actions sticky" hidden></div>
     </section>
@@ -81,7 +81,7 @@
     <!-- What was taught: senders, and the mails the AI is shown as examples. -->
     <!-- Parcels: the carriers' and shops' mails about them, those arrived ticked. -->
     <section id="tab-shipments" class="tab" hidden>
-      <p class="muted"><span lang="de">Mails zu Sendungen: Ankündigung, unterwegs, in Zustellung, zugestellt — alle angehakt, um sie auf einmal zu löschen. Nicht angehakt: Einlieferungsbelege, und Probleme mit Sendungen, die noch nicht da sind (abholen, Zoll).</span><span lang="en">Mails about parcels: announced, on the way, out for delivery, delivered — all ticked, to be deleted at once. Not ticked: proofs of posting, and trouble with parcels not arrived yet (to pick up, customs).</span></p>
+      <p class="muted"><span lang="de">Mails zu Sendungen: Ankündigung, unterwegs, in Zustellung, zugestellt — alle angehakt, um sie auf einmal zu löschen. Nicht angehakt: Einlieferungsbelege, nie — und Probleme mit Sendungen, die noch nicht da sind (abholen, Zoll), bis sie älter als die Monate aus den Einstellungen sind.</span><span lang="en">Mails about parcels: announced, on the way, out for delivery, delivered — all ticked, to be deleted at once. Not ticked: proofs of posting, ever — and trouble with parcels not arrived yet (to pick up, customs), until older than the months in the settings.</span></p>
       <ul id="shipment-list" class="mails"></ul>
       <div id="shipment-actions" class="actions sticky" hidden></div>
     </section>
@@ -129,6 +129,7 @@
           <label><span lang="de">Tage zurück</span><span lang="en">Days back</span><input type="number" id="days" min="1" max="3650"></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
           <label class="check"><input type="checkbox" id="coupons-auto"><span lang="de">Abgelaufene Gutscheine von selbst löschen</span><span lang="en">Delete expired coupons on their own</span></label>
+          <label><span lang="de">Sendungen &amp; Gutscheine angehakt ab … Monaten</span><span lang="en">Parcels &amp; coupons ticked after … months</span><input type="number" id="cleanup" min="1" max="120"></label>
           <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
         </div>
 
