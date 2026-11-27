@@ -553,8 +553,8 @@ loaders.learned = async () => {
     // Two groups, spam first, each in alphabetical order; compact, one after the other: the
     // address, a red ✗ for spam, a green ✓ for not spam. A click forgets it — after "Sicher?", as
     // everywhere.
-    const chip = ([addr, kind]) => {
-      const b = el('button', `sender ${kind === 'spam' ? 'is-spam' : 'is-ham'}`, addr, el('span', 'mark', kind === 'spam' ? '✗' : '✓'));
+    const chip = ([addr, kind], comma) => {
+      const b = el('button', `sender ${kind === 'spam' ? 'is-spam' : 'is-ham'}`, addr, el('span', 'mark', kind === 'spam' ? '✗' : '✓'), comma ? el('span', 'comma', ',') : null);
       b.type = 'button';
       b.title = `${kind === 'spam' ? 'Spam' : T('kein Spam', 'not spam')} — ${T('klicken zum Vergessen', 'click to forget')}`;
       b.addEventListener('click', () => { if (sure(b)) forget({ sender: addr }); });
@@ -564,8 +564,8 @@ loaders.learned = async () => {
       const list = senders.filter(([, k]) => k === kind).map(([a]) => a)
         .sort((a, b) => a.replace(/^@/, '').localeCompare(b.replace(/^@/, ''), LOCALE, { sensitivity: 'base' }));
       if (list.length === 0) return null;
-      // The comma stays with its sender: a line never starts with one.
-      const chips = list.map((a, i) => el('span', 'chip', chip([a, kind]), i < list.length - 1 ? ', ' : '')).flatMap((c) => [c, ' ']);
+      // The comma is part of its sender: a line never starts with one, nor is it left behind.
+      const chips = list.flatMap((a, i) => [chip([a, kind], i < list.length - 1), ' ']);
       return el('p', 'senders', el('strong', '', `${title} (${list.length}): `), ...chips);
     };
     const groups = [group('spam', 'Spam'), group('ham', T('Kein Spam', 'Not spam'))].filter(Boolean);
