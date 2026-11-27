@@ -192,3 +192,26 @@ func TestMovedByHand(t *testing.T) {
 		t.Error("gone alone counted")
 	}
 }
+
+// A mail older than the window read was not looked for: it stays known, sorted — going back to
+// all mail finds nothing new. One within the window and gone from the server is dropped.
+func TestKeepOutsideWindow(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	now := time.Now()
+	st.Add([]*Mail{
+		{ID: "old", Account: "a", Folder: "INBOX", UID: 1, Date: now.AddDate(-5, 0, 0), Classified: true, Category: "newsletter"},
+		{ID: "new", Account: "a", Folder: "INBOX", UID: 2, Date: now.AddDate(0, 0, -3)},
+		{ID: "here", Account: "a", Folder: "INBOX", UID: 3, Date: now.AddDate(0, 0, -1)},
+	})
+	gone := st.Keep("a", "INBOX", map[uint32]bool{3: true}, now.AddDate(0, 0, -90))
+	if len(gone) != 1 || gone[0].ID != "new" {
+		t.Fatalf("gone: %+v", gone)
+	}
+	if m, ok := st.Get("old"); !ok || !m.Classified {
+		t.Error("old mail outside the window dropped")
+	}
+	// All mail: the old one, not on the server, goes now.
+	if gone := st.Keep("a", "INBOX", map[uint32]bool{3: true}, time.Time{}); len(gone) != 1 || gone[0].ID != "old" {
+		t.Errorf("all mail: %+v", gone)
+	}
+}

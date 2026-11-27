@@ -199,7 +199,7 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	for _, uid := range uids {
 		present[uid] = true
 	}
-	gone := st.Keep(a.Name, folder, present)
+	gone := st.Keep(a.Name, folder, present, since)
 	var got []Mail
 	known := st.UIDs(a.Name, folder)
 	var fresh []uint32

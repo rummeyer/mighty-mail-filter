@@ -269,12 +269,17 @@ func (s *Store) UIDs(account, folder string) map[uint32]bool {
 	return out
 }
 
-// Keep drops the folder's mails no longer there, or older than wanted: only the UIDs given stay.
-func (s *Store) Keep(account, folder string, uids map[uint32]bool) []Mail {
+// Keep drops the mails of a folder no longer there. Only those the search could have found: a
+// mail older than `since` (zero: none) was not looked for, not deleted — it stays known, sorted,
+// so that reading further back again finds nothing new. A day's grace for the server's dates.
+func (s *Store) Keep(account, folder string, uids map[uint32]bool, since time.Time) []Mail {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var gone []Mail
 	for id, m := range s.mails {
+		if !since.IsZero() && m.Date.Before(since.AddDate(0, 0, 2)) {
+			continue
+		}
 		if m.Account == account && m.Folder == folder && !uids[m.UID] {
 			gone = append(gone, *m)
 			delete(s.mails, id)
