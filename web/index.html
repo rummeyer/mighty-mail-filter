@@ -161,13 +161,13 @@
           <label class="check"><input type="checkbox" id="all-mail"><span lang="de">Alle Mails lesen, egal wie alt (statt „Tage zurück“)</span><span lang="en">Read all mail, however old (instead of "days back")</span></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam von selbst in den Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder on its own</span></label>
           <label class="check"><input type="checkbox" id="coupons-auto"><span lang="de">Abgelaufene Gutscheine von selbst löschen</span><span lang="en">Delete expired coupons on their own</span></label>
-          <label class="check"><input type="checkbox" id="bulk-auto"><span lang="de">Automails von selbst löschen, wenn älter als die Monate unten — angemeldet bleiben</span><span lang="en">Delete automails on their own once older than the months below — staying subscribed</span></label>
-          <label><span lang="de">Sendungen, Gutscheine &amp; Automails angehakt ab … Monaten</span><span lang="en">Parcels, coupons &amp; automails ticked after … months</span><input type="number" id="cleanup" min="1" max="120"></label>
+          <!-- One field for both: old automails deleted after it, and parcels, coupons and automails ticked from it on. -->
+          <label class="check inline"><input type="checkbox" id="bulk-auto"><span lang="de">Alte Automails löschen nach</span><span lang="en">Delete old automails after</span> <input type="number" id="cleanup" min="1" max="120" title="Ab da auch angehakt: Sendungen, Gutscheine, Automails"> <span lang="de">Monaten</span><span lang="en">months</span></label>
           <fieldset class="wide">
             <legend><span lang="de">Automails sind diese Arten</span><span lang="en">Automails are these kinds</span></legend>
             <div id="bulk-kinds" class="kinds"></div>
           </fieldset>
-          <label class="wide"><span lang="de">Nie eine Automail, wenn der Betreff eines dieser Wörter enthält (Komma oder Zeile; leer = Standard)</span><span lang="en">Never an automail if the subject has one of these words (comma or line; empty = default)</span><textarea id="keep-words" rows="3"></textarea></label>
+          <label class="wide"><span lang="de">Nie löschen, wenn der Betreff enthält</span><span lang="en">Never delete if the subject has</span><textarea id="keep-words" rows="5"></textarea></label>
           <label class="check"><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen und als Spam auch abmelden — mit einem Klick, wo sie es anbieten</span><span lang="en">Unsubscribe from newsletters deleted or marked as spam — in one click, where they offer it</span></label>
         </div>
 

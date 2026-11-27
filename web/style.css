@@ -302,7 +302,7 @@ fieldset.wide, label.wide { grid-column: 1 / -1; }
 fieldset.wide { border: 1px solid var(--rule); padding: 8px 12px 10px; margin: 0; min-width: 0; }
 fieldset.wide legend { padding: 0 4px; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-#keep-words { width: 100%; box-sizing: border-box; font: inherit; }
+#keep-words { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.5; padding: 8px 10px; }
 
 /* A long text beside a box must not squeeze it to a dot. */
 label.check input[type=checkbox] { flex: none; }
@@ -327,3 +327,7 @@ details.group > summary h2 .count { letter-spacing: 1px; font-weight: 400; }
 h2 .gicon { flex: none; margin-left: 2px; }
 h2 .gicon.bad { color: var(--bad); }
 h2 .gicon.ok { color: var(--ok); }
+
+/* A box, its words and a number on one line: "Alte Automails löschen nach [2] Monaten". */
+.grid label.check.inline { flex-wrap: nowrap; white-space: nowrap; }
+.grid label.check.inline input[type=number] { width: 3.2em; min-width: 0; flex: none; padding: 4px 6px; text-align: center; }
