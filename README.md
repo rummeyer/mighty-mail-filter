@@ -41,7 +41,10 @@ with a list to check before anything happens.
   mail becomes an example the AI is shown from then on, and its sender is spam
   from now on. *Not spam* works the same way round, and moves a mail out of the
   junk folder back to the inbox. Under *Learned* you see — and can forget —
-  everything it was taught.
+  everything it was taught, and add rules: an address, a domain (its
+  subdomains too, never a look-alike — a fake "Hostly" invoice from another
+  domain stays spam) or a name found in the sender's name, always wanted or
+  always spam.
 - **Newsletters left, not only deleted.** Delete a newsletter, or mark it as
   spam, and its list is left too: in one click, as the mail offers it
   (RFC 8058) — a POST to the link in its `List-Unsubscribe` header, which bulk
@@ -88,7 +91,9 @@ Then open `http://<host>:8596` and fill in **Settings**:
   Opus 5.5 are there to choose. Without a key the mail is
   only read and listed.
 - **Fetching & automatic:** how often and how far back; whether spam is moved
-  and expired coupons deleted on their own, or only listed.
+  and expired coupons deleted on their own, or only listed. Spam is moved on
+  its own only when at most two weeks old; older mail, read in later, waits
+  under *Spam* to be looked through.
 - **Access:** the page answers the home network only — loopback, private and
   link-local addresses, also behind a reverse proxy on the same machine: the
   mailbox passwords are behind it, so from outside there is not even a login.

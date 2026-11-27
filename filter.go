@@ -217,6 +217,8 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 			return ctx.Err()
 		}
 		batch := todo[start:min(start+classifyBatch, len(todo))]
+		// Taught while sorting: heeded from the next batch on.
+		learned = f.store.Learned()
 		verdicts, err := ai.Classify(ctx, batch, learned)
 		if err != nil {
 			return fmt.Errorf("AI: %w", err)
@@ -231,11 +233,14 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 				mm.Category, mm.Spam, mm.SpamWhy = v.Category, v.Spam, v.SpamWhy
 				mm.Coupon, mm.CouponWhat, mm.CouponExpires = v.Coupon, v.CouponWhat, v.CouponExpires
 				mm.Shipment, mm.ShipmentRef, mm.ShipmentWhat, mm.ShipChecked = v.Shipment, strings.TrimSpace(v.ShipmentRef), v.ShipmentWhat, true
-				switch learned.Senders[strings.ToLower(mm.FromAddr)] {
+				switch v := learned.Verdict(*mm); v {
 				case "spam":
 					mm.Spam, mm.SpamWhy = true, "sender marked as spam"
 				case "ham":
 					mm.Spam, mm.SpamWhy = false, ""
+				}
+				if mm.Marked == "" {
+					mm.Marked = learned.Verdict(*mm)
 				}
 			})
 			done++
@@ -300,6 +305,9 @@ func tickCoupon(m Mail, old bool, now time.Time) bool {
 	return m.Expired(now) || (old && m.CouponExpires == "")
 }
 
+// autoMoveDays is how new a mail is moved to the junk folder on its own.
+const autoMoveDays = 14
+
 func (f *Filter) autoActions(cfg *Config) error {
 	if !cfg.Spam.AutoMove && !cfg.Coupons.DeleteExpired {
 		return nil
@@ -315,7 +323,10 @@ func (f *Filter) autoActions(cfg *Config) error {
 		}
 	}
 	if cfg.Spam.AutoMove {
-		spam := f.store.All(func(m *Mail) bool { return m.IsSpam() })
+		// Only new mail: the old, read later on, is listed to be looked through — a sort
+		// over years must not move hundreds unseen.
+		recent := today.AddDate(0, 0, -autoMoveDays)
+		spam := f.store.All(func(m *Mail) bool { return m.IsSpam() && m.Date.After(recent) })
 		if n, err := f.moveTo(cfg, spam, true); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {

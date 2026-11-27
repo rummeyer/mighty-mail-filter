@@ -79,6 +79,10 @@
       <p class="muted"><span lang="de">Was der Filter des Anbieters in den Spam-Ordner gelegt hat und die KI für keinen Spam hält — sie urteilt dabei selbst, nicht nach dem Ordner. Angehakt: zurück in den Posteingang, Absender als kein Spam gelernt. Nur wenn der Spam-Ordner unter Einstellungen mitgelesen wird.</span><span lang="en">What the provider's filter put in the junk folder and the AI takes for no spam — judging it itself, not by the folder. Ticked: back to the inbox, the sender learned as not spam. Only if the junk folder is read, see Settings.</span></p>
       <ul id="junk-list" class="mails"></ul>
       <div id="junk-actions" class="actions sticky" hidden></div>
+      <h2><span lang="de">Im Spam-Ordner, als Spam erkannt</span><span lang="en">In the junk folder, taken for spam</span></h2>
+      <p class="muted"><span lang="de">Zum Durchsehen: was die KI dort für Spam hält, auch was sie selbst hineinverschoben hat. Nicht angehakt; Erwünschtes anhaken und zurückholen — oder unter Gelernt einen Absender, eine Domain oder einen Namen als immer erwünscht eintragen.</span><span lang="en">To look through: what the AI takes for spam there, also what it moved there itself. Not ticked; tick what is wanted and bring it back — or, under Learned, enter a sender, a domain or a name as always wanted.</span></p>
+      <ul id="junk-spam-list" class="mails"></ul>
+      <div id="junk-spam-actions" class="actions sticky" hidden></div>
     </section>
 
     <!-- Coupons, those running out soonest first. -->
@@ -99,6 +103,12 @@
     <section id="tab-learned" class="tab" hidden>
       <h2><span lang="de">Absender</span><span lang="en">Senders</span></h2>
       <p id="senders" class="senders"></p>
+      <form id="rule-form" class="rule-form">
+        <input id="rule-text" type="text" autocomplete="off" placeholder="hostly.example · Erika Muster · news@shop.example">
+        <button type="submit" id="rule-ham"><span lang="de">✓ Immer erwünscht</span><span lang="en">✓ Always wanted</span></button>
+        <button type="button" id="rule-spam" class="danger"><span lang="de">✗ Immer Spam</span><span lang="en">✗ Always spam</span></button>
+      </form>
+      <p class="muted"><span lang="de">Eine Adresse, eine Domain (gilt auch für ihre Unterdomains, nicht für ähnlich klingende — gefälschte „Hostly“-Rechnungen von anderen Domains bleiben Spam) oder ein Name, der im Absendernamen vorkommt.</span><span lang="en">An address, a domain (its subdomains too, not look-alikes — fake "Hostly" invoices from other domains stay spam) or a name found in the sender's name.</span></p>
       <h2><span lang="de">Spam</span><span lang="en">Spam</span></h2>
       <ul id="ex-spam" class="rows"></ul>
       <h2><span lang="de">Kein Spam</span><span lang="en">Not spam</span></h2>

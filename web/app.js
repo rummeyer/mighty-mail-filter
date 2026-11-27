@@ -459,11 +459,14 @@ $('sort-now').addEventListener('click', async () => {
 
 const backButton = { label: T('Zurück in den Posteingang', 'Back to the inbox'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
 const junkList = new MailList($('junk-list'), $('junk-actions'), [backButton]);
+const junkSpamList = new MailList($('junk-spam-list'), $('junk-spam-actions'), [backButton]);
 const spamList = new MailList($('spam-list'), $('spam-actions'), [hamButton, { label: T('In Spam-Ordner', 'To junk folder'), className: 'danger', run: (ids, list) => markSpam(ids, list, true) }]);
 loaders.spam = async () => {
   try {
     const junk = mine((await api('GET', '/api/junk/ham')).mails);
     junkList.set(junk, { checked: true, empty: T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.') });
+    const junkSpam = mine((await api('GET', '/api/junk/spam')).mails);
+    junkSpamList.set(junkSpam, { checked: false, empty: T('Nichts.', 'Nothing.') });
     const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
   } catch (e) { toast(e.message, true); }
@@ -536,6 +539,20 @@ loaders.learned = async () => {
     if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
   } catch (e) { toast(e.message, true); }
 };
+
+async function addRule(spam) {
+  const text = $('rule-text').value.trim();
+  if (!text) { $('rule-text').focus(); return; }
+  try {
+    const res = await api('POST', '/api/learned/rule', { text, spam });
+    $('rule-text').value = '';
+    toast(T(`Gelernt: „${text}“ ${spam ? 'immer Spam' : 'immer erwünscht'} — ${res.marked} Mail(s)`, `Learned: "${text}" ${spam ? 'always spam' : 'always wanted'} — ${res.marked} mail(s)`));
+    loaders.learned();
+    refreshCounts();
+  } catch (e) { toast(e.message, true); }
+}
+$('rule-form').addEventListener('submit', (e) => { e.preventDefault(); addRule(false); });
+$('rule-spam').addEventListener('click', (e) => { if (sure(e.currentTarget)) addRule(true); });
 
 /** A list of the latest ten, the rest behind "alle zeigen" — the newest first already. */
 const SHORT = 10;

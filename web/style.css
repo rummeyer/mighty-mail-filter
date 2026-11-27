@@ -285,3 +285,6 @@ iframe.mailview { display: block; width: 100%; height: 65vh; margin-top: 8px; bo
 .senders .is-ham .mark { color: var(--ok); }
 ul.rows li.more-row { border: 0; justify-content: flex-start; }
 button.link.more { font-size: 11px; letter-spacing: 1px; padding: 4px 0; }
+
+.rule-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.rule-form input { flex: 1 1 220px; min-width: 0; }

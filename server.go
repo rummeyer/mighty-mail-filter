@@ -104,12 +104,14 @@ func (s *server) routes() http.Handler {
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
 	api("GET /api/junk/ham", s.wrongJunk)
+	api("GET /api/junk/spam", s.junkSpam)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
 	})
 	api("GET /api/learned", s.learned)
 	api("POST /api/learned/forget", s.forget)
+	api("POST /api/learned/rule", s.rule)
 	api("GET /api/settings", s.getSettings)
 	api("PUT /api/settings", s.putSettings)
 	api("POST /api/accounts/folders", s.folders)
@@ -446,6 +448,17 @@ func (s *server) wrongJunk(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.Classified && !m.IsSpam() && inJunkFolder(cfg, m) }))})
 }
 
+// junkSpam are the mails in a junk folder the AI took for spam, nobody taught: to be looked
+// through, those moved there on their own among them.
+func (s *server) junkSpam(w http.ResponseWriter, r *http.Request) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.Marked == "" && m.Spam && inJunkFolder(cfg, m) }))})
+}
+
 // couponList are the coupons, those running out soonest first, those without a date last.
 func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	cfg, err := s.cfg.read()
@@ -528,6 +541,24 @@ func (s *server) forget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, map[string]bool{"ok": true})
+}
+
+// rule teaches a sender, a domain or a name as always spam or always not.
+func (s *server) rule(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Text string `json:"text"`
+		Spam bool   `json:"spam"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	n, err := s.store.Rule(in.Text, in.Spam)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.filter.log.Printf("rule %q: %s, %d mail(s) marked", ruleKey(in.Text), map[bool]string{true: "spam", false: "not spam"}[in.Spam], n)
+	reply(w, map[string]int{"marked": n})
 }
 
 // settingsOut are the settings as the page gets them: the secrets only as set or not.

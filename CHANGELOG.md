@@ -41,6 +41,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - The junk folder read too: the AI judges its mails by themselves, never by the
   folder, and those it takes for no spam are listed under Spam, ticked, to go
   back to the inbox.
+- Rules under Learned: an address, a domain (its subdomains too, never a
+  look-alike) or a name in the sender's name, always wanted or always spam —
+  every mail known that fits marked at once, those sorted before as well.
+  What is taught while sorting counts from the next batch on.
+- Spam moved on its own only when at most two weeks old: old mail, read later,
+  is listed instead. The junk folder's mails taken for spam listed under Spam,
+  to be looked through.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

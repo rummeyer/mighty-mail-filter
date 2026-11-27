@@ -19,7 +19,7 @@ func TestStoreTeachAndReload(t *testing.T) {
 	if got, _ := st.Get(m.ID); !got.IsSpam() {
 		t.Error("marked spam: want spam")
 	}
-	if st.Sender("news@shop.example") != "spam" {
+	if st.Sender(Mail{FromAddr: "news@shop.example"}) != "spam" {
 		t.Error("sender not learned")
 	}
 	// Changing one's mind: the example moves to the other kind.
@@ -79,5 +79,48 @@ func TestTeachSender(t *testing.T) {
 		if got, _ := st.Get(id); got.IsSpam() != want {
 			t.Errorf("%s spam %v, want %v", id, got.IsSpam(), want)
 		}
+	}
+}
+
+// Rules for a domain or a name: the real sender always wanted, a look-alike domain not; mails
+// known marked at once, and those taught before marked when the store opens.
+func TestRules(t *testing.T) {
+	for in, want := range map[string]string{"hostly.example": "@hostly.example", "@Hostly.de": "@hostly.example", "Erika Muster": "erika muster", "<News@Shop.example>": "news@shop.example", " ": ""} {
+		if got := ruleKey(in); got != want {
+			t.Errorf("ruleKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	mails := []*Mail{
+		{ID: "1", From: "HOSTLY", FromAddr: "info@news.hostly.example", Spam: true},
+		{ID: "2", From: "HOSTLY GMBH", FromAddr: "billing@rechnunghostlyhosts.de", Spam: true},
+		{ID: "3", From: "ARCADE (via Fanclub)", FromAddr: "bingo@fanclub.example", Spam: true},
+		{ID: "4", From: "Fanclub", FromAddr: "bingo@fanclub.example"},
+	}
+	st.Add(mails)
+	if n, err := st.Rule("hostly.example", false); err != nil || n != 1 {
+		t.Fatalf("hostly: %d %v", n, err)
+	}
+	if n, _ := st.Rule("Arcade", false); n != 1 {
+		t.Errorf("arcade: %d", n)
+	}
+	want := map[string]bool{"1": false, "2": true, "3": false, "4": false}
+	for id, spam := range want {
+		if m, _ := st.Get(id); m.IsSpam() != spam {
+			t.Errorf("mail %s: spam %v", id, m.IsSpam())
+		}
+	}
+	// The exact address beats a name; ham beats spam among names and domains.
+	st.Teach(Mail{ID: "x", From: "ARCADE", FromAddr: "jt@spam.example"}, true)
+	if v := st.Sender(Mail{From: "ARCADE", FromAddr: "jt@spam.example"}); v != "spam" {
+		t.Errorf("address first: %q", v)
+	}
+	// Read later, sorted before the rule: marked when the store opens.
+	st.Add([]*Mail{{ID: "5", From: "Gameshop", FromAddr: "noreply@news.hostly.example", Spam: true}})
+	st.Save()
+	again, _ := openStore(dir)
+	if m, _ := again.Get("5"); m.IsSpam() {
+		t.Error("not relearned")
 	}
 }

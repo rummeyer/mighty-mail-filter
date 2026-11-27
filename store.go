@@ -161,6 +161,11 @@ func openStore(dir string) (*Store, error) {
 	if s.learned.Senders == nil {
 		s.learned.Senders = map[string]string{}
 	}
+	if s.relearn() > 0 {
+		if err := s.saveIndex(); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -448,11 +453,103 @@ func (s *Store) Leave(left []Left) error {
 	return writeJSON(s.learnedPath(), s.learned)
 }
 
-// Sender is what someone taught of a sender: "spam", "ham" or "".
-func (s *Store) Sender(addr string) string {
+// Sender is what someone taught of a mail's sender: "spam", "ham" or "".
+func (s *Store) Sender(m Mail) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.learned.Senders[strings.ToLower(addr)]
+	return s.learned.Verdict(m)
+}
+
+// ruleKey is what a rule typed in is kept as: an address as it is, a domain as "@domain", anything
+// else as a name — all in lower case; "" if nothing.
+func ruleKey(text string) string {
+	t := strings.ToLower(strings.TrimSpace(text))
+	t = strings.TrimSuffix(strings.TrimPrefix(t, "<"), ">")
+	switch {
+	case t == "":
+		return ""
+	case strings.HasPrefix(t, "@"):
+		return t
+	case strings.Contains(t, "@"):
+		return t
+	case strings.Contains(t, ".") && !strings.ContainsAny(t, " \t"):
+		return "@" + t
+	}
+	return t
+}
+
+// matches says whether a rule's key fits the mail's sender: its address; its domain, or one
+// below it ("@hostly.example" fits news.hostly.example, not rechnunghostly.example); or a name, in the sender's
+// name ("arcade" fits "ARCADE (via Fanclub)").
+func matches(key string, m Mail) bool {
+	addr := strings.ToLower(m.FromAddr)
+	switch {
+	case strings.HasPrefix(key, "@"):
+		at := strings.LastIndex(addr, "@")
+		if at < 0 {
+			return false
+		}
+		domain, d := addr[at+1:], key[1:]
+		return domain == d || strings.HasSuffix(domain, "."+d)
+	case strings.Contains(key, "@"):
+		return addr == key
+	}
+	return key != "" && strings.Contains(strings.ToLower(m.From), key)
+}
+
+// Verdict is what was taught of the mail's sender: "spam", "ham" or "". The address taught wins;
+// else a domain or name, not spam before spam.
+func (l Learned) Verdict(m Mail) string {
+	if v := l.Senders[strings.ToLower(m.FromAddr)]; v != "" {
+		return v
+	}
+	found := ""
+	for key, v := range l.Senders {
+		if !strings.Contains(key, "@") || strings.HasPrefix(key, "@") {
+			if matches(key, m) && (found == "" || v == "ham") {
+				found = v
+			}
+		}
+	}
+	return found
+}
+
+// Rule teaches a sender, a domain or a name as always spam or always not, and marks every mail
+// known that fits. It says how many.
+func (s *Store) Rule(text string, spam bool) (int, error) {
+	key := ruleKey(text)
+	if key == "" {
+		return 0, errors.New("no sender")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	mark := map[bool]string{true: "spam", false: "ham"}[spam]
+	s.learned.Senders[key] = mark
+	n := 0
+	for _, mm := range s.mails {
+		if matches(key, *mm) && mm.Marked != mark {
+			mm.Marked = mark
+			n++
+		}
+	}
+	if err := s.saveIndex(); err != nil {
+		return 0, err
+	}
+	return n, writeJSON(s.learnedPath(), s.learned)
+}
+
+// relearn marks the mails not marked yet whose sender was taught: those read, or sorted, before.
+func (s *Store) relearn() int {
+	n := 0
+	for _, mm := range s.mails {
+		if mm.Marked == "" {
+			if v := s.learned.Verdict(*mm); v != "" {
+				mm.Marked = v
+				n++
+			}
+		}
+	}
+	return n
 }
 
 func latest(list []Example) []Example {
