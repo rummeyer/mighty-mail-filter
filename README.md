@@ -59,8 +59,9 @@ As a service on a Raspberry Pi: [mighty-mail-filter.service](mighty-mail-filter.
 
 ## The page at a glance
 
-Along the top: when mail was fetched last and next, **Jetzt abrufen** to fetch
-now, DE | EN, light and dark. Below the logo the tabs:
+Along the top: when mail was processed last and next, **Jetzt verarbeiten** to
+run everything now — fetch, sort, move, delete — DE | EN, light and dark.
+Below the logo the tabs:
 
 | Tab | For |
 |---|---|
