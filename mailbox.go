@@ -509,17 +509,11 @@ func mailText(a Account, m Mail) (text string, isHTML bool, err error) {
 
 // moveMails moves mails of one folder to another: the trash, the junk folder or back.
 func moveMails(a Account, folder string, uids []uint32, dest string) error {
-	if len(uids) == 0 {
-		return nil
-	}
-	c, err := dial(a)
-	if err != nil {
-		return err
-	}
-	defer c.Logout()
-	if _, err := c.Select(folder, false); err != nil {
-		return err
-	}
+	return moveMailsEach(a, folder, uids, dest, nil)
+}
+
+// moveSelected moves mails by UID from the folder selected.
+func moveSelected(c *client.Client, uids []uint32, dest string) error {
 	set := new(imap.SeqSet)
 	set.AddNum(uids...)
 	if ok, _ := c.Support("MOVE"); ok {
@@ -534,6 +528,36 @@ func moveMails(a Account, folder string, uids []uint32, dest string) error {
 		return err
 	}
 	return c.UidStore(set, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil)
+}
+
+// movePortion is how many mails are moved by one command: a server takes ten thousand at once
+// for minutes without a word; in portions, how far it got can be shown.
+const movePortion = 500
+
+// moveMailsEach moves mails as moveMails does, a portion at a time over one connection, telling
+// step how many each portion moved.
+func moveMailsEach(a Account, folder string, uids []uint32, dest string, step func(int)) error {
+	if len(uids) == 0 {
+		return nil
+	}
+	c, err := dial(a)
+	if err != nil {
+		return err
+	}
+	defer c.Logout()
+	if _, err := c.Select(folder, false); err != nil {
+		return err
+	}
+	for start := 0; start < len(uids); start += movePortion {
+		part := uids[start:min(start+movePortion, len(uids))]
+		if err := moveSelected(c, part, dest); err != nil {
+			return err
+		}
+		if step != nil {
+			step(len(part))
+		}
+	}
+	return nil
 }
 
 // accountFolders are an account's folders, and its trash and junk as they would be used.

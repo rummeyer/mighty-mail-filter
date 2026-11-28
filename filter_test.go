@@ -120,3 +120,34 @@ func TestBulkSettings(t *testing.T) {
 		}
 	}
 }
+
+// A long action runs on its own, one at a time, and tells how far it got.
+func TestWork(t *testing.T) {
+	f := &Filter{}
+	release := make(chan struct{})
+	id, err := f.Start("Moving", 10, func(step func(int)) (any, error) {
+		step(4)
+		<-release
+		step(6)
+		return "done", nil
+	})
+	if err != nil || id != 1 {
+		t.Fatalf("start: %d %v", id, err)
+	}
+	if _, err := f.Start("Another", 1, func(func(int)) (any, error) { return nil, nil }); err != errBusy {
+		t.Errorf("second while busy: %v", err)
+	}
+	for f.Work().Done < 4 {
+		time.Sleep(time.Millisecond)
+	}
+	if w := f.Work(); !w.Active || w.Done != 4 || w.Total != 10 || w.Label != "Moving" {
+		t.Errorf("under way: %+v", w)
+	}
+	close(release)
+	for f.Work().Active {
+		time.Sleep(time.Millisecond)
+	}
+	if w := f.Work(); w.Done != 10 || w.Result != "done" || w.Error != "" {
+		t.Errorf("done: %+v", w)
+	}
+}

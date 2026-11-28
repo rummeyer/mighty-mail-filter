@@ -351,3 +351,11 @@ input:disabled { cursor: not-allowed; }
 /* A mailbox card's buttons, side by side at its foot: connect, and empty its trash. */
 .card-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .card-actions button { white-space: nowrap; }
+
+/* A long action: the page greyed out behind a card with a progress bar; nothing else clickable. */
+.work { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(40, 40, 40, 0.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.work[hidden] { display: none; }
+.work-card { background: var(--panel); border: 1px solid var(--panel-edge); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); padding: 22px 24px; width: min(420px, calc(100vw - 32px)); }
+.work-label { margin: 0 0 14px; font-weight: 700; color: var(--headline); }
+.work .progress { margin: 0 0 8px; }
+body.working { overflow: hidden; }

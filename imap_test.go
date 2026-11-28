@@ -169,3 +169,34 @@ func TestEmptyTrash(t *testing.T) {
 		t.Errorf("empty again: %d %v", n, err)
 	}
 }
+
+// Many mails move a portion at a time, each portion told; all arrive.
+func TestMoveInPortions(t *testing.T) {
+	mails := make([]string, 1200)
+	for i := range mails {
+		mails[i] = couponMail
+	}
+	acc := imapServer(t, mails...)
+	st, _ := openStore(t.TempDir())
+	if _, err := syncAccount(acc, st, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	var uids []uint32
+	for _, m := range st.All(nil) {
+		uids = append(uids, m.UID)
+	}
+	var steps []int
+	if err := moveMailsEach(acc, "INBOX", uids, "Trash", func(n int) { steps = append(steps, n) }); err != nil {
+		t.Fatal(err)
+	}
+	sum := 0
+	for _, n := range steps {
+		sum += n
+	}
+	if len(steps) != (len(uids)+movePortion-1)/movePortion || sum != len(uids) {
+		t.Errorf("steps %v for %d mails", steps, len(uids))
+	}
+	if n, _ := folderCount(acc, "Trash"); n != len(uids) {
+		t.Errorf("in the trash: %d of %d", n, len(uids))
+	}
+}

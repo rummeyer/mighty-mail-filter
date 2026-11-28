@@ -35,6 +35,60 @@ type Filter struct {
 	sortOnce bool
 	// How far the sorting under way is: mails done of all.
 	sortDone, sortTotal int
+
+	// work is the long action the page waits for — moving or deleting many mails — and how far
+	// it got; one at a time.
+	workMu sync.Mutex
+	work   Work
+}
+
+// Work is a long action the page shows with a progress bar, over a page it cannot be used
+// beside: what, how far, and how it ended.
+type Work struct {
+	ID     int    `json:"id"`
+	Label  string `json:"label"`
+	Done   int    `json:"done"`
+	Total  int    `json:"total"`
+	Active bool   `json:"active"`
+	Error  string `json:"error,omitempty"`
+	Result any    `json:"result,omitempty"`
+}
+
+// errBusy: a long action is under way already.
+var errBusy = errors.New("busy")
+
+// Start runs a long action on its own, the page told how far it got; its result once done. It
+// says the action's number, or errBusy.
+func (f *Filter) Start(label string, total int, run func(step func(int)) (any, error)) (int, error) {
+	f.workMu.Lock()
+	if f.work.Active {
+		f.workMu.Unlock()
+		return 0, errBusy
+	}
+	f.work = Work{ID: f.work.ID + 1, Label: label, Total: total, Active: true}
+	id := f.work.ID
+	f.workMu.Unlock()
+	go func() {
+		result, err := run(func(n int) {
+			f.workMu.Lock()
+			f.work.Done = min(f.work.Done+n, f.work.Total)
+			f.workMu.Unlock()
+		})
+		f.workMu.Lock()
+		defer f.workMu.Unlock()
+		f.work.Active, f.work.Result, f.work.Done = false, result, f.work.Total
+		if err != nil {
+			f.work.Error = err.Error()
+		}
+	}()
+	return id, nil
+}
+
+// Work is the long action under way, or the last one.
+func (f *Filter) Work() Work {
+	f.workMu.Lock()
+	defer f.workMu.Unlock()
+	return f.work
 }
 
 // Status is what the page shows above: when the mail was last read, and how it went.
@@ -362,6 +416,11 @@ func (f *Filter) autoActions(cfg *Config) error {
 // moveTo moves mails to their account's trash, or junk folder: those there already stay. It
 // says how many it moved.
 func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
+	return f.moveToEach(cfg, mails, junk, nil)
+}
+
+// moveToEach moves as moveTo does, telling step how many each portion moved.
+func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)) (int, error) {
 	type place struct{ account, folder string }
 	groups := map[place][]Mail{}
 	for _, m := range mails {
@@ -410,7 +469,7 @@ func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
 			uids = append(uids, m.UID)
 			ids = append(ids, m.ID)
 		}
-		if err := moveMails(a, k.folder, uids, dest); err != nil {
+		if err := moveMailsEach(a, k.folder, uids, dest, step); err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, k.folder, err))
 			continue
 		}
@@ -534,6 +593,11 @@ func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 // Delete moves the mails with the IDs to the trash, the lists they came by left first — unless
 // they are only cleared away (parcels arrived, coupons run out): then only moved.
 func (f *Filter) Delete(ids []string, leave bool) (int, Unsubscribed, error) {
+	return f.DeleteEach(ids, leave, nil)
+}
+
+// DeleteEach deletes as Delete does, telling step how many each portion moved.
+func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
 		return 0, Unsubscribed{}, err
@@ -543,7 +607,7 @@ func (f *Filter) Delete(ids []string, leave bool) (int, Unsubscribed, error) {
 	if leave {
 		u = f.unsubscribe(cfg, mails)
 	}
-	n, err := f.moveTo(cfg, mails, false)
+	n, err := f.moveToEach(cfg, mails, false, step)
 	if n > 0 {
 		f.log.Printf("%d mail(s) moved to the trash", n)
 	}
@@ -553,6 +617,11 @@ func (f *Filter) Delete(ids []string, leave bool) (int, Unsubscribed, error) {
 // MarkSpam teaches the mails as spam and moves them to the junk folder, the lists they came by
 // left first — or teaches them as not spam, and moves those in the junk folder back to the inbox.
 func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
+	return f.MarkSpamEach(ids, spam, nil)
+}
+
+// MarkSpamEach marks as MarkSpam does, telling step how many each portion moved.
+func (f *Filter) MarkSpamEach(ids []string, spam bool, step func(int)) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
 		return 0, Unsubscribed{}, err
@@ -563,7 +632,7 @@ func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
 	}
 	if spam {
 		u := f.unsubscribe(cfg, mails)
-		n, err := f.moveTo(cfg, mails, true)
+		n, err := f.moveToEach(cfg, mails, true, step)
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
 		return len(mails), u, err
 	}
@@ -591,7 +660,7 @@ func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
 			uids = append(uids, m.UID)
 			gone = append(gone, m.ID)
 		}
-		if err := moveMails(a, p.folder, uids, "INBOX"); err != nil {
+		if err := moveMailsEach(a, p.folder, uids, "INBOX", step); err != nil {
 			f.log.Printf("moving back to the inbox: %v", err)
 			return 0, Unsubscribed{}, err
 		}

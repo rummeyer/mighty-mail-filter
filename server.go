@@ -101,6 +101,7 @@ func (s *server) routes() http.Handler {
 	api("POST /api/query", s.query)
 	api("POST /api/mails/delete", s.deleteMails)
 	api("POST /api/mails/spam", s.markSpam)
+	api("GET /api/work", func(w http.ResponseWriter, r *http.Request) { reply(w, s.filter.Work()) })
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
@@ -391,12 +392,11 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	n, u, err := s.filter.Delete(in.IDs, !in.KeepLists)
-	if err != nil {
-		fail(w, http.StatusBadGateway, err)
-		return
-	}
-	reply(w, map[string]any{"moved": n, "unsubscribed": u})
+	label := say(r, "Mails in den Papierkorb", "Mails to the trash")
+	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
+		n, u, err := s.filter.DeleteEach(in.IDs, !in.KeepLists, step)
+		return map[string]any{"moved": n, "unsubscribed": u}, err
+	})
 }
 
 func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
@@ -404,12 +404,27 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	n, u, err := s.filter.MarkSpam(in.IDs, in.Spam)
-	if err != nil {
-		fail(w, http.StatusBadGateway, err)
+	label := say(r, "Zurück in den Posteingang", "Back to the inbox")
+	if in.Spam {
+		label = say(r, "In den Spam-Ordner", "To the junk folder")
+	}
+	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
+		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, step)
+		return map[string]any{"marked": n, "unsubscribed": u}, err
+	})
+}
+
+// startWork answers at once — the action's number — and runs it on its own: the page shows its
+// progress from /api/work, however long it takes, and no request waits for it.
+func (s *server) startWork(w http.ResponseWriter, r *http.Request, label string, total int, run func(step func(int)) (any, error)) {
+	id, err := s.filter.Start(label, total, run)
+	if errors.Is(err, errBusy) {
+		fail(w, http.StatusConflict, errors.New(say(r, "Es läuft noch etwas — bitte warten", "Something is still under way — please wait")))
 		return
 	}
-	reply(w, map[string]any{"marked": n, "unsubscribed": u})
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	json.NewEncoder(w).Encode(map[string]int{"work": id})
 }
 
 // brief is mails as a list shows them: without the beginning of their text, which a list never

@@ -51,6 +51,48 @@ async function api(method, path, body) {
 }
 
 /**
+ * A long action — moving or deleting many mails: the server runs it on its own and the page
+ * waits behind a dialog with a progress bar, greyed out and not to be used until it is done, so
+ * that nothing is changed half way and no request has to wait minutes (Safari gives up: "Load
+ * failed"). Answers what the action came to.
+ */
+async function runWork(path, body) {
+  const started = await api('POST', path, body);
+  return waitWork(started.work);
+}
+
+/** Shows the action under way until it is done; its result, or its error thrown. */
+async function waitWork(id) {
+  const box = $('work');
+  box.hidden = false;
+  document.body.classList.add('working');
+  try {
+    for (;;) {
+      let w;
+      try {
+        w = await api('GET', '/api/work');
+      } catch {
+        await new Promise((r) => setTimeout(r, 1500)); // the Pi restarting, the wifi gone a moment
+        continue;
+      }
+      if (id === undefined) id = w.id;
+      $('work-label').textContent = w.label;
+      const total = Math.max(w.total, 1);
+      $('work-bar').style.width = `${Math.round((100 * w.done) / total)}%`;
+      $('work-count').textContent = T(`${w.done.toLocaleString(LOCALE)} von ${w.total.toLocaleString(LOCALE)}`, `${w.done.toLocaleString(LOCALE)} of ${w.total.toLocaleString(LOCALE)}`);
+      if (w.id === id && !w.active) {
+        if (w.error) throw new Error(w.error);
+        return w.result || {};
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } finally {
+    box.hidden = true;
+    document.body.classList.remove('working');
+  }
+}
+
+/**
  * Asked once more, as feed-my-accounting asks: the first click turns the button red and blinking,
  * "Sicher?"; only a second one within four seconds does it. True when this click is that second one.
  */
@@ -524,7 +566,7 @@ async function deleteMails(ids, list, keepLists = false) {
   toast(T('Wird gelöscht …', 'Deleting …'));
   let res;
   try {
-    res = await api('POST', '/api/mails/delete', { ids, keepLists });
+    res = await runWork('/api/mails/delete', { ids, keepLists });
   } catch (e) {
     toast(e.message, true);
     const name = (location.hash || '#search').slice(1);
@@ -538,7 +580,7 @@ async function deleteMails(ids, list, keepLists = false) {
 
 /** Teaches the mails as spam (moving them to the junk folder) or not. */
 async function markSpam(ids, list, spam) {
-  const res = await api('POST', '/api/mails/spam', { ids, spam });
+  const res = await runWork('/api/mails/spam', { ids, spam });
   if (spam) list.remove(ids);
   toast((spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
@@ -687,11 +729,11 @@ async function decideSpam(spamIds, hamIds, list) {
   let failed = false;
   try {
     if (hamIds.length) {
-      const res = await api('POST', '/api/mails/spam', { ids: hamIds, spam: false });
+      const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false });
       text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
     }
     if (spamIds.length) {
-      const res = await api('POST', '/api/mails/spam', { ids: spamIds, spam: true });
+      const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true });
       text += (text ? ' · ' : '') + T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
       failed = !!res.unsubscribed?.failed;
     }
@@ -1145,6 +1187,15 @@ $('logout').addEventListener('click', async () => {
 showTab();
 refreshStatus();
 refreshCounts();
+// Reloaded in the middle of a long action: its dialog again, then the lists as they are now.
+api('GET', '/api/work').then((w) => {
+  if (!w.active) return;
+  waitWork(w.id).catch((e) => toast(e.message, true)).finally(() => {
+    refreshCounts();
+    const name = (location.hash || '#search').slice(1);
+    if (loaders[name] && name !== 'search') loaders[name]();
+  });
+}).catch(() => {});
 setInterval(() => { refreshStatus(); refreshCounts(); }, 60000);
 
 // ── The mailbox worked on: with more than one, a pick under the tabs; remembered in the browser ──
