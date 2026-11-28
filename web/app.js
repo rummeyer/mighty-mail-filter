@@ -1067,12 +1067,12 @@ function showLeft(l) {
   if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
 }
 
-/** A list of the latest ten, the rest behind "alle zeigen" — the newest first already. */
+/** A list of the latest ten, the rest behind "mehr zeigen" — the newest first already; kept are only the latest so many, so not all there ever were. */
 const SHORT = 10;
 function shortList(ul, items) {
   ul.replaceChildren(...items.slice(0, SHORT));
   if (items.length <= SHORT) return;
-  const more = button(T(`alle zeigen (${items.length})`, `show all (${items.length})`), 'link more', () => {
+  const more = button(T(`mehr zeigen (${items.length})`, `show more (${items.length})`), 'link more', () => {
     ul.replaceChildren(...items);
   });
   ul.append(el('li', 'more-row', more));
