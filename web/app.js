@@ -519,10 +519,21 @@ class MailList {
       for (const id of this.mails.keys()) this.tick(id, !all);
       this.renderActions();
     });
-    const picks = this.picks.map(({ label, pick }) => button(label, '', () => {
-      for (const [id, m] of this.mails) this.tick(id, !!pick(m));
-      this.renderActions();
-    }));
+    // The pick the ticks are now — as they come, or as picked — shown pressed: it says what is
+    // ticked without looking through the list. Ticked otherwise by hand: none pressed.
+    const picks = this.picks.map(({ label, pick }) => {
+      const b = button(label, '', () => {
+        for (const [id, m] of this.mails) this.tick(id, !!pick(m));
+        this.renderActions();
+      });
+      let same = this.mails.size > 0;
+      for (const [id, m] of this.mails) {
+        if (!!pick(m) !== !!this.ticks.get(id)) { same = false; break; }
+      }
+      b.classList.toggle('on', same);
+      b.setAttribute('aria-pressed', String(same));
+      return b;
+    });
     const count = el('span', 'note grow', T(`${n.toLocaleString(LOCALE)} von ${this.mails.size.toLocaleString(LOCALE)} ausgewählt`, `${n.toLocaleString(LOCALE)} of ${this.mails.size.toLocaleString(LOCALE)} selected`));
     const buttons = this.buttons.map(({ label, className, run, decide }) => {
       const b = button(typeof label === 'function' ? label(n, this.mails.size - n) : label, className || '', async () => {

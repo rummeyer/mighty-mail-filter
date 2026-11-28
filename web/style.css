@@ -359,3 +359,6 @@ input:disabled { cursor: not-allowed; }
 .work-label { margin: 0 0 14px; font-weight: 700; color: var(--headline); }
 .work .progress { margin: 0 0 8px; }
 body.working { overflow: hidden; }
+
+/* A pick that is what is ticked now: pressed, filled. */
+.actions button.on, .actions button.on:not(:disabled):hover { background: var(--headline); border-color: var(--headline); color: var(--panel); }
