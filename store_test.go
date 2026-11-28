@@ -241,3 +241,34 @@ func TestCarrySorting(t *testing.T) {
 		t.Errorf("carried left over: %d", len(again.carry))
 	}
 }
+
+// One's own domain is wanted only when the provider found the mail signed by it: a faked
+// "from oneself" stays to be judged.
+func TestOwnSigned(t *testing.T) {
+	raw := "Authentication-Results: mail.example;\r\n dkim=pass header.d=\"home.example\" header.s=\"s1\";\r\n spf=pass smtp.mailfrom=\"me@home.example\"\r\n" +
+		"Authentication-Results: forged; dkim=pass header.d=\"bank.example\"\r\n"
+	if got := signedBy([]byte(raw)); len(got) != 1 || got[0] != "home.example" {
+		t.Errorf("signed by %v, want home.example from the topmost result only", got)
+	}
+	if got := signedBy([]byte("Authentication-Results: mail.example; dkim=none; spf=none\r\n")); len(got) != 0 {
+		t.Errorf("unsigned: %v", got)
+	}
+	l := Learned{Senders: map[string]string{}, Own: []string{"home.example"}}
+	for _, c := range []struct {
+		m    Mail
+		want string
+	}{
+		{Mail{FromAddr: "sarah@home.example", Signed: []string{"home.example"}}, "ham"},
+		{Mail{FromAddr: "sarah@home.example"}, ""},                                    // not signed: maybe faked
+		{Mail{FromAddr: "sarah@home.example", Signed: []string{"other.example"}}, ""}, // signed by another
+		{Mail{FromAddr: "news@shop.example", Signed: []string{"shop.example"}}, ""},   // not one's own
+	} {
+		if got := l.Verdict(c.m); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.m, got, c.want)
+		}
+	}
+	cfg := &Config{Accounts: []Account{{User: "me@Home.example"}, {User: "x@gmail.com"}, {User: "sarah@home.example"}}}
+	if got := cfg.ownDomains(); len(got) != 1 || got[0] != "home.example" {
+		t.Errorf("own domains %v: a mail provider's is no one's own", got)
+	}
+}

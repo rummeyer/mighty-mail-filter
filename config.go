@@ -169,6 +169,19 @@ func (c *Config) isBulk(m *Mail) bool {
 	return true
 }
 
+// ownDomains are the domains of the mailboxes read, from their users: their mail is one's own.
+func (c *Config) ownDomains() []string {
+	var out []string
+	for _, a := range c.Accounts {
+		if at := strings.LastIndex(a.User, "@"); at >= 0 {
+			if d := strings.ToLower(strings.TrimSpace(a.User[at+1:])); d != "" && !openDomains[d] && !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
 func (a Account) port() int {
 	if a.Port == 0 {
 		return 993

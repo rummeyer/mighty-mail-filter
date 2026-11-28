@@ -144,6 +144,8 @@ From you only — never from the AI's own pre-selection confirmed. A list comes 
 | move a mail into the junk folder **in your mail program** | spam — and the sender's mail goes there from now on |
 | add a rule under *Gelernt* | that address, domain or name, as said |
 
+Your own domains — those of the mailboxes read — are wanted on their own, but only for a mail the provider found signed by that domain (`dkim=pass` in its `Authentication-Results`): spam often comes "from yourself", and that is never signed. Shown under *Gelernt*; they follow the settings.
+
 A sender taught as not spam vouches for its whole domain — `emails.bank.example` for all of `bank.example` — but not at a mail provider like Gmail, where anyone has an address, nor at a marketplace's `members.…` relay. A sender taught as spam counts for that address only. A move in your mail program is seen as a mail gone from one folder and new in another, the same sender, subject and date, within a day.
 
 ## Without the AI

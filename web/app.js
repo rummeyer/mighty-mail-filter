@@ -874,6 +874,13 @@ loaders.learned = async () => {
   try {
     const l = await api('GET', '/api/learned');
     const forget = async (body) => { await api('POST', '/api/learned/forget', body); loaders.learned(); };
+    // One's own domains, from the mailboxes: wanted when signed by them — not to be forgotten
+    // here, they follow the settings.
+    const own = l.own || [];
+    $('own').hidden = own.length === 0;
+    $('own').replaceChildren(el('strong', '', T('Eigene Domains: ', 'Own domains: ')),
+      ...own.flatMap((d, i) => [el('span', 'sender is-ham', '@' + d, el('span', 'mark', '✓')), i < own.length - 1 ? ', ' : '']),
+      el('span', 'muted', T(' — automatisch, immer erwünscht, wenn der Mailserver sie als echt bestätigt (DKIM)', ' — automatic, always wanted when the mail server confirms them genuine (DKIM)')));
     const senders = Object.entries(l.senders || {});
     // Two groups, spam first, each in alphabetical order; compact, one after the other: the
     // address, a red ✗ for spam, a green ✓ for not spam. A click forgets it — after "Sicher?", as

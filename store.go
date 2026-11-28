@@ -50,6 +50,10 @@ type Mail struct {
 	// newsletter, without the AI. ListedChecked once read for it.
 	Listed        bool `json:"listed,omitempty"`
 	ListedChecked bool `json:"listedChecked,omitempty"`
+	// Signed: the domains the provider found the mail signed by (DKIM, "dkim=pass header.d=…" in
+	// its Authentication-Results) — a sender that cannot be faked. AuthChecked once read for it.
+	Signed      []string `json:"signed,omitempty"`
+	AuthChecked bool     `json:"authChecked,omitempty"`
 
 	// A parcel's mail: its state as the AI read it ("receipt", "transit", "delivered" …), the
 	// tracking or order number tying the mails of one parcel together, carrier and what. ShipChecked
@@ -112,6 +116,9 @@ type Learned struct {
 	Senders map[string]string `json:"senders"` // address → "spam" or "ham"
 	// The lists left, the latest last: to look up, not shown to the AI.
 	Unsubscribed []Left `json:"unsubscribed,omitempty"`
+	// Own are the domains of the mailboxes read: their mail is wanted when signed by them — not
+	// kept on disk, taken from the settings.
+	Own []string `json:"own,omitempty"`
 }
 
 // Left is a list left, or tried to: the sender, when, and what went wrong if it did.
@@ -130,6 +137,8 @@ const maxExamples = 40
 
 // Store is the mail known and what was learned, written to disk on every change.
 type Store struct {
+	own []string // the domains of the mailboxes read
+
 	carry map[string]carried // mails the filter moved, how they were sorted, by moveKey
 
 	gone     map[string]goneMail // mails gone from a folder, by moveKey
@@ -529,7 +538,16 @@ func (s *Store) Learned() Learned {
 	for k, v := range s.learned.Senders {
 		l.Senders[k] = v
 	}
+	l.Own = append([]string(nil), s.own...)
 	return l
+}
+
+// SetOwn sets the domains of the mailboxes read, from the settings: their signed mail is wanted.
+func (s *Store) SetOwn(domains []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.own = domains
+	s.learned.Own = domains
 }
 
 // Teach notes a mail as spam or not: the mail as an example, its sender as always so.
@@ -675,10 +693,33 @@ type judge struct {
 	addrs map[string]string // address → verdict
 	rules [][2]string       // domain or name rules: key, verdict
 	vouch map[string]bool   // domains vouched for by an address taught as not spam
+	own   map[string]bool   // the domains of the mailboxes read
+}
+
+// ownSigned says whether a mail comes from one of the own domains and the provider found it
+// signed by that domain: one's own, not faked — a common trick of spam, "from" oneself.
+func (j judge) ownSigned(m Mail) bool {
+	at := strings.LastIndex(m.FromAddr, "@")
+	if at < 0 || len(j.own) == 0 {
+		return false
+	}
+	domain := strings.ToLower(m.FromAddr[at+1:])
+	if !j.own[domain] {
+		return false
+	}
+	for _, d := range m.Signed {
+		if strings.EqualFold(d, domain) {
+			return true
+		}
+	}
+	return false
 }
 
 func (l Learned) judge() judge {
-	j := judge{addrs: map[string]string{}, vouch: map[string]bool{}}
+	j := judge{addrs: map[string]string{}, vouch: map[string]bool{}, own: map[string]bool{}}
+	for _, d := range l.Own {
+		j.own[strings.ToLower(d)] = true
+	}
 	for key, v := range l.Senders {
 		if strings.Contains(key, "@") && !strings.HasPrefix(key, "@") {
 			j.addrs[key] = v
@@ -704,6 +745,9 @@ func (j judge) verdict(m Mail) string {
 	}
 	if found != "" {
 		return found
+	}
+	if j.ownSigned(m) {
+		return "ham"
 	}
 	if d := vouchDomain(m.FromAddr); d != "" && j.vouch[d] {
 		return "ham"
@@ -772,6 +816,15 @@ func (s *Store) Rule(text string, spam bool) (int, error) {
 		return 0, err
 	}
 	return n, writeJSON(s.learnedPath(), s.learned)
+}
+
+// Relearn marks the mails not marked yet whose sender was taught, and saves if it marked any.
+func (s *Store) Relearn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.relearn() > 0 {
+		s.saveIndex()
+	}
 }
 
 // relearn marks the mails not marked yet whose sender was taught: those read, or sorted, before.

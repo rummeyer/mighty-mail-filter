@@ -221,6 +221,8 @@ func (f *Filter) run(ctx context.Context) error {
 		f.log.Printf("moved by hand: %d out of the junk folder, learned as not spam; %d into it, learned as spam", out, in)
 	}
 	f.store.Forget(read)
+	f.store.SetOwn(cfg.ownDomains())
+	f.store.Relearn()
 	if err := f.store.Save(); err != nil {
 		errs = append(errs, err)
 	}

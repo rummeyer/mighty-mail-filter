@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -26,7 +28,7 @@ import (
 
 // listSection is the part of a mail read for it: the two headers only.
 var listSection = &imap.BodySectionName{
-	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id"}},
+	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id", "Authentication-Results"}},
 	Peek:         true,
 }
 
@@ -58,10 +60,32 @@ func listed(raw []byte) bool {
 	return strings.TrimSpace(msg.Header.Get("List-Unsubscribe")) != "" || strings.TrimSpace(msg.Header.Get("List-Id")) != ""
 }
 
-// listInfo is what a mail's list headers say: its one-click link, and whether it came by a list.
+// listInfo is what a mail's headers read here say: its one-click link, whether it came by a
+// list, and the domains its provider found it signed by.
 type listInfo struct {
 	link   string
 	listed bool
+	signed []string
+}
+
+// dkimPass finds "dkim=pass … header.d=domain" in a result.
+var dkimPass = regexp.MustCompile(`(?i)dkim=pass[^;]*?header\.d="?([a-z0-9.-]+)`)
+
+// signedBy are the domains the provider found the mail signed by: from the topmost
+// Authentication-Results only — the one the receiving provider added; any below came with the
+// mail and could be made up.
+func signedBy(raw []byte) []string {
+	msg, err := mail.ReadMessage(io.MultiReader(bytes.NewReader(raw), strings.NewReader("\r\n\r\n")))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range dkimPass.FindAllStringSubmatch(msg.Header.Get("Authentication-Results"), -1) {
+		if d := strings.ToLower(m[1]); !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // listHeader is the headers' text in a fetched message, if it has them.
@@ -90,7 +114,7 @@ func oneClicks(c *client.Client, uids []uint32) (map[uint32]listInfo, error) {
 	}
 	for msg := range ch {
 		raw := listHeader(msg)
-		out[msg.Uid] = listInfo{link: oneClick(raw), listed: listed(raw)}
+		out[msg.Uid] = listInfo{link: oneClick(raw), listed: listed(raw), signed: signedBy(raw)}
 	}
 	return out, nil
 }
