@@ -83,6 +83,7 @@ func (s *server) saveSessions() {
 	}
 }
 
+// routes are the page, its files and its API — every one behind homeOnly, the API behind the login.
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(webFiles, "web")
@@ -171,6 +172,7 @@ func clientIP(r *http.Request) net.IP {
 	return ip
 }
 
+// atHome says whether an address is in the home network: loopback, private, link-local.
 func atHome(ip net.IP) bool {
 	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
@@ -188,6 +190,7 @@ func (s *server) allowed(r *http.Request) (bool, error) {
 	return s.loggedIn(r), nil
 }
 
+// loggedIn says whether the request carries a login still valid.
 func (s *server) loggedIn(r *http.Request) bool {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
@@ -205,6 +208,7 @@ func (s *server) loggedIn(r *http.Request) bool {
 	return ok
 }
 
+// guard lets a call through with a login, or without one when no password is set.
 func (s *server) guard(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ok, err := s.allowed(r)
@@ -240,13 +244,12 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 
 // session says whether a login is needed, and whether there is one.
 func (s *server) session(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
-	ok, _ := s.allowed(r)
-	reply(w, map[string]any{"set": cfg.Web.Password != "", "allowed": ok})
+	allowed, _ := s.allowed(r)
+	reply(w, map[string]any{"set": cfg.Web.Password != "", "allowed": allowed})
 }
 
 // locked is how long an address waits after wrong passwords: 15 min after five, doubling.
@@ -285,9 +288,8 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	if cfg.Web.Password == "" {
@@ -390,6 +392,7 @@ type idsIn struct {
 	Learn []string `json:"learn"`
 }
 
+// deleteMails moves mails to the trash as a long action of its own: its number at once.
 func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	var in idsIn
 	if !read(w, r, &in) {
@@ -402,6 +405,7 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// markSpam marks mails as spam or not as a long action of its own: its number at once.
 func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	var in idsIn
 	if !read(w, r, &in) {
@@ -447,6 +451,16 @@ func (s *server) startWork(w http.ResponseWriter, r *http.Request, label string,
 	json.NewEncoder(w).Encode(map[string]int{"work": id})
 }
 
+// config is the settings for a handler; on an error said to the page, ok false.
+func (s *server) config(w http.ResponseWriter) (*Config, bool) {
+	cfg, err := s.cfg.read()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return nil, false
+	}
+	return cfg, true
+}
+
 // brief is mails as a list shows them: without the beginning of their text, which a list never
 // shows — a junk folder of ten thousand mails is 18 MB with it, a few without.
 func brief(mails []Mail) []Mail {
@@ -459,17 +473,13 @@ func brief(mails []Mail) []Mail {
 // inJunk says by its name whether a mail's folder is its account's junk or trash folder.
 func inJunk(cfg *Config, m *Mail) bool {
 	a, _ := cfg.account(m.Account)
-	if m.Folder == a.Junk || m.Folder == a.Trash {
-		return true
-	}
-	return slices.ContainsFunc(append(append([]string{}, junkNames...), trashNames...), func(n string) bool { return strings.EqualFold(n, m.Folder) })
+	return isJunk(a, m.Folder) || isTrash(a, m.Folder)
 }
 
 // spamList is the spam recognised that is still where it arrived.
 func (s *server) spamList(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	reply(w, map[string]any{"mails": brief(nonNil(s.store.All(func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) })))})
@@ -478,18 +488,14 @@ func (s *server) spamList(w http.ResponseWriter, r *http.Request) {
 // inJunkFolder says by its name whether a mail is in its account's junk folder (not the trash).
 func inJunkFolder(cfg *Config, m *Mail) bool {
 	a, _ := cfg.account(m.Account)
-	if a.Junk != "" {
-		return m.Folder == a.Junk
-	}
-	return slices.ContainsFunc(junkNames, func(n string) bool { return strings.EqualFold(n, m.Folder) })
+	return isJunk(a, m.Folder)
 }
 
 // junkList is the junk folders' mail, the newest first: what the AI took for no spam to be
 // brought back, the rest to be looked through.
 func (s *server) junkList(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	mails := brief(s.store.All(func(m *Mail) bool { return inJunkFolder(cfg, m) }))
@@ -499,9 +505,8 @@ func (s *server) junkList(w http.ResponseWriter, r *http.Request) {
 
 // couponList are the coupons, those running out soonest first, those without a date last.
 func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	mails := brief(s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) }))
@@ -532,9 +537,8 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 
 // bulkList are the automails, the newest first; ticked once older than the months set.
 func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	mails := brief(s.store.All(func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) }))
@@ -555,9 +559,8 @@ func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 // one of the mails with its number says delivered. A proof of posting is never "arrived": the
 // person sent it, and keeps it.
 func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	mails := brief(s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) }))
@@ -575,6 +578,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"mails": out})
 }
 
+// learned is what was taught: senders and rules, example mails, lists left, own domains.
 func (s *server) learned(w http.ResponseWriter, r *http.Request) {
 	l := s.store.Learned()
 	if l.Spam == nil {
@@ -586,6 +590,7 @@ func (s *server) learned(w http.ResponseWriter, r *http.Request) {
 	reply(w, l)
 }
 
+// forget forgets a sender or rule (its marks with it), or an example mail.
 func (s *server) forget(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Sender  string `json:"sender"`
@@ -657,9 +662,8 @@ type accountOut struct {
 }
 
 func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
-	cfg, err := s.cfg.read()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	cfg, ok := s.config(w)
+	if !ok {
 		return
 	}
 	out := settingsOut{
@@ -696,6 +700,7 @@ type settingsIn struct {
 	Cleanup     *int         `json:"cleanup"`
 }
 
+// putSettings saves the settings sent, checked; passwords and the key only when given anew.
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var in settingsIn
 	if !read(w, r, &in) {
@@ -823,9 +828,8 @@ func (s *server) folders(w http.ResponseWriter, r *http.Request) {
 	}
 	a := Account{Name: in.Name, Host: strings.TrimSpace(in.Host), Port: in.Port, User: strings.TrimSpace(in.User), Password: in.Password, Trash: in.Trash, Junk: in.Junk}
 	if a.Password == "" {
-		cfg, err := s.cfg.read()
-		if err != nil {
-			fail(w, http.StatusInternalServerError, err)
+		cfg, ok := s.config(w)
+		if !ok {
 			return
 		}
 		saved, _ := cfg.account(in.Was)

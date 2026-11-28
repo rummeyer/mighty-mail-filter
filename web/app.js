@@ -282,6 +282,9 @@ function couponTag(m) {
   return el('span', `tag ${cls}`, text);
 }
 
+/** Spam as someone marked it, else as the AI saw it — the server's Mail.IsSpam. */
+const isSpam = (m) => m.marked === 'spam' || (m.spam && m.marked !== 'ham');
+
 /** A parcel's mail: its state as a tag; a proof of posting and a delivery in green, trouble in yellow. */
 const SHIPMENT = {
   receipt: ['Einlieferungsbeleg', 'proof of posting', 'coupon'],
@@ -500,7 +503,7 @@ class MailList {
     });
     this.boxes.set(m.id, box);
     const tags = el('span', 'tags',
-      m.marked === 'spam' || (m.spam && m.marked !== 'ham') ? el('span', 'tag spam', 'spam') : null,
+      isSpam(m) ? el('span', 'tag spam', 'spam') : null,
       couponTag(m),
       shipmentTag(m),
       m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,
@@ -649,7 +652,7 @@ async function deleteMails(ids, list, keepLists = false) {
   toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
 }
 
-/** Teaches the mails as spam (moving them to the junk folder) or not. */
+/** Marks the mails as spam (moving them to the junk folder) or not; learned are only those ticked by hand. */
 async function markSpam(ids, list, spam) {
   const learn = list.changed();
   const res = await act(() => runWork('/api/mails/spam', { ids, spam, learn }));
@@ -659,7 +662,7 @@ async function markSpam(ids, list, spam) {
 
 const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
 const spamButton = { label: T('Spam', 'Spam'), run: (ids, list) => markSpam(ids, list, true) };
-// Not spam: learned, and off the list at once — done with, wherever it was.
+// Not spam: marked so, and off the list at once — done with, wherever it was.
 const hamButton = { label: T('Kein Spam', 'Not spam'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
 
 // ── Search: the question, the plan, the matches as they come ──
@@ -878,8 +881,7 @@ async function decideSpam(spamIds, hamIds, list) {
   }
 }
 // The junk folder: one list, picked by what the AI thinks; only what is ticked moves — to the
-// inbox, learned as not spam.
-const isSpam = (m) => m.marked === 'spam' || (m.spam && m.marked !== 'ham');
+// inbox, marked as not spam (learned, if ticked by hand) — or to the trash.
 const junkList = new MailList($('junk-list'), $('junk-actions'), [
   { label: T('In den Posteingang', 'To the inbox'), run: (ids, list) => decideSpam([], ids, list) },
   // Out of the junk folder into the trash: nothing learned, no list left — a reply to spam,

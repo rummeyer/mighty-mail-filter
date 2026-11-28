@@ -104,7 +104,7 @@ func TestSyncAndMove(t *testing.T) {
 	if err != nil || trash != "Trash" || len(folders) != 2 {
 		t.Fatalf("folders: %+v %q %v", folders, trash, err)
 	}
-	if err := moveMails(acc, "INBOX", []uint32{coupon.UID}, trash); err != nil {
+	if err := moveMailsEach(acc, "INBOX", []uint32{coupon.UID}, trash, nil); err != nil {
 		t.Fatal(err)
 	}
 	acc.Folders = []string{"Trash"}
@@ -156,7 +156,7 @@ func TestEmptyTrash(t *testing.T) {
 	for _, m := range st.All(nil) {
 		uids = append(uids, m.UID)
 	}
-	if err := moveMails(acc, "INBOX", uids, "Trash"); err != nil {
+	if err := moveMailsEach(acc, "INBOX", uids, "Trash", nil); err != nil {
 		t.Fatal(err)
 	}
 	// The memory server keeps a mail of its own in the inbox: all moved, however many.

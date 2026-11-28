@@ -164,13 +164,13 @@ func TestLearnCorrectionsOnly(t *testing.T) {
 		{ID: "b", Account: "x", Folder: "Spam", FromAddr: "friend@corrected.example", Classified: true, Spam: true},
 	})
 	f := &Filter{cfg: &configFile{path: filepath.Join(t.TempDir(), "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
-	if _, _, err := f.MarkSpam([]string{"a", "b"}, false); err != nil {
+	if _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v := st.Sender(Mail{FromAddr: "shop@confirmed.example"}); v != "" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "shop@confirmed.example"}); v != "" {
 		t.Errorf("confirmed sender learned: %q", v)
 	}
-	if v := st.Sender(Mail{FromAddr: "friend@corrected.example"}); v != "ham" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "friend@corrected.example"}); v != "ham" {
 		t.Errorf("corrected sender not learned: %q", v)
 	}
 	if m, _ := st.Get("a"); m.Marked != "ham" {
@@ -192,10 +192,10 @@ func TestLearnByHandOnly(t *testing.T) {
 	if _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, []string{"b"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v := st.Sender(Mail{FromAddr: "as@came.example"}); v != "" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "as@came.example"}); v != "" {
 		t.Errorf("left as it came, learned: %q", v)
 	}
-	if v := st.Sender(Mail{FromAddr: "by@hand.example"}); v != "ham" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "by@hand.example"}); v != "ham" {
 		t.Errorf("ticked by hand, not learned: %q", v)
 	}
 	if m, _ := st.Get("a"); m.Marked != "ham" {
@@ -204,7 +204,7 @@ func TestLearnByHandOnly(t *testing.T) {
 	// Marked as spam as it came: moved and marked, not learned.
 	st.Add([]*Mail{{ID: "c", Account: "x", Folder: "INBOX", FromAddr: "ai@spam.example", Classified: true, Spam: true}})
 	f.MarkSpamEach([]string{"c"}, true, []string{}, nil)
-	if v := st.Sender(Mail{FromAddr: "ai@spam.example"}); v != "" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "ai@spam.example"}); v != "" {
 		t.Errorf("the AI's spam confirmed, learned: %q", v)
 	}
 	if m, _ := st.Get("c"); m.Marked != "spam" {

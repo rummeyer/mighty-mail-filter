@@ -203,6 +203,7 @@ func openStore(dir string) (*Store, error) {
 	return s, nil
 }
 
+// readJSON reads a file into v; a file not there yet is no error, v stays as it was.
 func readJSON(path string, v any) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -217,6 +218,7 @@ func readJSON(path string, v any) error {
 	return nil
 }
 
+// writeJSON writes v to a file, whole or not at all (a new file, then renamed).
 func writeJSON(path string, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -262,13 +264,6 @@ func (s *Store) SaveSoon() error {
 	}
 	s.saved = time.Now()
 	return s.saveIndex()
-}
-
-// Folder is how far a folder was read.
-func (s *Store) Folder(account, folder string) folderState {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.folders[folderKey(account, folder)]
 }
 
 // SetFolder notes a folder read. A new UIDVALIDITY drops what was known of it: its UIDs mean
@@ -492,15 +487,6 @@ func keepSorting(m *Mail, was Mail) {
 	}
 }
 
-// Remove drops mails: deleted or moved away.
-func (s *Store) Remove(ids []string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, id := range ids {
-		delete(s.mails, id)
-	}
-}
-
 // Get is a copy of the mail with the ID, if known.
 func (s *Store) Get(id string) (Mail, bool) {
 	s.mu.Lock()
@@ -574,11 +560,8 @@ func (s *Store) SetOwn(domains []string) {
 	s.learned.Own = domains
 }
 
-// Teach notes a mail as spam or not: the mail as an example, its sender as always so.
-func (s *Store) Teach(m Mail, spam bool) error { return s.TeachAll([]Mail{m}, spam) }
-
-// TeachAll notes mails as spam or not, all at once: one pass over the mail known, one write —
-// hundreds taught in a moment, not one write of the whole index each.
+// TeachAll notes mails as spam or not — each as an example, its sender as always so — all at
+// once: one pass over the mail known, one write; hundreds taught in a moment.
 func (s *Store) TeachAll(mails []Mail, spam bool) error {
 	if len(mails) == 0 {
 		return nil
@@ -626,13 +609,16 @@ func (s *Store) TeachAll(mails []Mail, spam bool) error {
 	return writeJSON(s.learnedPath(), s.learned)
 }
 
-// Unlearn forgets a sender, or an example by its subject and sender.
+// Unlearn forgets a sender — with the marks it made, as ForgetRule — or an example by its
+// subject and sender.
 func (s *Store) Unlearn(sender, from, subject string) error {
+	if sender != "" {
+		if _, err := s.ForgetRule(strings.ToLower(sender)); err != nil {
+			return err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if sender != "" {
-		delete(s.learned.Senders, strings.ToLower(sender))
-	}
 	if subject != "" || from != "" {
 		keep := func(list []Example) []Example {
 			var out []Example
@@ -660,13 +646,6 @@ func (s *Store) Leave(left []Left) error {
 		s.learned.Unsubscribed = s.learned.Unsubscribed[n-maxLeft:]
 	}
 	return writeJSON(s.learnedPath(), s.learned)
-}
-
-// Sender is what someone taught of a mail's sender: "spam", "ham" or "".
-func (s *Store) Sender(m Mail) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.learned.Verdict(m)
 }
 
 // ruleKey is what a rule typed in is kept as: an address as it is, a domain as "@domain", anything
@@ -866,6 +845,7 @@ func (s *Store) relearn() int {
 	return n
 }
 
+// latest are the newest maxExamples of a list.
 func latest(list []Example) []Example {
 	if len(list) > maxExamples {
 		return list[len(list)-maxExamples:]

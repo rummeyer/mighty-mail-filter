@@ -171,12 +171,17 @@ func syncAccount(a Account, st *Store, since time.Time) (int, error) {
 	return added, errors.Join(errs...)
 }
 
-// isJunk says whether a folder is the account's junk folder: as set, or by its usual name.
-func isJunk(a Account, folder string) bool {
-	if a.Junk != "" {
-		return folder == a.Junk
+// isJunk says whether a folder is the account's junk folder: as set, or by its usual name — no
+// login needed. isTrash the same for the trash.
+func isJunk(a Account, folder string) bool { return named(folder, a.Junk, junkNames) }
+
+func isTrash(a Account, folder string) bool { return named(folder, a.Trash, trashNames) }
+
+func named(folder, set string, names []string) bool {
+	if set != "" {
+		return folder == set
 	}
-	return slices.ContainsFunc(junkNames, func(n string) bool { return strings.EqualFold(n, folder) })
+	return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, folder) })
 }
 
 // syncFolder reads a folder's new mail: it says which mails known are gone from it, and which
@@ -262,6 +267,7 @@ type textPart struct {
 	charset  string
 }
 
+// findText is the part a mail's text is read from: the first plain text, else the first HTML.
 func findText(bs *imap.BodyStructure) (textPart, bool) {
 	var plain, htm *textPart
 	bs.Walk(func(path []int, part *imap.BodyStructure) bool {
@@ -363,6 +369,7 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 	return mails, nil
 }
 
+// mailOf is a mail as kept, from its envelope: sender, subject, date, seen.
 func mailOf(msg *imap.Message, account, folder string, validity uint32) *Mail {
 	env := msg.Envelope
 	m := &Mail{
@@ -432,6 +439,7 @@ func decoded(raw []byte, p textPart) string {
 	return strings.ToValidUTF8(string(data), "")
 }
 
+// plainText is a part's text, decoded, HTML made plain, whitespace folded.
 func plainText(raw []byte, p textPart) string {
 	text := decoded(raw, p)
 	if p.html {
@@ -510,11 +518,6 @@ func mailText(a Account, m Mail) (text string, isHTML bool, err error) {
 	return "", false, nil
 }
 
-// moveMails moves mails of one folder to another: the trash, the junk folder or back.
-func moveMails(a Account, folder string, uids []uint32, dest string) error {
-	return moveMailsEach(a, folder, uids, dest, nil)
-}
-
 // moveSelected moves mails by UID from the folder selected.
 func moveSelected(c *client.Client, uids []uint32, dest string) error {
 	set := new(imap.SeqSet)
@@ -537,8 +540,8 @@ func moveSelected(c *client.Client, uids []uint32, dest string) error {
 // for minutes without a word; in portions, how far it got can be shown.
 const movePortion = 500
 
-// moveMailsEach moves mails as moveMails does, a portion at a time over one connection, telling
-// step how many each portion moved.
+// moveMailsEach moves mails of one folder to another — the trash, the junk folder or back — a
+// portion at a time over one connection, telling step (if not nil) how many each portion moved.
 func moveMailsEach(a Account, folder string, uids []uint32, dest string, step func(int)) error {
 	if len(uids) == 0 {
 		return nil
@@ -565,23 +568,18 @@ func moveMailsEach(a Account, folder string, uids []uint32, dest string, step fu
 
 // accountFolders are an account's folders, and its trash and junk as they would be used.
 func accountFolders(a Account) (folders []FolderInfo, trash, junk string, err error) {
-	c, err := dial(a)
-	if err != nil {
-		return nil, "", "", err
-	}
-	defer c.Logout()
-	folders, err = listFolders(c)
-	if err != nil {
-		return nil, "", "", err
-	}
-	trash, _ = special(a, folders, false)
-	junk, _ = special(a, folders, true)
-	return folders, trash, junk, nil
+	return foldersOf(a, false)
 }
 
 // accountFoldersCounted are an account's folders as accountFolders has them, each with how many
 // mails it holds — by the server's count, over the same connection, no mail read.
 func accountFoldersCounted(a Account) (folders []FolderInfo, trash, junk string, err error) {
+	return foldersOf(a, true)
+}
+
+// foldersOf lists an account's folders over one login, counted if asked, and finds its trash
+// and junk folder among them.
+func foldersOf(a Account, counted bool) (folders []FolderInfo, trash, junk string, err error) {
 	c, err := dial(a)
 	if err != nil {
 		return nil, "", "", err
@@ -592,6 +590,9 @@ func accountFoldersCounted(a Account) (folders []FolderInfo, trash, junk string,
 		return nil, "", "", err
 	}
 	for i := range folders {
+		if !counted {
+			break
+		}
 		folders[i].Count = -1
 		if st, err := c.Status(folders[i].Name, []imap.StatusItem{imap.StatusMessages}); err == nil {
 			folders[i].Count = int(st.Messages)

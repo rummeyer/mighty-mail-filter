@@ -129,6 +129,7 @@ func (f *Filter) SortNow() {
 	f.Wake()
 }
 
+// Status is what the page shows above: the last run, the next, how sorting and spending stand.
 func (f *Filter) Status() Status {
 	f.mu.Lock()
 	st := Status{Running: f.running, Last: f.last, Error: f.lastErr, Sorting: f.sortOnce || f.sortTotal > 0, SortDone: f.sortDone, SortTotal: f.sortTotal}
@@ -198,6 +199,9 @@ func (f *Filter) Run(ctx context.Context) {
 	f.mu.Unlock()
 }
 
+// run is one round: the mailboxes read, the folders no longer read forgotten, the own domains
+// taken from the settings, the AI asked to sort (if so set, or asked once), then what runs on
+// its own.
 func (f *Filter) run(ctx context.Context) error {
 	cfg, err := f.cfg.read()
 	if err != nil {
@@ -368,6 +372,9 @@ func tickCoupon(m Mail, old bool, now time.Time) bool {
 // autoMoveDays is how new a mail is moved to the junk folder on its own.
 const autoMoveDays = 14
 
+// autoActions does what runs on its own after a round: spam decided always to the junk folder;
+// as the settings say, expired and old coupons and old automails to the trash, and what the AI
+// alone took for spam — at most two weeks old — to the junk folder.
 func (f *Filter) autoActions(cfg *Config) error {
 	var errs []error
 	today := time.Now()
@@ -416,6 +423,24 @@ func (f *Filter) autoActions(cfg *Config) error {
 	return errors.Join(errs...)
 }
 
+// place is a folder of an account: what mail is moved by, a connection each.
+type place struct{ account, folder string }
+
+// byPlace groups mails by their account and folder, the places in a steady order.
+func byPlace(mails []Mail) (map[place][]Mail, []place) {
+	groups := map[place][]Mail{}
+	for _, m := range mails {
+		p := place{m.Account, m.Folder}
+		groups[p] = append(groups[p], m)
+	}
+	places := make([]place, 0, len(groups))
+	for p := range groups {
+		places = append(places, p)
+	}
+	sort.Slice(places, func(i, j int) bool { return places[i].account+places[i].folder < places[j].account+places[j].folder })
+	return groups, places
+}
+
 // moveTo moves mails to their account's trash, or junk folder: those there already stay. It
 // says how many it moved.
 func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
@@ -424,16 +449,7 @@ func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
 
 // moveToEach moves as moveTo does, telling step how many each portion moved.
 func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)) (int, error) {
-	type place struct{ account, folder string }
-	groups := map[place][]Mail{}
-	for _, m := range mails {
-		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
-	}
-	keys := make([]place, 0, len(groups))
-	for k := range groups {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i].account+keys[i].folder < keys[j].account+keys[j].folder })
+	groups, keys := byPlace(mails)
 	destinations := map[string]string{}
 	moved := 0
 	var errs []error
@@ -501,13 +517,10 @@ func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 	if cfg.Lists.StaySubscribed || len(mails) == 0 {
 		return out
 	}
-	type place struct{ account, folder string }
-	groups := map[place][]Mail{}
-	for _, m := range mails {
-		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
-	}
+	groups, places := byPlace(mails)
 	links := map[string]string{} // mail ID → link
-	for k, group := range groups {
+	for _, k := range places {
+		group := groups[k]
 		a, ok := cfg.account(k.account)
 		if !ok {
 			continue
@@ -593,13 +606,9 @@ func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 	return out
 }
 
-// Delete moves the mails with the IDs to the trash, the lists they came by left first — unless
-// they are only cleared away (parcels arrived, coupons run out): then only moved.
-func (f *Filter) Delete(ids []string, leave bool) (int, Unsubscribed, error) {
-	return f.DeleteEach(ids, leave, nil)
-}
-
-// DeleteEach deletes as Delete does, telling step how many each portion moved.
+// DeleteEach moves the mails with the IDs to the trash, the lists they came by left first —
+// unless leave is false, they are only cleared away (parcels arrived, coupons run out): then
+// only moved. step (if not nil) is told how many each portion moved.
 func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
@@ -617,13 +626,9 @@ func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsu
 	return n, u, err
 }
 
-// MarkSpam teaches the mails as spam and moves them to the junk folder, the lists they came by
-// left first — or teaches them as not spam, and moves those in the junk folder back to the inbox.
-func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
-	return f.MarkSpamEach(ids, spam, nil, nil)
-}
-
-// MarkSpamEach marks as MarkSpam does, telling step how many each portion moved.
+// MarkSpamEach marks the mails as spam and moves them to the junk folder, the lists they came by
+// left first — or marks them as not spam, and moves those in the junk folder back to the inbox.
+// step (if not nil) is told how many each portion moved.
 //
 // learn are the mails someone ticked or unticked by hand: only they are learned — sender and
 // example; the rest is marked and moved as it came, the AI's pre-selection not taught back to it.
@@ -634,10 +639,9 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 		return 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
-	// Learned is what someone corrected, not what the AI said and was only confirmed: a mail
-	// the AI took for no spam, taken out of the junk folder, is marked so and moved — its sender
-	// and it as an example are not learned; ten thousand at a press, looked at by no one, would
-	// teach the AI its own verdict. A mail the AI took for spam, said to be none, is learned.
+	// Learned is what someone decided, not what the AI said and was only confirmed: ten thousand
+	// pre-ticked at a press, looked at by no one, would teach the AI its own verdict. So only
+	// the mails ticked or unticked by hand are taught — sender and example; the rest is marked.
 	byHand := map[string]bool{}
 	for _, id := range learn {
 		byHand[id] = true
@@ -664,23 +668,28 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
 		return len(mails), u, err
 	}
+	// Those in their account's junk folder go back to the inbox: the junk folder looked up once
+	// an account — a login each, not one a mail (ten thousand logins would lock an account).
+	junkOf := map[string]string{}
 	var back []Mail
 	for _, m := range mails {
 		a, ok := cfg.account(m.Account)
 		if !ok {
 			continue
 		}
-		if _, _, junk, err := accountFolders(a); err == nil && m.Folder == junk {
+		junk, seen := junkOf[a.Name]
+		if !seen {
+			_, _, junk, _ = accountFolders(a)
+			junkOf[a.Name] = junk
+		}
+		if junk != "" && m.Folder == junk {
 			back = append(back, m)
 		}
 	}
 	// One connection a folder, not one a mail.
-	type place struct{ account, folder string }
-	groups := map[place][]Mail{}
-	for _, m := range back {
-		groups[place{m.Account, m.Folder}] = append(groups[place{m.Account, m.Folder}], m)
-	}
-	for p, ms := range groups {
+	groups, places := byPlace(back)
+	for _, p := range places {
+		ms := groups[p]
 		a, _ := cfg.account(p.account)
 		var uids []uint32
 		var gone []string
@@ -698,6 +707,7 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 	return len(mails), Unsubscribed{}, f.store.Save()
 }
 
+// byIDs are the mails known with these IDs, those not known left out.
 func (f *Filter) byIDs(ids []string) []Mail {
 	var out []Mail
 	for _, id := range ids {
@@ -906,37 +916,25 @@ func (f *Filter) explainData(cfg *Config, about, account string) string {
 	fmt.Fprintf(&b, "Own domains (wanted when signed by them): %s\n", strings.Join(l.Own, ", "))
 	mine := func(m *Mail) bool { return account == "" || m.Account == account }
 	all := f.store.All(mine)
-	type place struct{ account, folder string }
-	type tally struct{ total, aiSpam, markedSpam, markedHam, unsorted int }
-	counts := map[place]*tally{}
-	var order []place
-	for _, m := range all {
-		p := place{m.Account, m.Folder}
-		t := counts[p]
-		if t == nil {
-			t = &tally{}
-			counts[p] = t
-			order = append(order, p)
-		}
-		t.total++
-		switch {
-		case !m.Classified:
-			t.unsorted++
-		case m.Spam:
-			t.aiSpam++
-		}
-		switch m.Marked {
-		case "spam":
-			t.markedSpam++
-		case "ham":
-			t.markedHam++
-		}
-	}
-	sort.Slice(order, func(i, j int) bool { return order[i].account+order[i].folder < order[j].account+order[j].folder })
+	groups, order := byPlace(all)
 	b.WriteString("Mails known, per folder (total; the AI took for spam; marked spam; marked not spam; not sorted yet):\n")
 	for _, p := range order {
-		t := counts[p]
-		fmt.Fprintf(&b, "- %s / %s: %d; %d; %d; %d; %d\n", p.account, p.folder, t.total, t.aiSpam, t.markedSpam, t.markedHam, t.unsorted)
+		var aiSpam, markedSpam, markedHam, unsorted int
+		for _, m := range groups[p] {
+			switch {
+			case !m.Classified:
+				unsorted++
+			case m.Spam:
+				aiSpam++
+			}
+			switch m.Marked {
+			case "spam":
+				markedSpam++
+			case "ham":
+				markedHam++
+			}
+		}
+		fmt.Fprintf(&b, "- %s / %s: %d; %d; %d; %d; %d\n", p.account, p.folder, len(groups[p]), aiSpam, markedSpam, markedHam, unsorted)
 	}
 	about = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(about), "@")))
 	var rules []string
@@ -1025,10 +1023,10 @@ func (f *Filter) folderProposal(cfg *Config, named, picked, folder, op, target s
 		}
 	}
 	type found struct {
-		a                   Account
-		folder              FolderInfo
-		folders             []FolderInfo
-		trash, junk, target string
+		a           Account
+		folder      FolderInfo
+		folders     []FolderInfo
+		trash, junk string
 	}
 	var hits []found
 	for _, a := range accounts {
@@ -1145,6 +1143,7 @@ func (f *Filter) DoProposal(p Proposal) (marked, work int, err error) {
 	return 0, 0, errors.New("nothing to do")
 }
 
+// idsOf are the mails' IDs.
 func idsOf(mails []Mail) []string {
 	out := make([]string, 0, len(mails))
 	for _, m := range mails {

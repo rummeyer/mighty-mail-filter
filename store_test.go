@@ -17,17 +17,17 @@ func TestStoreTeachAndReload(t *testing.T) {
 	}
 	m := &Mail{ID: mailID("Acme", "INBOX", 1, 7), Account: "Acme", Folder: "INBOX", UIDValidity: 1, UID: 7, From: "Shop", FromAddr: "News@Shop.example", Subject: "Sale", Date: time.Now()}
 	st.Add([]*Mail{m})
-	if err := st.Teach(*m, true); err != nil {
+	if err := st.TeachAll([]Mail{*m}, true); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := st.Get(m.ID); !got.IsSpam() {
 		t.Error("marked spam: want spam")
 	}
-	if st.Sender(Mail{FromAddr: "news@shop.example"}) != "spam" {
+	if st.Learned().Verdict(Mail{FromAddr: "news@shop.example"}) != "spam" {
 		t.Error("sender not learned")
 	}
 	// Changing one's mind: the example moves to the other kind.
-	if err := st.Teach(*m, false); err != nil {
+	if err := st.TeachAll([]Mail{*m}, false); err != nil {
 		t.Fatal(err)
 	}
 	again, err := openStore(dir)
@@ -77,7 +77,7 @@ func TestTeachSender(t *testing.T) {
 		{ID: "3", FromAddr: "other@shop.example", Spam: true},
 	})
 	m, _ := st.Get("1")
-	if err := st.Teach(m, false); err != nil {
+	if err := st.TeachAll([]Mail{m}, false); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]bool{"1": false, "2": false, "3": false} {
@@ -87,7 +87,7 @@ func TestTeachSender(t *testing.T) {
 	}
 	st.Add([]*Mail{{ID: "4", FromAddr: "a@junk.example"}, {ID: "5", FromAddr: "b@junk.example"}})
 	m4, _ := st.Get("4")
-	st.Teach(m4, true)
+	st.TeachAll([]Mail{m4}, true)
 	if m5, _ := st.Get("5"); m5.IsSpam() {
 		t.Error("spam taught spread to the domain")
 	}
@@ -123,8 +123,8 @@ func TestRules(t *testing.T) {
 		}
 	}
 	// The exact address beats a name; ham beats spam among names and domains.
-	st.Teach(Mail{ID: "x", From: "ARCADE CORE", FromAddr: "jt@spam.example"}, true)
-	if v := st.Sender(Mail{From: "ARCADE CORE", FromAddr: "jt@spam.example"}); v != "spam" {
+	st.TeachAll([]Mail{Mail{ID: "x", From: "ARCADE CORE", FromAddr: "jt@spam.example"}}, true)
+	if v := st.Learned().Verdict(Mail{From: "ARCADE CORE", FromAddr: "jt@spam.example"}); v != "spam" {
 		t.Errorf("address first: %q", v)
 	}
 	// Read later, sorted before the rule: marked when the store opens.
@@ -179,10 +179,10 @@ func TestMovedByHand(t *testing.T) {
 	if _, n, err := st.Moved(nil, []Mail{spam}, []Mail{in}, nil); err != nil || n != 1 {
 		t.Fatalf("in: %d %v", n, err)
 	}
-	if v := st.Sender(Mail{FromAddr: "news@shop.example"}); v != "ham" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "news@shop.example"}); v != "ham" {
 		t.Errorf("rescued sender: %q", v)
 	}
-	if v := st.Sender(Mail{FromAddr: "ads@junk.example"}); v != "spam" {
+	if v := st.Learned().Verdict(Mail{FromAddr: "ads@junk.example"}); v != "spam" {
 		t.Errorf("junked sender: %q", v)
 	}
 	// A new mail of the junked sender: spam the moment it is read.

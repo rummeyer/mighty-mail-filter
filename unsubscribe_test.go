@@ -122,7 +122,7 @@ func TestDeleteUnsubscribes(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0), wake: make(chan struct{}, 1)}
-	n, u, err := f.Delete(ids, true)
+	n, u, err := f.DeleteEach(ids, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestDeleteUnsubscribes(t *testing.T) {
 	for _, m := range st.All(func(m *Mail) bool { return m.Unsubscribe != "" }) {
 		more = append(more, m.ID)
 	}
-	if _, u, err := f.Delete(more, true); err != nil || u.Left != 0 || len(got()) != 1 {
+	if _, u, err := f.DeleteEach(more, true, nil); err != nil || u.Left != 0 || len(got()) != 1 {
 		t.Errorf("stay subscribed: %+v %v %q", u, err, got())
 	}
 }
