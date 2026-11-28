@@ -279,8 +279,14 @@ class MailList {
     // `decide` decides on every mail, the ticked one way, the rest the other — so it works with
     // none ticked too.
     this.buttons = buttons;
+    // The mails, whether each is ticked, and why it is listed — all of them; only the first few
+    // hundred are shown as rows (boxes), the rest behind "weitere anzeigen". Ticks, picks and
+    // buttons act on all: a junk folder of ten thousand stays one list, and the page quick.
     this.mails = new Map();
+    this.ticks = new Map();
+    this.whys = new Map();
     this.boxes = new Map();
+    this.more = null;
     if (PIN_BARS && actions) {
       this.spacer = el('div', 'bar-spacer');
       actions.before(this.spacer);
@@ -298,31 +304,93 @@ class MailList {
   clear() {
     this.list.replaceChildren();
     this.mails.clear();
+    this.ticks.clear();
+    this.whys.clear();
     this.boxes.clear();
+    this.more = null;
     this.renderActions();
   }
 
   set(mails, { checked = false, empty } = {}) {
+    this.fill(mails.map((m) => ({ m, checked })), empty);
+  }
+
+  /** Many mails at once: all known, the first rows shown. */
+  fill(items, empty) {
     this.clear();
-    for (const m of mails) this.add(m, '', checked);
-    if (mails.length === 0 && empty) this.list.append(el('li', 'empty', empty));
+    if (items.length === 0) {
+      if (empty) this.list.append(el('li', 'empty', empty));
+      return;
+    }
+    for (const { m, why, checked } of items) this.register(m, why, checked);
+    this.showMore(MailList.PAGE);
     this.renderActions();
   }
 
+  /** One more mail, as the search finds it: shown at once unless rows are held back. */
   add(m, why = '', checked = false) {
     if (this.mails.has(m.id)) return;
     this.list.querySelector('.empty')?.remove();
+    this.register(m, why, checked);
+    if (!this.more) this.list.append(this.renderRow(m));
+    else this.updateMore();
+    this.renderActions();
+  }
+
+  register(m, why, checked) {
+    if (this.mails.has(m.id)) return;
     this.mails.set(m.id, m);
+    this.ticks.set(m.id, !!checked);
+    if (why) this.whys.set(m.id, why);
+  }
+
+  /** Ticks a mail, its box too if it is shown. */
+  tick(id, on) {
+    this.ticks.set(id, on);
+    const box = this.boxes.get(id);
+    if (box) box.checked = on;
+  }
+
+  /** Shows the next n mails not shown yet, and the button for the rest. */
+  showMore(n) {
+    const rows = [];
+    for (const [id, m] of this.mails) {
+      if (rows.length >= n) break;
+      if (!this.boxes.has(id)) rows.push(this.renderRow(m));
+    }
+    if (this.more) this.more.before(...rows);
+    else this.list.append(...rows);
+    this.updateMore();
+  }
+
+  updateMore() {
+    const left = this.mails.size - this.boxes.size;
+    if (left <= 0) {
+      this.more?.remove();
+      this.more = null;
+      return;
+    }
+    const label = T(`weitere ${Math.min(left, MailList.PAGE).toLocaleString(LOCALE)} anzeigen — noch ${left.toLocaleString(LOCALE)} (Auswahl und Knöpfe gelten für alle)`,
+      `show ${Math.min(left, MailList.PAGE).toLocaleString(LOCALE)} more — ${left.toLocaleString(LOCALE)} left (picks and buttons count for all)`);
+    if (!this.more) {
+      this.more = el('li', 'more-row');
+      this.list.append(this.more);
+    }
+    this.more.replaceChildren(button(label, 'link more', () => this.showMore(MailList.PAGE)));
+  }
+
+  renderRow(m) {
     const box = el('input');
     box.type = 'checkbox';
-    box.checked = checked;
+    box.checked = !!this.ticks.get(m.id);
     box.setAttribute('aria-label', m.subject);
     box.addEventListener('click', (e) => e.stopPropagation());
     box.addEventListener('change', () => {
+      this.tick(m.id, box.checked);
       if (this.byDomain) {
         const d = senderDomain(m.fromAddr);
         for (const [id, other] of this.mails) {
-          if (id !== m.id && senderDomain(other.fromAddr) === d) this.boxes.get(id).checked = box.checked;
+          if (id !== m.id && senderDomain(other.fromAddr) === d) this.tick(id, box.checked);
         }
       }
       this.renderActions();
@@ -349,7 +417,7 @@ class MailList {
       box.dispatchEvent(new Event('change'));
     });
     const li = el('li', m.seen ? 'seen' : '', line);
-    const note = why || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
+    const note = this.whys.get(m.id) || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
     if (note) li.append(el('div', 'why', note));
     let open = null;
     flap.addEventListener('click', () => {
@@ -380,21 +448,22 @@ class MailList {
         el('div', 'where', `${m.fromAddr} · ${m.account} / ${m.folder} · ${new Date(m.date).toLocaleString(LOCALE)}`));
       li.append(open);
     });
-    this.list.append(li);
-    this.renderActions();
+    return li;
   }
 
   remove(ids) {
     for (const id of ids) {
-      const box = this.boxes.get(id);
-      box?.closest('li')?.remove();
+      this.boxes.get(id)?.closest('li')?.remove();
       this.boxes.delete(id);
       this.mails.delete(id);
+      this.ticks.delete(id);
+      this.whys.delete(id);
     }
+    if (this.more) this.updateMore();
     this.renderActions();
   }
 
-  ticked() { return [...this.boxes].filter(([, b]) => b.checked).map(([id]) => id); }
+  ticked() { return [...this.ticks].filter(([, on]) => on).map(([id]) => id); }
 
   renderActions() {
     const auto = this.list.closest('details')?.querySelector('summary .count.auto');
@@ -405,18 +474,19 @@ class MailList {
     this.actions.hidden = this.mails.size === 0;
     const all = this.mails.size > 0 && n === this.mails.size;
     const toggle = button(all ? T('Keine', 'None') : T('Alle', 'All'), '', () => {
-      for (const b of this.boxes.values()) b.checked = !all;
+      for (const id of this.mails.keys()) this.tick(id, !all);
       this.renderActions();
     });
     const picks = this.picks.map(({ label, pick }) => button(label, '', () => {
-      for (const [id, b] of this.boxes) b.checked = !!pick(this.mails.get(id));
+      for (const [id, m] of this.mails) this.tick(id, !!pick(m));
       this.renderActions();
     }));
-    const count = el('span', 'note grow', T(`${n} von ${this.mails.size} ausgewählt`, `${n} of ${this.mails.size} selected`));
+    const count = el('span', 'note grow', T(`${n.toLocaleString(LOCALE)} von ${this.mails.size.toLocaleString(LOCALE)} ausgewählt`, `${n.toLocaleString(LOCALE)} of ${this.mails.size.toLocaleString(LOCALE)} selected`));
     const buttons = this.buttons.map(({ label, className, run, decide }) => {
       const b = button(typeof label === 'function' ? label(n, this.mails.size - n) : label, className || '', async () => {
         const ids = this.ticked();
-        const rest = [...this.mails.keys()].filter((id) => !ids.includes(id));
+        const chosen = new Set(ids);
+        const rest = [...this.mails.keys()].filter((id) => !chosen.has(id));
         if ((ids.length === 0 && !decide) || this.mails.size === 0 || !sure(b)) return;
         b.disabled = true;
         try {
@@ -434,6 +504,7 @@ class MailList {
     if (PIN_BARS) requestAnimationFrame(pinBars);
   }
 }
+MailList.PAGE = 200; // rows shown at a time
 
 /** What leaving the lists came to, for the notice: "" if nothing was tried. */
 function leftText(u) {
@@ -656,12 +727,10 @@ const spamList = new MailList($('spam-list'), $('spam-actions'), [{
 loaders.spam = async () => {
   try {
     const junk = mine((await api('GET', '/api/junk')).mails);
-    junkList.set([], {});
-    for (const m of junk) {
+    junkList.fill(junk.map((m) => {
       const ok = m.classified && !isSpam(m);
-      junkList.add(m, ok ? T('KI: kein Spam', 'AI: not spam') : (m.classified ? '' : T('noch nicht sortiert', 'not sorted yet')), ok);
-    }
-    if (junk.length === 0) junkList.list.append(el('li', 'empty', T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.')));
+      return { m, why: ok ? T('KI: kein Spam', 'AI: not spam') : (m.classified ? '' : T('noch nicht sortiert', 'not sorted yet')), checked: ok };
+    }), T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.'));
     const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
   } catch (e) { toast(e.message, true); }
@@ -674,14 +743,12 @@ const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [cl
 loaders.shipments = async () => {
   try {
     const mails = mine((await api('GET', '/api/shipments')).mails);
-    shipmentList.set([], {});
-    for (const m of mails) {
+    // Ticked as the server says: all but proofs of posting, and trouble with a parcel not arrived
+    // yet — until that is old.
+    shipmentList.fill(mails.map((m) => {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
-      // Ticked as the server says: all but proofs of posting, and trouble with a parcel not arrived
-      // yet — until that is old.
-      shipmentList.add(m, m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, m.tick);
-    }
-    if (mails.length === 0) shipmentList.list.append(el('li', 'empty', T('Keine Sendungen gefunden.', 'No parcels found.')));
+      return { m, why: m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, checked: m.tick };
+    }), T('Keine Sendungen gefunden.', 'No parcels found.'));
   } catch (e) { toast(e.message, true); }
 };
 const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
@@ -697,17 +764,13 @@ loaders.bulk = async () => {
 loaders.more = async () => {
   try {
     const mails = mine((await api('GET', '/api/bulk')).mails);
-    bulkList.set([], {});
-    for (const m of mails) bulkList.add(m, '', m.tick);
-    if (mails.length === 0) bulkList.list.append(el('li', 'empty', T('Keine Automails.', 'No automails.')));
+    bulkList.fill(mails.map((m) => ({ m, checked: m.tick })), T('Keine Automails.', 'No automails.'));
   } catch (e) { toast(e.message, true); }
 };
 loaders.coupons = async () => {
   try {
     const mails = mine((await api('GET', '/api/coupons')).mails);
-    couponList.set([], {});
-    for (const m of mails) couponList.add(m, m.couponWhat, m.tick);
-    if (mails.length === 0) couponList.list.append(el('li', 'empty', T('Keine Gutscheine gefunden.', 'No coupons found.')));
+    couponList.fill(mails.map((m) => ({ m, why: m.couponWhat, checked: m.tick })), T('Keine Gutscheine gefunden.', 'No coupons found.'));
   } catch (e) { toast(e.message, true); }
 };
 

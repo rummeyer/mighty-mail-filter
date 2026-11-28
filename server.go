@@ -412,6 +412,15 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"marked": n, "unsubscribed": u})
 }
 
+// brief is mails as a list shows them: without the beginning of their text, which a list never
+// shows — a junk folder of ten thousand mails is 18 MB with it, a few without.
+func brief(mails []Mail) []Mail {
+	for i := range mails {
+		mails[i].Snippet = ""
+	}
+	return mails
+}
+
 // inJunk says by its name whether a mail's folder is its account's junk or trash folder.
 func inJunk(cfg *Config, m *Mail) bool {
 	a, _ := cfg.account(m.Account)
@@ -428,7 +437,7 @@ func (s *server) spamList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	reply(w, map[string]any{"mails": nonNil(s.store.All(func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) }))})
+	reply(w, map[string]any{"mails": brief(nonNil(s.store.All(func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) })))})
 }
 
 // inJunkFolder says by its name whether a mail is in its account's junk folder (not the trash).
@@ -448,7 +457,7 @@ func (s *server) junkList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	mails := s.store.All(func(m *Mail) bool { return inJunkFolder(cfg, m) })
+	mails := brief(s.store.All(func(m *Mail) bool { return inJunkFolder(cfg, m) }))
 	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
 	reply(w, map[string]any{"mails": nonNil(mails)})
 }
@@ -460,7 +469,7 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	mails := s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) })
+	mails := brief(s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) }))
 	slices.SortStableFunc(mails, func(a, b Mail) int {
 		switch {
 		case a.CouponExpires == b.CouponExpires:
@@ -493,7 +502,7 @@ func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	mails := s.store.All(func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) })
+	mails := brief(s.store.All(func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) }))
 	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
 	type bulk struct {
 		Mail
@@ -516,7 +525,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	mails := s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) })
+	mails := brief(s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) }))
 	arrived := arrivals(mails)
 	type shipment struct {
 		Mail
