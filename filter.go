@@ -473,7 +473,7 @@ func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)
 			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, k.folder, err))
 			continue
 		}
-		f.store.Remove(ids)
+		f.store.MovedAway(ids)
 		moved += len(ids)
 	}
 	if err := f.store.Save(); err != nil {
@@ -664,7 +664,7 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, step func(int)) (int, Uns
 			f.log.Printf("moving back to the inbox: %v", err)
 			return 0, Unsubscribed{}, err
 		}
-		f.store.Remove(gone)
+		f.store.MovedAway(gone)
 	}
 	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
 	return len(mails), Unsubscribed{}, f.store.Save()

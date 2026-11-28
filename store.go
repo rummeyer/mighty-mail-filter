@@ -130,6 +130,8 @@ const maxExamples = 40
 
 // Store is the mail known and what was learned, written to disk on every change.
 type Store struct {
+	carry map[string]carried // mails the filter moved, how they were sorted, by moveKey
+
 	gone     map[string]goneMail // mails gone from a folder, by moveKey
 	movedOut int                 // mails taken out of the junk folder by hand, not logged yet
 	movedIn  int                 // mails put into it by hand, not logged yet
@@ -145,7 +147,18 @@ type Store struct {
 type indexFile struct {
 	Mails   []*Mail                `json:"mails"`
 	Folders map[string]folderState `json:"folders"`
+	Carried map[string]carried     `json:"carried,omitempty"`
 }
+
+// carried is how a mail the filter moved itself was sorted, kept until it is read in its new
+// folder, by its moveKey — so that it is not shown to the AI, and paid for, a second time.
+type carried struct {
+	Mail Mail      `json:"mail"`
+	At   time.Time `json:"at"`
+}
+
+// carryDays is how long a mail moved is waited for in its new folder.
+const carryDays = 7
 
 func (s *Store) indexPath() string   { return filepath.Join(s.dir, "mighty-mail-filter-index.json") }
 func (s *Store) learnedPath() string { return filepath.Join(s.dir, "mighty-mail-filter-learned.json") }
@@ -162,6 +175,10 @@ func openStore(dir string) (*Store, error) {
 	}
 	if idx.Folders != nil {
 		s.folders = idx.Folders
+	}
+	s.carry = idx.Carried
+	if s.carry == nil {
+		s.carry = map[string]carried{}
 	}
 	if err := readJSON(s.learnedPath(), &s.learned); err != nil {
 		return nil, err
@@ -201,7 +218,12 @@ func writeJSON(path string, v any) error {
 
 // saveIndex writes the mail known; called with mu held.
 func (s *Store) saveIndex() error {
-	idx := indexFile{Folders: s.folders}
+	for k, c := range s.carry {
+		if time.Since(c.At) > carryDays*24*time.Hour {
+			delete(s.carry, k)
+		}
+	}
+	idx := indexFile{Folders: s.folders, Carried: s.carry}
 	for _, m := range s.mails {
 		idx.Mails = append(idx.Mails, m)
 	}
@@ -380,10 +402,45 @@ func (s *Store) Add(mails []*Mail) {
 	// it never does.
 	j := s.learned.judge()
 	for _, m := range mails {
+		// Moved by the filter itself: sorted as it was, not shown to the AI again.
+		if c, ok := s.carry[moveKey(*m)]; ok && !m.Classified {
+			keepSorting(m, c.Mail)
+			delete(s.carry, moveKey(*m))
+		}
 		if m.Marked == "" {
 			m.Marked = j.verdict(*m)
 		}
 		s.mails[m.ID] = m
+	}
+}
+
+// MovedAway drops mails the filter itself moved to another folder, keeping how each was sorted
+// for when it is read there.
+func (s *Store) MovedAway(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.carry == nil {
+		s.carry = map[string]carried{}
+	}
+	now := time.Now()
+	for _, id := range ids {
+		if m, ok := s.mails[id]; ok {
+			if m.Classified {
+				s.carry[moveKey(*m)] = carried{Mail: *m, At: now}
+			}
+			delete(s.mails, id)
+		}
+	}
+}
+
+// keepSorting gives a mail read anew what was made of it before: the AI's verdict, and what
+// someone said.
+func keepSorting(m *Mail, was Mail) {
+	m.Classified, m.Category, m.Spam, m.SpamWhy = was.Classified, was.Category, was.Spam, was.SpamWhy
+	m.Coupon, m.CouponWhat, m.CouponExpires = was.Coupon, was.CouponWhat, was.CouponExpires
+	m.Shipment, m.ShipmentRef, m.ShipmentWhat, m.ShipChecked = was.Shipment, was.ShipmentRef, was.ShipmentWhat, was.ShipChecked
+	if m.Marked == "" {
+		m.Marked = was.Marked
 	}
 }
 

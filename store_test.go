@@ -215,3 +215,29 @@ func TestKeepOutsideWindow(t *testing.T) {
 		t.Errorf("all mail: %+v", gone)
 	}
 }
+
+// A mail the filter moves keeps how it was sorted when read in its new folder — after a restart
+// too — so the AI is not asked, and paid, twice. A mail never seen comes unsorted.
+func TestCarrySorting(t *testing.T) {
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	d := time.Date(2025, 3, 1, 9, 0, 0, 0, time.UTC)
+	st.Add([]*Mail{{ID: "a|Spam|1|7", Account: "a", Folder: "Spam", FromAddr: "news@shop.example", Subject: "Sale", Date: d,
+		Classified: true, Category: "newsletter", Coupon: true, CouponWhat: "10 %", ShipChecked: true, Marked: "ham"}})
+	st.MovedAway([]string{"a|Spam|1|7"})
+	st.Save()
+	again, _ := openStore(dir)
+	again.Add([]*Mail{
+		{ID: "a|INBOX|1|99", Account: "a", Folder: "INBOX", FromAddr: "news@shop.example", Subject: "Sale", Date: d},
+		{ID: "a|INBOX|1|100", Account: "a", Folder: "INBOX", FromAddr: "new@other.example", Subject: "Hello", Date: d},
+	})
+	if m, _ := again.Get("a|INBOX|1|99"); !m.Classified || m.Category != "newsletter" || !m.Coupon || m.Marked != "ham" || !m.ShipChecked {
+		t.Errorf("moved mail lost its sorting: %+v", m)
+	}
+	if m, _ := again.Get("a|INBOX|1|100"); m.Classified {
+		t.Error("a new mail came sorted")
+	}
+	if len(again.carry) != 0 {
+		t.Errorf("carried left over: %d", len(again.carry))
+	}
+}

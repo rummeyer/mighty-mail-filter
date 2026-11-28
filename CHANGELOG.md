@@ -68,6 +68,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   the one action that erases for good.
 - **Bilder laden** above an opened mail: its pictures from the internet, when
   asked for; scripts and forms stay out.
+- A mail the filter moves itself keeps how it was sorted when read in its new
+  folder: not shown to the AI, and paid for, a second time.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it
