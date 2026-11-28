@@ -68,6 +68,7 @@ type FolderInfo struct {
 	Name  string `json:"name"`
 	Trash bool   `json:"trash,omitempty"`
 	Junk  bool   `json:"junk,omitempty"`
+	Count int    `json:"count"` // mails in it, when counted (-1: the server would not say)
 }
 
 // listFolders are a mailbox's folders, sorted, INBOX first.
@@ -570,6 +571,29 @@ func accountFolders(a Account) (folders []FolderInfo, trash, junk string, err er
 	folders, err = listFolders(c)
 	if err != nil {
 		return nil, "", "", err
+	}
+	trash, _ = special(a, folders, false)
+	junk, _ = special(a, folders, true)
+	return folders, trash, junk, nil
+}
+
+// accountFoldersCounted are an account's folders as accountFolders has them, each with how many
+// mails it holds — by the server's count, over the same connection, no mail read.
+func accountFoldersCounted(a Account) (folders []FolderInfo, trash, junk string, err error) {
+	c, err := dial(a)
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer c.Logout()
+	folders, err = listFolders(c)
+	if err != nil {
+		return nil, "", "", err
+	}
+	for i := range folders {
+		folders[i].Count = -1
+		if st, err := c.Status(folders[i].Name, []imap.StatusItem{imap.StatusMessages}); err == nil {
+			folders[i].Count = int(st.Messages)
+		}
 	}
 	trash, _ = special(a, folders, false)
 	junk, _ = special(a, folders, true)

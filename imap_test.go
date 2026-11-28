@@ -200,3 +200,20 @@ func TestMoveInPortions(t *testing.T) {
 		t.Errorf("in the trash: %d of %d", n, len(uids))
 	}
 }
+
+// Connecting lists each folder with how many mails it holds.
+func TestFoldersCounted(t *testing.T) {
+	acc := imapServer(t, couponMail, couponMail)
+	folders, trash, _, err := accountFoldersCounted(acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, f := range folders {
+		counts[f.Name] = f.Count
+	}
+	// The memory server keeps a mail of its own in the inbox.
+	if counts["INBOX"] < 2 || counts["Trash"] != 0 || trash != "Trash" {
+		t.Errorf("counts %v, trash %q", counts, trash)
+	}
+}

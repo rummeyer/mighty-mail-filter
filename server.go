@@ -813,7 +813,7 @@ func (s *server) folders(w http.ResponseWriter, r *http.Request) {
 		saved, _ := cfg.account(in.Was)
 		a.Password = saved.Password
 	}
-	folders, trash, junk, err := accountFolders(a)
+	folders, trash, junk, err := accountFoldersCounted(a)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return

@@ -1013,7 +1013,13 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
           if (box.checked) now.add(f.name); else now.delete(f.name);
           folders.input.value = [...now].join(', ');
         });
-        return el('label', 'check', box, f.name + (f.trash ? T(' (Papierkorb)', ' (trash)') : f.junk ? T(' (Spam)', ' (junk)') : ''));
+        // Each folder with how many mails it holds, as the server counts them.
+        const count = f.count >= 0 ? ` (${f.count.toLocaleString(LOCALE)})` : '';
+        // What it is used as, unless its name says so already ("Spam" is the junk folder).
+        const said = (w) => f.name.toLowerCase().includes(w);
+        const kind = f.trash && !said('papierkorb') && !said('trash') ? T(' · Papierkorb', ' · trash')
+          : f.junk && !said('spam') && !said('junk') ? T(' · Spam-Ordner', ' · junk folder') : '';
+        return el('label', 'check', box, f.name + count + kind);
       }));
       status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}.`);
       // Connecting changes nothing: unsaved only once a folder is ticked or unticked (its change
