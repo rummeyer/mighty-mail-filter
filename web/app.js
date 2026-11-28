@@ -770,6 +770,7 @@ const junkList = new MailList($('junk-list'), $('junk-actions'), [
   picks: [
     { label: T('Als Spam erkannte', 'Taken for spam'), pick: (m) => isSpam(m) },
     { label: T('Als kein Spam erkannte', 'Taken for no spam'), pick: (m) => m.classified && !isSpam(m) },
+    { label: T('Nur sichere', 'Sure ones only'), pick: (m) => m.classified && !m.spam && m.marked !== 'spam' },
   ],
 });
 const spamList = new MailList($('spam-list'), $('spam-actions'), [{
@@ -783,7 +784,11 @@ loaders.spam = async () => {
     const junk = mine((await api('GET', '/api/junk')).mails);
     junkList.fill(junk.map((m) => {
       const ok = m.classified && !isSpam(m);
-      return { m, why: ok ? T('KI: kein Spam', 'AI: not spam') : (m.classified ? '' : T('noch nicht sortiert', 'not sorted yet')), checked: ok };
+      // The AI says spam, but its sender was taught as not spam: said so, to look at.
+      const torn = ok && m.spam && m.marked === 'ham';
+      const why = torn ? T(`KI: Spam (${m.spamWhy || '?'}) — aber Absender als kein Spam gelernt`, `AI: spam (${m.spamWhy || '?'}) — but the sender was taught as not spam`)
+        : ok ? T('KI: kein Spam', 'AI: not spam') : (m.classified ? '' : T('noch nicht sortiert', 'not sorted yet'));
+      return { m, why, checked: ok };
     }), T('Nichts — oder der Spam-Ordner wird nicht mitgelesen.', 'Nothing — or the junk folder is not read.'));
     const mails = mine((await api('GET', '/api/spam')).mails);
     spamList.set(mails, { checked: true, empty: T('Kein Spam im Posteingang.', 'No spam in the inbox.') });
