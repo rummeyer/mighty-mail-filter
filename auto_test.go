@@ -149,3 +149,21 @@ func TestFlaggedStays(t *testing.T) {
 		t.Errorf("inbox: %d, want 2", n)
 	}
 }
+
+// A keep-word keeps a mail out of the automails wherever it stands — the subject or the text —
+// and in any case.
+func TestKeepWordsAnywhere(t *testing.T) {
+	c := &Config{}
+	for _, m := range []Mail{
+		{Category: "order", Subject: "Ihr Aufenthalt", Snippet: "Ihre BUCHUNG ist bestätigt"},
+		{Category: "order", Subject: "Your LICENSE"},
+		{Category: "newsletter", Subject: "Bitmap Books", Snippet: "Your digital content is ready"},
+	} {
+		if c.isBulk(&m) {
+			t.Errorf("kept not: %q / %q", m.Subject, m.Snippet)
+		}
+	}
+	if m := (Mail{Category: "newsletter", Subject: "Neu im Shop", Snippet: "Jetzt stöbern"}); !c.isBulk(&m) {
+		t.Error("a plain newsletter kept")
+	}
+}

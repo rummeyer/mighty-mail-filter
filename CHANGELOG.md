@@ -17,6 +17,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **More words that keep a mail** out of the automails by default: bookings and
   trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access
   data, licences.
+- **Keep-words count in the text too**, not only the subject — any case.
 
 ## [1.0.0] - 2026-11-28
 
@@ -41,8 +42,8 @@ Raspberry Pi will do.
 - **Automails tab**: coupons (expired, or old without a date), parcel mails
   (arrived; proofs of posting never), and further automails — newsletters,
   advertising, social networks, notifications, order steps, which kinds as set —
-  never a mail whose subject names an invoice, receipt or document (the words
-  as set). Ticked once older than the months set, or deleted on their own.
+  never a mail whose subject or text names an invoice, receipt, booking or
+  licence (the words as set, any case). Ticked once older than the months set, or deleted on their own.
   A mail that came by a mailing list is a newsletter without the AI. The lists
   left are listed.
 - **Learning only from you**: the mails you tick or untick by hand, moves you

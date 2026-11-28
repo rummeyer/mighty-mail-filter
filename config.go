@@ -116,7 +116,7 @@ type CouponConfig struct {
 type BulkConfig struct {
 	DeleteOld bool     `yaml:"delete_old,omitempty"`
 	Kinds     []string `yaml:"kinds,omitempty"` // the AI's categories that are automails; default bulkKinds
-	Keep      []string `yaml:"keep,omitempty"`  // words in a subject that keep a mail out; default keepWords
+	Keep      []string `yaml:"keep,omitempty"`  // words in a subject or text that keep a mail out; default keepWords
 }
 
 // bulkKinds are the kinds of mail that are automails, unless the settings say others; those that
@@ -154,8 +154,8 @@ func (c *Config) keepWords() []string {
 }
 
 // isBulk says whether a mail is an automail: sent by a machine, read once — of a kind chosen
-// (newsletter, advertising, notification, a step of an order …), and its subject naming nothing
-// to keep. Coupons and parcels have their own lists; spam is spam.
+// (newsletter, advertising, notification, a step of an order …), and its subject and the
+// beginning of its text naming nothing to keep, in any case. Coupons and parcels have their own lists; spam is spam.
 func (c *Config) isBulk(m *Mail) bool {
 	// Not sorted by the AI: a mail that came by a mailing list is a newsletter all the same.
 	kind := m.Category
@@ -165,9 +165,10 @@ func (c *Config) isBulk(m *Mail) bool {
 	if m.Coupon || m.Shipment != "" || m.IsSpam() || !slices.Contains(c.bulkKinds(), kind) {
 		return false
 	}
-	subject := strings.ToLower(m.Subject)
+	// The subject and the beginning of the text: a booking's confirmation may name it in either.
+	text := strings.ToLower(m.Subject + "\n" + m.Snippet)
 	for _, w := range c.keepWords() {
-		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && strings.Contains(subject, w) {
+		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && strings.Contains(text, w) {
 			return false
 		}
 	}
