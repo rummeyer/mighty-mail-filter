@@ -617,6 +617,9 @@ func (s *server) rule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, err := s.store.Rule(in.Text, in.Spam)
+	if errors.Is(err, errOwn) {
+		err = errors.New(say(r, "Eigene Domain — sie ist automatisch erwünscht, wenn der Mailserver die Mail als echt bestätigt; eine Regel dafür gibt es nicht.", "Own domain — wanted on its own when the mail server confirms the mail as genuine; there is no rule for it."))
+	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return

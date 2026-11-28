@@ -557,6 +557,25 @@ func (s *Store) Learned() Learned {
 	return l
 }
 
+// errOwn: a rule asked for one's own domain, which is wanted by its signature already.
+var errOwn = errors.New("own domain: wanted on its own when signed by it — no rule for it")
+
+// ownKey says whether an address, a domain rule ("@domain") or an address's domain is one of
+// one's own domains or below one.
+func ownKey(key string, own []string) bool {
+	d := strings.ToLower(key)
+	if at := strings.LastIndex(d, "@"); at >= 0 {
+		d = d[at+1:]
+	}
+	for _, o := range own {
+		o = strings.ToLower(o)
+		if d != "" && (d == o || strings.HasSuffix(d, "."+o)) {
+			return true
+		}
+	}
+	return false
+}
+
 // SetOwn sets the domains of the mailboxes read, from the settings: their signed mail is wanted.
 func (s *Store) SetOwn(domains []string) {
 	s.mu.Lock()
@@ -593,7 +612,9 @@ func (s *Store) TeachAll(mails []Mail, spam bool) error {
 		} else {
 			s.learned.Ham = latest(append(s.learned.Ham, ex))
 		}
-		if addr := strings.ToLower(m.FromAddr); addr != "" {
+		// One's own domains are wanted by their signature, never taught: a rule for them would
+		// outrank it — spam marked "from" oneself teaching one's own address as spam.
+		if addr := strings.ToLower(m.FromAddr); addr != "" && !ownKey(addr, s.own) {
 			s.learned.Senders[addr] = mark
 			addrs[addr] = true
 		}
@@ -810,6 +831,9 @@ func (s *Store) Rule(text string, spam bool) (int, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ownKey(key, s.own) {
+		return 0, errOwn
+	}
 	mark := map[bool]string{true: "spam", false: "ham"}[spam]
 	s.learned.Senders[key] = mark
 	n := 0

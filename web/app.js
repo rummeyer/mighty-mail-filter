@@ -697,6 +697,7 @@ $('question').addEventListener('keydown', (e) => {
 function describeProposal(p) {
   const n = (p.count || 0).toLocaleString(LOCALE);
   if (p.kind === 'rule') {
+    if (p.problem === 'own_domain') return T(`„${p.rule}“ ist eine eigene Domain — automatisch erwünscht, wenn der Mailserver die Mail als echt bestätigt. Eine Regel dafür lege ich nicht an.`, `"${p.rule}" is an own domain — wanted on its own when the mail server confirms the mail as genuine. I make no rule for it.`);
     if (p.problem) return T(`Daraus kann ich keine Regel machen${p.as === 'forget' ? ' — eine Regel für „' + p.rule + '“ gibt es nicht' : ''}.`, `I cannot make a rule of that${p.as === 'forget' ? ' — there is no rule for "' + p.rule + '"' : ''}.`);
     const now = p.current ? T(` (bisher: ${p.current === 'ham' ? 'immer erwünscht' : 'immer Spam'})`, ` (so far: ${p.current === 'ham' ? 'always wanted' : 'always spam'})`) : '';
     if (p.as === 'forget') return T(`Regel „${p.rule}“ vergessen${now} — ${n} Mail(s) passen dazu; sie verlieren ihre Markierung, die KI entscheidet wieder.`, `Forget the rule "${p.rule}"${now} — ${n} mail(s) fit it; they lose their mark, the AI decides again.`);

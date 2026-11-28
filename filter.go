@@ -993,7 +993,12 @@ func (f *Filter) ruleProposal(text, as string) Proposal {
 		p.Problem = "no_rule"
 		return p
 	}
-	p.Current = f.store.Learned().Senders[key]
+	l := f.store.Learned()
+	if as != "forget" && ownKey(key, l.Own) {
+		p.Problem = "own_domain"
+		return p
+	}
+	p.Current = l.Senders[key]
 	if as == "forget" && p.Current == "" {
 		p.Problem = "no_rule"
 		return p

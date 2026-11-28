@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log"
 	"path/filepath"
@@ -305,5 +306,37 @@ func TestChatRule(t *testing.T) {
 	data := f.explainData(&Config{}, "shop.example", "")
 	if !strings.Contains(data, "news@shop.example") || !strings.Contains(data, "spam") {
 		t.Errorf("explain data: %s", data)
+	}
+}
+
+// One's own domain is never a rule: refused when asked for, not learned from a tick or a move;
+// the mail itself is marked all the same.
+func TestOwnNeverTaught(t *testing.T) {
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	st.SetOwn([]string{"home.example"})
+	for _, text := range []string{"home.example", "me@home.example", "@mail.home.example"} {
+		if _, err := st.Rule(text, true); !errors.Is(err, errOwn) {
+			t.Errorf("rule for %q: %v", text, err)
+		}
+	}
+	if _, err := st.Rule("home.example.other", false); err != nil {
+		t.Errorf("a domain only named alike: %v", err)
+	}
+	st.Add([]*Mail{{ID: "1", FromAddr: "scanner@home.example"}, {ID: "2", FromAddr: "news@shop.example"}})
+	st.TeachAll([]Mail{{ID: "1", FromAddr: "scanner@home.example"}, {ID: "2", FromAddr: "news@shop.example"}}, true)
+	l := st.Learned()
+	if _, ok := l.Senders["scanner@home.example"]; ok {
+		t.Error("own address learned")
+	}
+	if l.Senders["news@shop.example"] != "spam" {
+		t.Error("other sender not learned")
+	}
+	if m, _ := st.Get("1"); m.Marked != "spam" {
+		t.Errorf("the mail itself not marked: %+v", m)
+	}
+	f := &Filter{cfg: &configFile{path: filepath.Join(dir, "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
+	if p := f.ruleProposal("home.example", "spam"); p.Problem != "own_domain" {
+		t.Errorf("chat: %+v", p)
 	}
 }
