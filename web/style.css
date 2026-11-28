@@ -227,7 +227,9 @@ ul.mails .where { font-size: 11px; letter-spacing: 1px; color: var(--muted); mar
 
 ul.rows { list-style: none; padding: 0; margin: 0 0 10px; }
 ul.rows li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px dotted var(--rule); }
-ul.rows li .grow { flex: 1; overflow-wrap: anywhere; }
+ul.rows li .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A row's tag never wider than its share: the name beside it keeps its room. */
+ul.rows li .tag { flex: none; max-width: 40%; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.4; }
 
 .account { border: 1px dotted var(--rule); padding: 12px 14px; margin-top: 12px; position: relative; }
 .account .remove { position: absolute; top: 6px; right: 6px; }

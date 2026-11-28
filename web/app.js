@@ -1039,6 +1039,23 @@ async function addRule(spam) {
 $('rule-form').addEventListener('submit', (e) => { e.preventDefault(); addRule(false); });
 $('rule-spam').addEventListener('click', (e) => { if (sure(e.currentTarget)) addRule(true); });
 
+/**
+ * Leaving a list that failed: "fehlgeschlagen" and why in a word or two — the whole message, with
+ * its long link, only on hovering or a tap: as a tag it pushed the sender into a column a letter
+ * wide.
+ */
+function failedTag(error) {
+  const why = /HTTP (\d{3})/.exec(error)?.[0]
+    || (/no such host|lookup/i.test(error) ? T('Server unbekannt', 'unknown server')
+      : /timeout|deadline/i.test(error) ? T('keine Antwort', 'no answer')
+        : /not on the internet/i.test(error) ? T('nicht im Internet', 'not on the internet')
+          : /certificate|tls|x509/i.test(error) ? T('Zertifikat', 'certificate') : '');
+  const tag = el('span', 'tag spam', T('fehlgeschlagen', 'failed') + (why ? ` · ${why}` : ''));
+  tag.title = error;
+  tag.addEventListener('click', () => toast(error, true));
+  return tag;
+}
+
 /** The lists left, or tried to: on the Automails tab, the newest first. */
 function showLeft(l) {
   const left = (l.unsubscribed || []).slice().reverse();
@@ -1046,7 +1063,7 @@ function showLeft(l) {
   if (count) count.textContent = left.length ? `(${left.length})` : '';
   shortList($('left'), left.map((u) => el('li', '',
     el('span', 'when', when(u.at)), el('span', 'grow', u.from && u.from !== u.addr ? `${u.from} <${u.addr}>` : u.addr),
-    u.error ? el('span', 'tag spam', T(`fehlgeschlagen: ${u.error}`, `failed: ${u.error}`)) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
+    u.error ? failedTag(u.error) : el('span', 'tag', T('abgemeldet', 'unsubscribed')))));
   if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
 }
 
