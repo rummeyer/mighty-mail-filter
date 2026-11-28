@@ -65,6 +65,12 @@ type Mail struct {
 	ShipmentRef  string `json:"shipmentRef,omitempty"`
 	ShipmentWhat string `json:"shipmentWhat,omitempty"`
 	ShipChecked  bool   `json:"shipChecked,omitempty"`
+
+	// Too important to delete as the AI read it — a booking, ticket, licence, invoice … — and why
+	// in a few words; "" if not. KeepChecked once the AI was asked: automails sorted before it was
+	// are asked again, once.
+	Keep        string `json:"keep,omitempty"`
+	KeepChecked bool   `json:"keepChecked,omitempty"`
 }
 
 // mailID is a mail's key: its mailbox, folder and IMAP UID within the folder's UIDVALIDITY.
@@ -500,6 +506,7 @@ func keepSorting(m *Mail, was Mail) {
 	m.Classified, m.Category, m.Spam, m.SpamWhy = was.Classified, was.Category, was.Spam, was.SpamWhy
 	m.Coupon, m.CouponWhat, m.CouponExpires = was.Coupon, was.CouponWhat, was.CouponExpires
 	m.Shipment, m.ShipmentRef, m.ShipmentWhat, m.ShipChecked = was.Shipment, was.ShipmentRef, was.ShipmentWhat, was.ShipChecked
+	m.Keep, m.KeepChecked = was.Keep, was.KeepChecked
 	if m.Marked == "" {
 		m.Marked = was.Marked
 	}

@@ -157,12 +157,8 @@ func (c *Config) keepWords() []string {
 // (newsletter, advertising, notification, a step of an order …), and its subject and the
 // beginning of its text naming nothing to keep, in any case. Coupons and parcels have their own lists; spam is spam.
 func (c *Config) isBulk(m *Mail) bool {
-	// Not sorted by the AI: a mail that came by a mailing list is a newsletter all the same.
-	kind := m.Category
-	if kind == "" && m.Listed {
-		kind = "newsletter"
-	}
-	if m.Coupon || m.Shipment != "" || m.IsSpam() || !slices.Contains(c.bulkKinds(), kind) {
+	// What the AI took to be too important to delete stays, whatever its kind.
+	if !c.mayBeBulk(m) || m.Keep != "" {
 		return false
 	}
 	// The subject and the beginning of the text: a booking's confirmation may name it in either.
@@ -173,6 +169,17 @@ func (c *Config) isBulk(m *Mail) bool {
 		}
 	}
 	return true
+}
+
+// mayBeBulk says whether a mail is of a kind that makes automails — before what it says is
+// looked at.
+func (c *Config) mayBeBulk(m *Mail) bool {
+	// Not sorted by the AI: a mail that came by a mailing list is a newsletter all the same.
+	kind := m.Category
+	if kind == "" && m.Listed {
+		kind = "newsletter"
+	}
+	return !m.Coupon && m.Shipment == "" && !m.IsSpam() && slices.Contains(c.bulkKinds(), kind)
 }
 
 // ownDomains are the domains of the mailboxes read, from their users: their mail is one's own.

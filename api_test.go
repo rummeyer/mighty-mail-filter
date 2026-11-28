@@ -204,3 +204,36 @@ func TestClassifyRound(t *testing.T) {
 		t.Errorf("b, a sender taught as not spam: %+v", m)
 	}
 }
+
+// What the AI takes to be too important to delete is no automail; automails sorted before it
+// was asked are asked again, once, the rest not.
+func TestKeepByAI(t *testing.T) {
+	c := &Config{}
+	if m := (Mail{Category: "order", Subject: "Ihr Aufenthalt", Keep: "Buchung"}); c.isBulk(&m) {
+		t.Error("important one is an automail")
+	}
+	asked := fakeAPIAnswers(t, `{"mails":[
+		{"id":"1","spam":false,"spam_reason":"","category":"order","coupon":false,"coupon_what":"","coupon_expires":"","shipment":"","shipment_ref":"","shipment_what":"","keep":"Buchung Haus am Meer"}]}`)
+	dir := t.TempDir()
+	cfg := &configFile{path: filepath.Join(dir, "config.yaml")}
+	cfg.change(func(c *Config) error { c.Anthropic.APIKey = "test"; return nil })
+	st, _ := openStore(dir)
+	st.Add([]*Mail{
+		{ID: "old", FromAddr: "info@stay.example", Subject: "Ihr Aufenthalt", Category: "order", Classified: true, ShipChecked: true},
+		{ID: "personal", FromAddr: "friend@home.example", Category: "personal", Classified: true, ShipChecked: true},
+	})
+	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0)}
+	conf, _ := cfg.read()
+	if err := f.classify(context.Background(), conf); err != nil {
+		t.Fatal(err)
+	}
+	if len(*asked) != 1 || strings.Contains((*asked)[0], "friend@home.example") {
+		t.Errorf("asked %d time(s), a personal mail too: %v", len(*asked), len(*asked) > 0 && strings.Contains((*asked)[0], "friend@home.example"))
+	}
+	if m, _ := st.Get("old"); m.Keep != "Buchung Haus am Meer" || !m.KeepChecked || conf.isBulk(&m) {
+		t.Errorf("old: %+v", m)
+	}
+	if m, _ := st.Get("personal"); !m.KeepChecked {
+		t.Error("personal not taken as checked")
+	}
+}

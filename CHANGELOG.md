@@ -11,6 +11,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **Flagged mails are kept**: a mail flagged in the mail program is never moved
   to the trash or the junk folder — the server asked right before every move —
   never pre-ticked, and shown with ⚑ in the lists.
+- **The AI says what is too important to delete** — a booking, ticket, licence,
+  invoice, contract … — in the same request that sorts a mail; such a mail is no
+  automail, tagged *wichtig* with why. Automails sorted before are asked again
+  once, and only while less than 80 % of the month's budget is spent.
 
 ### Changed
 

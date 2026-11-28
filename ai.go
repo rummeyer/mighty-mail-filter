@@ -176,6 +176,7 @@ type Verdict struct {
 	Shipment      string `json:"shipment"`
 	ShipmentRef   string `json:"shipment_ref"`
 	ShipmentWhat  string `json:"shipment_what"`
+	Keep          string `json:"keep"`
 }
 
 var classifySchema = object(map[string]any{
@@ -190,6 +191,7 @@ var classifySchema = object(map[string]any{
 		"shipment":       map[string]any{"type": "string", "enum": shipments},
 		"shipment_ref":   str,
 		"shipment_what":  str,
+		"keep":           str,
 	})),
 })
 
@@ -210,6 +212,7 @@ func classifySystem(l Learned) string {
   Order confirmations without shipping news, invoices and phishing that imitates a carrier are "".
   shipment_ref: the tracking number if the mail shows it, else the order number, else ""; the same for every mail about one parcel.
   shipment_what: carrier and what it is in a few words (e.g. "DHL · Zalando, shoes"), else "".
+- keep: if the mail holds something the person may need later and must not lose when old mail is cleaned up, say what in a few words (e.g. "Buchung Haus am Meer, August", "Lizenzschlüssel ForkLift", "Rechnung"), else "". That is: a booking, reservation or travel document; a ticket; a licence key, activation code or purchased download; an invoice, receipt or payment reminder; a contract, policy, warranty or cancellation; access data; an official or legal document. Advertising, newsletters, social notifications and the plain steps of an order (confirmed, shipped) are "", even when they mention such things in passing.
 - coupon: the mail offers a voucher, coupon, discount code, gift card or limited-time deal the person could redeem. coupon_what: what it is in a few words (e.g. "20 % off at Zalando, code SPRING20"), else "". coupon_expires: the last day it is valid as YYYY-MM-DD if the mail says or clearly implies it (e.g. "valid until Sunday" relative to the mail's date), else "".
 
 Answer every mail by its id. ` + dataNote + "\n")

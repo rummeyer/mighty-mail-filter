@@ -508,6 +508,7 @@ class MailList {
     const tags = el('span', 'tags',
       m.flagged ? el('span', 'tag flagged', T('⚑ markiert', '⚑ flagged')) : null,
       isSpam(m) ? el('span', 'tag spam', 'spam') : null,
+      m.keep ? Object.assign(el('span', 'tag keep', T('wichtig', 'important')), { title: m.keep }) : null,
       couponTag(m),
       shipmentTag(m),
       m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,

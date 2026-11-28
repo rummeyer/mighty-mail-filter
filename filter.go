@@ -123,6 +123,16 @@ func (f *Filter) unsorted() []Mail {
 	return f.store.All(func(m *Mail) bool { return !m.Classified || (!m.ShipChecked && maybeParcel(m.Category)) })
 }
 
+// recheckShare is how much of the month's budget may be spent before mails sorted already are
+// asked again (about parcels, about being important): the rest is left for new mail.
+const recheckShare = 0.8
+
+// mayRecheck says whether mails sorted already may be asked again now.
+func mayRecheck(cfg *Config) bool {
+	spent, _ := meter.Spent()
+	return spent < recheckShare*cfg.budget()
+}
+
 // SortNow has the mails not sorted yet shown to the AI, now.
 func (f *Filter) SortNow() {
 	f.mu.Lock()
@@ -260,7 +270,15 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 	for _, m := range f.store.All(func(m *Mail) bool { return m.Classified && !m.ShipChecked && !maybeParcel(m.Category) }) {
 		f.store.Update(m.ID, func(mm *Mail) { mm.ShipChecked = true })
 	}
-	todo := f.store.All(func(m *Mail) bool { return !m.Classified || !m.ShipChecked })
+	// Sorted before the AI was asked what to keep: only automails need to know, asked again once;
+	// the rest are taken as checked.
+	for _, m := range f.store.All(func(m *Mail) bool { return m.Classified && !m.KeepChecked && !cfg.mayBeBulk(m) }) {
+		f.store.Update(m.ID, func(mm *Mail) { mm.KeepChecked = true })
+	}
+	recheck := mayRecheck(cfg)
+	todo := f.store.All(func(m *Mail) bool {
+		return !m.Classified || (recheck && (!m.ShipChecked || !m.KeepChecked))
+	})
 	if len(todo) == 0 {
 		return nil
 	}
@@ -299,6 +317,7 @@ func (f *Filter) classify(ctx context.Context, cfg *Config) error {
 				mm.Category, mm.Spam, mm.SpamWhy = v.Category, v.Spam, v.SpamWhy
 				mm.Coupon, mm.CouponWhat, mm.CouponExpires = v.Coupon, v.CouponWhat, v.CouponExpires
 				mm.Shipment, mm.ShipmentRef, mm.ShipmentWhat, mm.ShipChecked = v.Shipment, strings.TrimSpace(v.ShipmentRef), v.ShipmentWhat, true
+				mm.Keep, mm.KeepChecked = strings.TrimSpace(v.Keep), true
 				switch v := learned.Verdict(*mm); v {
 				case "spam":
 					mm.Spam, mm.SpamWhy = true, "sender marked as spam"
