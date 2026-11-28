@@ -329,6 +329,11 @@ class MailList {
     this.whys = new Map();
     this.boxes = new Map();
     this.more = null;
+    // What is learned is what someone changed: the pre-selection as it came, and the mails
+    // ticked or unticked by hand (a row, and the mails of its domain that follow it) — not by
+    // Alle, Keine or a pick, and not a mail left as it came.
+    this.initial = new Map();
+    this.touched = new Set();
     if (PIN_BARS && actions) {
       this.spacer = el('div', 'bar-spacer');
       actions.before(this.spacer);
@@ -349,6 +354,8 @@ class MailList {
     this.ticks.clear();
     this.whys.clear();
     this.boxes.clear();
+    this.initial.clear();
+    this.touched.clear();
     this.more = null;
     this.renderActions();
   }
@@ -383,6 +390,7 @@ class MailList {
     if (this.mails.has(m.id)) return;
     this.mails.set(m.id, m);
     this.ticks.set(m.id, !!checked);
+    this.initial.set(m.id, !!checked);
     if (why) this.whys.set(m.id, why);
   }
 
@@ -429,10 +437,14 @@ class MailList {
     box.addEventListener('click', (e) => e.stopPropagation());
     box.addEventListener('change', () => {
       this.tick(m.id, box.checked);
+      this.touched.add(m.id);
       if (this.byDomain) {
         const d = senderDomain(m.fromAddr);
         for (const [id, other] of this.mails) {
-          if (id !== m.id && senderDomain(other.fromAddr) === d) this.tick(id, box.checked);
+          if (id !== m.id && senderDomain(other.fromAddr) === d) {
+            this.tick(id, box.checked);
+            this.touched.add(id);
+          }
         }
       }
       this.renderActions();
@@ -506,6 +518,9 @@ class MailList {
   }
 
   ticked() { return [...this.ticks].filter(([, on]) => on).map(([id]) => id); }
+
+  /** The mails ticked or unticked by hand away from how they came: what is learned. */
+  changed() { return [...this.touched].filter((id) => this.mails.has(id) && this.ticks.get(id) !== this.initial.get(id)); }
 
   renderActions() {
     const auto = this.list.closest('details')?.querySelector('summary .count.auto');
@@ -592,7 +607,7 @@ async function deleteMails(ids, list, keepLists = false) {
 
 /** Teaches the mails as spam (moving them to the junk folder) or not. */
 async function markSpam(ids, list, spam) {
-  const res = await runWork('/api/mails/spam', { ids, spam });
+  const res = await runWork('/api/mails/spam', { ids, spam, learn: list.changed() });
   if (spam) list.remove(ids);
   toast((spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
   refreshCounts();
@@ -734,6 +749,8 @@ $('sort-now').addEventListener('click', async () => {
  * (inverse) for mails in the junk folder, where ticked means back to the inbox.
  */
 async function decideSpam(spamIds, hamIds, list) {
+  // Learned: only the ticks changed by hand; the rest is done as it came, not learned.
+  const learn = list.changed();
   // Off the list at once: decided is decided; the mailbox catches up behind.
   list.remove([...spamIds, ...hamIds]);
   toast(T('Wird erledigt …', 'Working on it …'));
@@ -741,11 +758,11 @@ async function decideSpam(spamIds, hamIds, list) {
   let failed = false;
   try {
     if (hamIds.length) {
-      const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false });
+      const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false, learn });
       text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
     }
     if (spamIds.length) {
-      const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true });
+      const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true, learn });
       text += (text ? ' · ' : '') + T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
       failed = !!res.unsubscribed?.failed;
     }

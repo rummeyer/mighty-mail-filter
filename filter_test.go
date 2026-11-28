@@ -180,3 +180,34 @@ func TestLearnCorrectionsOnly(t *testing.T) {
 		t.Errorf("examples: %d, want the correction only", len(l.Ham))
 	}
 }
+
+// Learned are the ticks changed by hand only: of a press on many, the one ticked by hand.
+func TestLearnByHandOnly(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	st.Add([]*Mail{
+		{ID: "a", Account: "x", Folder: "Spam", FromAddr: "as@came.example", Classified: true},
+		{ID: "b", Account: "x", Folder: "Spam", FromAddr: "by@hand.example", Classified: true, Spam: true},
+	})
+	f := &Filter{cfg: &configFile{path: filepath.Join(t.TempDir(), "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
+	if _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, []string{"b"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if v := st.Sender(Mail{FromAddr: "as@came.example"}); v != "" {
+		t.Errorf("left as it came, learned: %q", v)
+	}
+	if v := st.Sender(Mail{FromAddr: "by@hand.example"}); v != "ham" {
+		t.Errorf("ticked by hand, not learned: %q", v)
+	}
+	if m, _ := st.Get("a"); m.Marked != "ham" {
+		t.Errorf("not marked: %+v", m)
+	}
+	// Marked as spam as it came: moved and marked, not learned.
+	st.Add([]*Mail{{ID: "c", Account: "x", Folder: "INBOX", FromAddr: "ai@spam.example", Classified: true, Spam: true}})
+	f.MarkSpamEach([]string{"c"}, true, []string{}, nil)
+	if v := st.Sender(Mail{FromAddr: "ai@spam.example"}); v != "" {
+		t.Errorf("the AI's spam confirmed, learned: %q", v)
+	}
+	if m, _ := st.Get("c"); m.Marked != "spam" {
+		t.Errorf("spam not marked: %+v", m)
+	}
+}

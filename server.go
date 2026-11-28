@@ -385,6 +385,8 @@ type idsIn struct {
 	Spam bool     `json:"spam"`
 	// Only cleared away — parcels arrived, coupons run out: their lists not left.
 	KeepLists bool `json:"keepLists"`
+	// The mails ticked or unticked by hand: learned; the others only done. Nil: an older page.
+	Learn []string `json:"learn"`
 }
 
 func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
@@ -409,7 +411,7 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 		label = say(r, "In den Spam-Ordner", "To the junk folder")
 	}
 	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
-		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, step)
+		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, in.Learn, step)
 		return map[string]any{"marked": n, "unsubscribed": u}, err
 	})
 }

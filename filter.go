@@ -617,11 +617,15 @@ func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsu
 // MarkSpam teaches the mails as spam and moves them to the junk folder, the lists they came by
 // left first — or teaches them as not spam, and moves those in the junk folder back to the inbox.
 func (f *Filter) MarkSpam(ids []string, spam bool) (int, Unsubscribed, error) {
-	return f.MarkSpamEach(ids, spam, nil)
+	return f.MarkSpamEach(ids, spam, nil, nil)
 }
 
 // MarkSpamEach marks as MarkSpam does, telling step how many each portion moved.
-func (f *Filter) MarkSpamEach(ids []string, spam bool, step func(int)) (int, Unsubscribed, error) {
+//
+// learn are the mails someone ticked or unticked by hand: only they are learned — sender and
+// example; the rest is marked and moved as it came, the AI's pre-selection not taught back to it.
+// Nil (a page of before): what the AI took the other way is learned, a correction.
+func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func(int)) (int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
 		return 0, Unsubscribed{}, err
@@ -631,20 +635,22 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, step func(int)) (int, Uns
 	// the AI took for no spam, taken out of the junk folder, is marked so and moved — its sender
 	// and it as an example are not learned; ten thousand at a press, looked at by no one, would
 	// teach the AI its own verdict. A mail the AI took for spam, said to be none, is learned.
-	taught := mails
-	if !spam {
-		var confirmed []string
-		taught = nil
-		for _, m := range mails {
-			if m.Classified && !m.Spam {
-				confirmed = append(confirmed, m.ID)
-			} else {
-				taught = append(taught, m)
-			}
+	byHand := map[string]bool{}
+	for _, id := range learn {
+		byHand[id] = true
+	}
+	var taught []Mail
+	var only []string
+	for _, m := range mails {
+		corrected := m.Classified && m.Spam != spam // the AI said the other way
+		if (learn != nil && byHand[m.ID]) || (learn == nil && (spam || corrected)) {
+			taught = append(taught, m)
+		} else {
+			only = append(only, m.ID)
 		}
-		if err := f.store.MarkOnly(confirmed, "ham"); err != nil {
-			return 0, Unsubscribed{}, err
-		}
+	}
+	if err := f.store.MarkOnly(only, map[bool]string{true: "spam", false: "ham"}[spam]); err != nil {
+		return 0, Unsubscribed{}, err
 	}
 	if err := f.store.TeachAll(taught, spam); err != nil {
 		return 0, Unsubscribed{}, err

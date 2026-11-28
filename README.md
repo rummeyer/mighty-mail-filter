@@ -133,12 +133,14 @@ At every run — every few minutes, at *Jetzt verarbeiten*, after *Speichern* �
 
 ## How it learns
 
+From you only — never from the AI's own pre-selection confirmed. A list comes ticked as the AI judged it; pressing the button on it as it came does what it says, marks those mails, and learns nothing. What is learned are the mails you tick or untick **by hand**, one row at a time (and the mails of its domain that follow it) — not *Alle*, *Keine* or a pick:
+
 | You … | It learns |
 |-------|-----------|
-| tick a mail under *Spam › Posteingang* and confirm | the mail and its sender: spam |
-| leave one unticked there | the mail and its sender: not spam |
-| move a mail *In den Posteingang* | the mail and its sender: not spam |
-| move a mail out of the junk folder **in your mail program** | the same: not spam |
+| untick a mail under *Spam › Posteingang*, then press the button | the mail and its sender: not spam |
+| tick one by hand there that was not ticked | the mail and its sender: spam |
+| tick a mail by hand under *Spam › Spam* and bring it *In den Posteingang* | the mail and its sender: not spam |
+| move a mail out of the junk folder **in your mail program** | not spam |
 | move a mail into the junk folder **in your mail program** | spam — and the sender's mail goes there from now on |
 | add a rule under *Gelernt* | that address, domain or name, as said |
 
