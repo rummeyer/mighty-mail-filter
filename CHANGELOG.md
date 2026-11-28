@@ -74,6 +74,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   pre-ticked by the AI, is done and marked, not taught back to the AI.
 - One's own domains, from the mailboxes read, always wanted — when the
   provider found the mail signed by them (DKIM), never a faked one.
+- The KI chat also explains the filter from its own data, and takes rules and
+  folder changes in words — proposed first, done after "Ausführen" and
+  "Sicher?"; inbox, trash and junk folder never deleted, a full folder never.
 - Deleting is moving to the trash, never erasing.
 - The page in German and English, light and dark, as feed-my-accounting's.
   It answers the home network only; once a password is set under Settings, it

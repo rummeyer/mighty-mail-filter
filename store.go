@@ -423,6 +423,30 @@ func (s *Store) Add(mails []*Mail) {
 	}
 }
 
+// ForgetRule forgets a sender, domain or name taught, and what it marked: the mails it fits that
+// carry its mark lose it, other rules and the AI deciding again. It says how many lost it.
+func (s *Store) ForgetRule(key string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	was, ok := s.learned.Senders[key]
+	if !ok {
+		return 0, nil
+	}
+	delete(s.learned.Senders, key)
+	n := 0
+	for _, m := range s.mails {
+		if matches(key, *m) && m.Marked == was {
+			m.Marked = ""
+			n++
+		}
+	}
+	s.relearn()
+	if err := s.saveIndex(); err != nil {
+		return 0, err
+	}
+	return n, writeJSON(s.learnedPath(), s.learned)
+}
+
 // MarkOnly marks mails spam or not, these mails only: nothing learned of their senders.
 func (s *Store) MarkOnly(ids []string, mark string) error {
 	if len(ids) == 0 {

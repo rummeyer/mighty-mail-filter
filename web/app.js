@@ -625,8 +625,8 @@ const results = new MailList($('results'), $('results-actions'), [hamButton, spa
 let asking = null;
 
 const examples = T(
-  ['Newsletter älter als 3 Monate löschen', 'Rechnungen von Amazon dieses Jahr', 'Abgelaufene Gutscheine', 'Mails von Banken, die nach Phishing aussehen', 'Versandbestätigungen älter als 2 Wochen löschen'],
-  ['Delete newsletters older than 3 months', 'Amazon invoices this year', 'Expired coupons', 'Mails from banks that look like phishing', 'Delete shipping notices older than 2 weeks'],
+  ['Newsletter älter als 3 Monate löschen', 'Abgelaufene Gutscheine', 'Mails von Banken, die nach Phishing aussehen', 'Warum landen Mails von shop.example im Spam?', 'shop.example immer erlauben', 'Ordner „Alt“ in den Posteingang verschieben und löschen'],
+  ['Delete newsletters older than 3 months', 'Expired coupons', 'Mails from banks that look like phishing', 'Why do mails from shop.example end up in spam?', 'Always allow shop.example', 'Move folder "Old" to the inbox and delete it'],
 );
 for (const text of examples) {
   $('examples').append(button(text, '', () => { $('question').value = text; fitQuestion(); $('question').focus(); }));
@@ -646,6 +646,56 @@ $('question').addEventListener('keydown', (e) => {
     $('ask-form').requestSubmit();
   }
 });
+
+/** A change asked for in the chat, in words; and why it cannot be, if so. */
+function describeProposal(p) {
+  const n = (p.count || 0).toLocaleString(LOCALE);
+  if (p.kind === 'rule') {
+    if (p.problem) return T(`Daraus kann ich keine Regel machen${p.as === 'forget' ? ' — eine Regel für „' + p.rule + '“ gibt es nicht' : ''}.`, `I cannot make a rule of that${p.as === 'forget' ? ' — there is no rule for "' + p.rule + '"' : ''}.`);
+    const now = p.current ? T(` (bisher: ${p.current === 'ham' ? 'immer erwünscht' : 'immer Spam'})`, ` (so far: ${p.current === 'ham' ? 'always wanted' : 'always spam'})`) : '';
+    if (p.as === 'forget') return T(`Regel „${p.rule}“ vergessen${now} — ${n} Mail(s) passen dazu; sie verlieren ihre Markierung, die KI entscheidet wieder.`, `Forget the rule "${p.rule}"${now} — ${n} mail(s) fit it; they lose their mark, the AI decides again.`);
+    return T(`Regel: „${p.rule}“ ${p.as === 'ham' ? 'immer erwünscht' : 'immer Spam'}${now} — gilt sofort für ${n} Mail(s).`, `Rule: "${p.rule}" ${p.as === 'ham' ? 'always wanted' : 'always spam'}${now} — applies at once to ${n} mail(s).`);
+  }
+  const where = p.account ? T(` im Postfach ${p.account}`, ` in the mailbox ${p.account}`) : '';
+  switch (p.problem) {
+    case 'not_found': return T(`Einen Ordner „${p.folder}“ finde ich nicht.`, `I find no folder "${p.folder}".`);
+    case 'ambiguous': return T(`„${p.folder}“ gibt es in mehreren Postfächern — bitte das Postfach dazu sagen.`, `"${p.folder}" is in several mailboxes — please name the mailbox.`);
+    case 'protected': return T(`„${p.folder}“${where} lösche ich nicht: Posteingang, Papierkorb und Spam-Ordner bleiben.`, `I do not delete "${p.folder}"${where}: inbox, trash and junk folder stay.`);
+    case 'not_empty': return T(`„${p.folder}“${where} enthält noch ${n} Mail(s) — soll ich sie erst verschieben? Z. B.: „Verschiebe die Mails aus ${p.folder} in den Posteingang und lösche den Ordner“.`, `"${p.folder}"${where} still holds ${n} mail(s) — move them first? E.g.: "Move the mails of ${p.folder} to the inbox and delete the folder".`);
+    case 'no_target': return T(`Den Zielordner „${p.target}“ gibt es${where} nicht.`, `There is no target folder "${p.target}"${where}.`);
+  }
+  if (p.op === 'delete') return T(`Ordner „${p.folder}“${where} löschen — er ist leer.`, `Delete the folder "${p.folder}"${where} — it is empty.`);
+  const move = T(`Alle ${n} Mail(s) aus „${p.folder}“${where} nach „${p.target}“ verschieben`, `Move all ${n} mail(s) of "${p.folder}"${where} to "${p.target}"`);
+  return p.op === 'move_all_delete' ? move + T(', dann den Ordner löschen.', ', then delete the folder.') : move + '.';
+}
+
+/** Shows a proposal with its button: done only after "Sicher?". */
+function showProposal(p) {
+  const box = el('div', 'proposal', el('p', '', describeProposal(p)));
+  if (!p.problem) {
+    const go = button(T('Ausführen', 'Do it'), 'danger', async (b) => {
+      if (!sure(b)) return;
+      b.disabled = true;
+      try {
+        const res = await api('POST', '/api/assist/do', p);
+        if (res.work) {
+          const done = await waitWork(res.work);
+          toast(T(`Erledigt${done.moved ? ` — ${done.moved} Mail(s) verschoben` : ''}${done.deleted ? ', Ordner gelöscht' : ''}`, `Done${done.moved ? ` — ${done.moved} mail(s) moved` : ''}${done.deleted ? ', folder deleted' : ''}`));
+        } else {
+          toast(T(`Erledigt — ${res.marked} Mail(s) neu markiert`, `Done — ${res.marked} mail(s) marked anew`));
+        }
+        box.replaceChildren(el('p', '', '✓ ' + describeProposal(p)));
+        refreshCounts();
+      } catch (e) {
+        toast(e.message, true);
+        b.disabled = false;
+      }
+    });
+    box.append(el('div', 'actions', go));
+  }
+  $('plan').replaceChildren(box);
+  $('plan').hidden = false;
+}
 
 function describePlan(p) {
   const action = { list: T('Anzeigen', 'Show'), delete: T('Löschen', 'Delete'), spam: T('Als Spam markieren', 'Mark as spam') }[p.action] || p.action;
@@ -691,6 +741,14 @@ $('ask-form').addEventListener('submit', async (e) => {
           plan = ev.plan;
           $('plan').replaceChildren(describePlan(plan));
           $('plan').hidden = false;
+        } else if (ev.type === 'answer') {
+          // A question about the filter itself: its answer, read from its data — nothing changed.
+          $('plan').replaceChildren(el('div', 'answer', ev.text));
+          $('plan').hidden = false;
+          $('ask-note').textContent = T('Antwort aus den Daten des Filters — nichts geändert', 'Answered from the filter\'s data — nothing changed');
+        } else if (ev.type === 'proposal') {
+          showProposal(ev.proposal);
+          $('ask-note').textContent = ev.proposal.problem ? '' : T('Vorschlag — erst „Ausführen“ ändert etwas', 'A proposal — only "Do it" changes anything');
         } else if (ev.type === 'progress') {
           $('progress').hidden = false;
           $('progress').firstElementChild.style.width = `${ev.total ? (100 * ev.done) / ev.total : 100}%`;

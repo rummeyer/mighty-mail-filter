@@ -102,6 +102,7 @@ func (s *server) routes() http.Handler {
 	api("POST /api/mails/delete", s.deleteMails)
 	api("POST /api/mails/spam", s.markSpam)
 	api("GET /api/work", func(w http.ResponseWriter, r *http.Request) { reply(w, s.filter.Work()) })
+	api("POST /api/assist/do", s.doProposal)
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
@@ -414,6 +415,23 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, in.Learn, step)
 		return map[string]any{"marked": n, "unsubscribed": u}, err
 	})
+}
+
+// doProposal makes a change asked for in the chat, once confirmed on the page.
+func (s *server) doProposal(w http.ResponseWriter, r *http.Request) {
+	var p Proposal
+	if !read(w, r, &p) {
+		return
+	}
+	marked, work, err := s.filter.DoProposal(p)
+	switch {
+	case errors.Is(err, errBusy):
+		fail(w, http.StatusConflict, errors.New(say(r, "Es läuft noch etwas — bitte warten", "Something is still under way — please wait")))
+	case err != nil:
+		fail(w, http.StatusBadRequest, err)
+	default:
+		reply(w, map[string]int{"marked": marked, "work": work})
+	}
 }
 
 // startWork answers at once — the action's number — and runs it on its own: the page shows its

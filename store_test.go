@@ -1,6 +1,10 @@
 package main
 
 import (
+	"io"
+	"log"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -270,5 +274,36 @@ func TestOwnSigned(t *testing.T) {
 	cfg := &Config{Accounts: []Account{{User: "me@Home.example"}, {User: "x@gmail.com"}, {User: "sarah@home.example"}}}
 	if got := cfg.ownDomains(); len(got) != 1 || got[0] != "home.example" {
 		t.Errorf("own domains %v: a mail provider's is no one's own", got)
+	}
+}
+
+// A rule asked for in the chat: proposed with what it fits, made, and forgotten with its marks.
+func TestChatRule(t *testing.T) {
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	st.Add([]*Mail{{ID: "1", FromAddr: "news@shop.example", Spam: true, Classified: true}, {ID: "2", FromAddr: "x@other.example"}})
+	f := &Filter{cfg: &configFile{path: filepath.Join(dir, "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
+	p := f.ruleProposal("shop.example", "ham")
+	if p.Problem != "" || p.Rule != "@shop.example" || p.Count != 1 {
+		t.Fatalf("proposal: %+v", p)
+	}
+	if n, _, err := f.DoProposal(p); err != nil || n != 1 {
+		t.Fatalf("made: %d %v", n, err)
+	}
+	if m, _ := st.Get("1"); m.IsSpam() {
+		t.Error("still spam")
+	}
+	if p := f.ruleProposal("nothing.example", "forget"); p.Problem != "no_rule" {
+		t.Errorf("forget what is not: %+v", p)
+	}
+	if n, _, err := f.DoProposal(Proposal{Kind: "rule", Rule: "@shop.example", As: "forget"}); err != nil || n != 1 {
+		t.Fatalf("forgotten: %d %v", n, err)
+	}
+	if m, _ := st.Get("1"); !m.IsSpam() {
+		t.Error("the AI's verdict not back")
+	}
+	data := f.explainData(&Config{}, "shop.example", "")
+	if !strings.Contains(data, "news@shop.example") || !strings.Contains(data, "spam") {
+		t.Errorf("explain data: %s", data)
 	}
 }

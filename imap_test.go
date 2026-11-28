@@ -3,9 +3,13 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -215,5 +219,68 @@ func TestFoldersCounted(t *testing.T) {
 	// The memory server keeps a mail of its own in the inbox.
 	if counts["INBOX"] < 2 || counts["Trash"] != 0 || trash != "Trash" {
 		t.Errorf("counts %v, trash %q", counts, trash)
+	}
+}
+
+// A folder asked for in the chat: found and counted; the inbox and the trash never deleted, a
+// folder with mail not deleted as it is; emptied into the inbox and deleted, once confirmed.
+func TestFolderProposal(t *testing.T) {
+	acc := imapServer(t, couponMail, couponMail)
+	c, err := dial(acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Create("Old")
+	c.Select("INBOX", false)
+	all := new(imap.SeqSet)
+	all.AddRange(1, 0)
+	if err := c.Copy(all, "Old"); err != nil { // the memory server has no MOVE
+		t.Fatal(err)
+	}
+	c.Store(all, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil)
+	c.Expunge(nil)
+	c.Logout()
+	dir := t.TempDir()
+	cfg := &configFile{path: filepath.Join(dir, "config.yaml")}
+	cfg.change(func(cc *Config) error {
+		cc.Accounts = []Account{{Name: acc.Name, Host: acc.Host, Port: acc.Port, User: acc.User, Password: acc.Password, Folders: []string{"INBOX", "Old"}}}
+		return nil
+	})
+	st, _ := openStore(dir)
+	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0)}
+	conf, _ := cfg.read()
+	if p := f.folderProposal(conf, "", "", "inbox", "delete", ""); p.Problem != "protected" {
+		t.Errorf("inbox: %+v", p)
+	}
+	if p := f.folderProposal(conf, "", "", "Trash", "delete", ""); p.Problem != "protected" {
+		t.Errorf("trash: %+v", p)
+	}
+	if p := f.folderProposal(conf, "", "", "nowhere", "delete", ""); p.Problem != "not_found" {
+		t.Errorf("missing: %+v", p)
+	}
+	if p := f.folderProposal(conf, "", "", "old", "delete", ""); p.Problem != "not_empty" || p.Count < 2 {
+		t.Errorf("full, deleted as it is: %+v", p)
+	}
+	p := f.folderProposal(conf, "", "", "old", "move_all_delete", "")
+	if p.Problem != "" || p.Folder != "Old" || p.Target != "INBOX" || p.Count < 2 {
+		t.Fatalf("proposal: %+v", p)
+	}
+	if _, _, err := f.DoProposal(p); err != nil {
+		t.Fatal(err)
+	}
+	for f.Work().Active {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if w := f.Work(); w.Error != "" {
+		t.Fatalf("work: %+v", w)
+	}
+	if n, err := folderCount(acc, "Old"); err == nil {
+		t.Errorf("Old still there, %d mail(s)", n)
+	}
+	if n, _ := folderCount(acc, "INBOX"); n != p.Count {
+		t.Errorf("inbox holds %d, want %d", n, p.Count)
+	}
+	if conf, _ := cfg.read(); slices.Contains(conf.Accounts[0].Folders, "Old") {
+		t.Error("the folder deleted is still read")
 	}
 }

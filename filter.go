@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -720,6 +721,26 @@ type QueryEvent struct {
 	Matches int    `json:"matches"`
 	// Set when the question reaches further back than the mail read: since when it was.
 	ReadSince string `json:"readSince,omitempty"`
+	// An explanation, for a question about the filter's own doing.
+	Text string `json:"text,omitempty"`
+	// A change asked for — a rule, a folder — to be confirmed before it is made.
+	Proposal *Proposal `json:"proposal,omitempty"`
+}
+
+// Proposal is a change asked for in the chat, shown before it is made: a rule (Rule, As, what it
+// was) or a folder on the server (Account, Folder, Op, Target, its mails). Problem, if set, says
+// why it cannot be: "no_rule", "not_found", "ambiguous", "protected", "not_empty", "no_target".
+type Proposal struct {
+	Kind    string `json:"kind"`
+	Rule    string `json:"rule,omitempty"`
+	As      string `json:"as,omitempty"`
+	Current string `json:"current,omitempty"`
+	Account string `json:"account,omitempty"`
+	Folder  string `json:"folder,omitempty"`
+	Op      string `json:"op,omitempty"`
+	Target  string `json:"target,omitempty"`
+	Count   int    `json:"count"`
+	Problem string `json:"problem,omitempty"`
 }
 
 // beyondRead is the first day of the mail read, YYYY-MM-DD, if the plan asks for older mail
@@ -749,6 +770,23 @@ func (f *Filter) Query(ctx context.Context, question, account string, emit func(
 	plan, err := ai.Plan(ctx, question, places(cfg))
 	if err != nil {
 		return err
+	}
+	switch plan.Kind {
+	case "explain":
+		answer, err := ai.Explain(ctx, question, f.explainData(cfg, plan.About, account))
+		if err != nil {
+			return err
+		}
+		emit(QueryEvent{Type: "answer", Text: answer})
+		return nil
+	case "rule":
+		p := f.ruleProposal(plan.RuleText, plan.RuleAs)
+		emit(QueryEvent{Type: "proposal", Proposal: &p})
+		return nil
+	case "folder":
+		p := f.folderProposal(cfg, plan.FolderAccount, account, plan.FolderName, plan.FolderOp, plan.FolderTarget)
+		emit(QueryEvent{Type: "proposal", Proposal: &p})
+		return nil
 	}
 	emit(QueryEvent{Type: "plan", Plan: &plan})
 	readSince := beyondRead(plan, cfg.since(time.Now()))
@@ -856,4 +894,261 @@ func containsFold(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// explainData is what the filter knows, as the AI is shown it to answer a question about the
+// filter's own doing: settings, rules, counts, and the mails the question is about.
+func (f *Filter) explainData(cfg *Config, about, account string) string {
+	var b strings.Builder
+	l := f.store.Learned()
+	fmt.Fprintf(&b, "Settings: AI sorts new mail on its own: %v. Spam the AI alone finds moved to the junk folder on its own (at most two weeks old): %v. Old automails deleted on their own: %v, after %d months; kinds: %s. Expired and old coupons deleted on their own: %v. Unsubscribe when deleting: %v.\n",
+		cfg.Anthropic.AutoSort, cfg.Spam.AutoMove, cfg.Bulk.DeleteOld, cfg.cleanupMonths(), strings.Join(cfg.bulkKinds(), ", "), cfg.Coupons.DeleteExpired, !cfg.Lists.StaySubscribed)
+	fmt.Fprintf(&b, "Own domains (wanted when signed by them): %s\n", strings.Join(l.Own, ", "))
+	mine := func(m *Mail) bool { return account == "" || m.Account == account }
+	all := f.store.All(mine)
+	type place struct{ account, folder string }
+	type tally struct{ total, aiSpam, markedSpam, markedHam, unsorted int }
+	counts := map[place]*tally{}
+	var order []place
+	for _, m := range all {
+		p := place{m.Account, m.Folder}
+		t := counts[p]
+		if t == nil {
+			t = &tally{}
+			counts[p] = t
+			order = append(order, p)
+		}
+		t.total++
+		switch {
+		case !m.Classified:
+			t.unsorted++
+		case m.Spam:
+			t.aiSpam++
+		}
+		switch m.Marked {
+		case "spam":
+			t.markedSpam++
+		case "ham":
+			t.markedHam++
+		}
+	}
+	sort.Slice(order, func(i, j int) bool { return order[i].account+order[i].folder < order[j].account+order[j].folder })
+	b.WriteString("Mails known, per folder (total; the AI took for spam; marked spam; marked not spam; not sorted yet):\n")
+	for _, p := range order {
+		t := counts[p]
+		fmt.Fprintf(&b, "- %s / %s: %d; %d; %d; %d; %d\n", p.account, p.folder, t.total, t.aiSpam, t.markedSpam, t.markedHam, t.unsorted)
+	}
+	about = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(about), "@")))
+	var rules []string
+	ham, spam := 0, 0
+	for k, v := range l.Senders {
+		if v == "ham" {
+			ham++
+		} else {
+			spam++
+		}
+		general := !strings.Contains(k, "@") || strings.HasPrefix(k, "@")
+		if (about != "" && (strings.Contains(k, about) || strings.Contains(about, strings.TrimPrefix(k, "@")))) || (about == "" && general) {
+			rules = append(rules, fmt.Sprintf("%s → %s", k, map[string]string{"ham": "always wanted", "spam": "always spam"}[v]))
+		}
+	}
+	sort.Strings(rules)
+	fmt.Fprintf(&b, "Senders taught: %d as not spam, %d as spam. Rules that bear on the question:\n", ham, spam)
+	for _, r := range rules[:min(len(rules), 60)] {
+		b.WriteString("- " + r + "\n")
+	}
+	if about != "" {
+		var hits []Mail
+		for _, m := range all {
+			if strings.Contains(strings.ToLower(m.FromAddr), about) || strings.Contains(strings.ToLower(m.From), about) || strings.Contains(strings.ToLower(m.Subject), about) {
+				hits = append(hits, m)
+			}
+		}
+		sort.Slice(hits, func(i, j int) bool { return hits[i].Date.After(hits[j].Date) })
+		fmt.Fprintf(&b, "Mails about %q: %d; the newest:\n", about, len(hits))
+		for _, m := range hits[:min(len(hits), 40)] {
+			verdict := "not sorted yet"
+			if m.Classified {
+				verdict = "not spam, " + m.Category
+				if m.Spam {
+					verdict = "spam (" + m.SpamWhy + ")"
+				}
+			}
+			marked := map[string]string{"spam": "marked spam", "ham": "marked not spam", "": "not marked"}[m.Marked]
+			signed := "not signed"
+			if len(m.Signed) > 0 {
+				signed = "signed by " + strings.Join(m.Signed, ", ")
+			}
+			fmt.Fprintf(&b, "- %s | %s / %s | %s <%s> | %q | AI: %s | %s | %s\n", m.Date.Format("2006-01-02"), m.Account, m.Folder, m.From, m.FromAddr, m.Subject, verdict, marked, signed)
+		}
+	}
+	return b.String()
+}
+
+// ruleProposal is a rule asked for in the chat: what it is now, how many mails it fits.
+func (f *Filter) ruleProposal(text, as string) Proposal {
+	key := ruleKey(text)
+	p := Proposal{Kind: "rule", Rule: key, As: as}
+	if key == "" || (as != "ham" && as != "spam" && as != "forget") {
+		p.Problem = "no_rule"
+		return p
+	}
+	p.Current = f.store.Learned().Senders[key]
+	if as == "forget" && p.Current == "" {
+		p.Problem = "no_rule"
+		return p
+	}
+	p.Count = len(f.store.All(func(m *Mail) bool { return matches(key, *m) }))
+	return p
+}
+
+// folderProposal is a folder asked for in the chat, found on the server: in which account, how
+// many mails it holds, and whether what is asked may be done. One login per account looked in.
+func (f *Filter) folderProposal(cfg *Config, named, picked, folder, op, target string) Proposal {
+	p := Proposal{Kind: "folder", Op: op, Target: target}
+	if op == "move_all" || op == "move_all_delete" {
+		if strings.TrimSpace(p.Target) == "" {
+			p.Target = "INBOX"
+		}
+	} else {
+		p.Op, p.Target = "delete", ""
+	}
+	want := strings.ToLower(strings.TrimSpace(folder))
+	var accounts []Account
+	for _, a := range cfg.Accounts {
+		n := strings.ToLower(named)
+		switch {
+		case named != "" && (strings.EqualFold(a.Name, named) || strings.Contains(strings.ToLower(a.User), n) || strings.Contains(strings.ToLower(a.Name), n)):
+			accounts = append(accounts, a)
+		case named == "" && (picked == "" || a.Name == picked):
+			accounts = append(accounts, a)
+		}
+	}
+	type found struct {
+		a                   Account
+		folder              FolderInfo
+		folders             []FolderInfo
+		trash, junk, target string
+	}
+	var hits []found
+	for _, a := range accounts {
+		folders, trash, junk, err := accountFoldersCounted(a)
+		if err != nil {
+			continue
+		}
+		for _, fi := range folders {
+			if strings.ToLower(fi.Name) == want {
+				hits = append(hits, found{a: a, folder: fi, folders: folders, trash: trash, junk: junk})
+			}
+		}
+	}
+	p.Folder = folder
+	switch len(hits) {
+	case 0:
+		p.Problem = "not_found"
+		return p
+	case 1:
+	default:
+		p.Problem = "ambiguous"
+		return p
+	}
+	h := hits[0]
+	p.Account, p.Folder, p.Count = h.a.Name, h.folder.Name, h.folder.Count
+	if p.Op != "move_all" && (strings.EqualFold(h.folder.Name, "INBOX") || h.folder.Name == h.trash || h.folder.Name == h.junk) {
+		p.Problem = "protected"
+		return p
+	}
+	if p.Target != "" {
+		t := ""
+		for _, fi := range h.folders {
+			if strings.EqualFold(fi.Name, p.Target) && fi.Name != h.folder.Name {
+				t = fi.Name
+			}
+		}
+		if t == "" {
+			p.Problem = "no_target"
+			return p
+		}
+		p.Target = t
+	}
+	if p.Op == "delete" && p.Count > 0 {
+		p.Problem = "not_empty"
+	}
+	return p
+}
+
+// DoProposal makes a change asked for in the chat and confirmed: a rule at once — its marks
+// with it — or a folder, as a long action of its own (its number); checked again first.
+func (f *Filter) DoProposal(p Proposal) (marked, work int, err error) {
+	cfg, err := f.cfg.read()
+	if err != nil {
+		return 0, 0, err
+	}
+	switch p.Kind {
+	case "rule":
+		key := ruleKey(p.Rule)
+		switch p.As {
+		case "ham", "spam":
+			marked, err = f.store.Rule(key, p.As == "spam")
+		case "forget":
+			marked, err = f.store.ForgetRule(key)
+		default:
+			return 0, 0, errors.New("no rule")
+		}
+		f.log.Printf("rule %q: %s (asked in the chat), %d mail(s)", key, p.As, marked)
+		return marked, 0, err
+	case "folder":
+		now := f.folderProposal(cfg, p.Account, "", p.Folder, p.Op, p.Target)
+		if now.Problem != "" || now.Account != p.Account {
+			return 0, 0, fmt.Errorf("the folder cannot be changed so: %s", now.Problem)
+		}
+		a, _ := cfg.account(now.Account)
+		label := fmt.Sprintf("%s → %s", now.Folder, now.Target)
+		if now.Op == "delete" {
+			label = now.Folder
+		}
+		work, err = f.Start(label, max(now.Count, 1), func(step func(int)) (any, error) {
+			moved := 0
+			if now.Op != "delete" {
+				uids, err := moveFolderAll(a, now.Folder, now.Target, step)
+				if err != nil {
+					return nil, err
+				}
+				moved = len(uids)
+				// Moved by the filter itself: their sorting kept for the folder they come up in.
+				f.store.MovedAway(idsOf(f.store.All(func(m *Mail) bool { return m.Account == a.Name && m.Folder == now.Folder })))
+				f.store.Save()
+				f.log.Printf("%s: %d mail(s) moved from %s to %s (asked in the chat)", a.Name, moved, now.Folder, now.Target)
+			}
+			deleted := false
+			if now.Op != "move_all" {
+				if err := deleteEmptyFolder(a, now.Folder); err != nil {
+					return map[string]any{"moved": moved}, err
+				}
+				deleted = true
+				f.log.Printf("%s: folder %s deleted (asked in the chat)", a.Name, now.Folder)
+				// No longer read either.
+				f.cfg.change(func(c *Config) error {
+					for i := range c.Accounts {
+						if c.Accounts[i].Name == a.Name {
+							c.Accounts[i].Folders = slices.DeleteFunc(c.Accounts[i].Folders, func(x string) bool { return x == now.Folder })
+						}
+					}
+					return nil
+				})
+			}
+			step(max(now.Count, 1))
+			return map[string]any{"moved": moved, "deleted": deleted}, nil
+		})
+		return 0, work, err
+	}
+	return 0, 0, errors.New("nothing to do")
+}
+
+func idsOf(mails []Mail) []string {
+	out := make([]string, 0, len(mails))
+	for _, m := range mails {
+		out = append(out, m.ID)
+	}
+	return out
 }

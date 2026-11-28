@@ -641,3 +641,50 @@ func folderCount(a Account, folder string) (int, error) {
 	}
 	return int(st.Messages), nil
 }
+
+// moveFolderAll moves every mail of a folder to another, a portion at a time, telling step how
+// far: the UIDs of the moved, in the folder they left.
+func moveFolderAll(a Account, folder, target string, step func(int)) ([]uint32, error) {
+	c, err := dial(a)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.Select(folder, true); err != nil {
+		c.Logout()
+		return nil, err
+	}
+	uids, err := c.UidSearch(imap.NewSearchCriteria())
+	c.Logout()
+	if err != nil {
+		return nil, err
+	}
+	return uids, moveMailsEach(a, folder, uids, target, step)
+}
+
+// deleteEmptyFolder deletes a folder on the server — only when it holds no mail. Mails marked
+// deleted in it — moved away on a server without MOVE — are expunged first: the folder goes
+// anyway, and with it whatever it held.
+func deleteEmptyFolder(a Account, folder string) error {
+	c, err := dial(a)
+	if err != nil {
+		return err
+	}
+	defer c.Logout()
+	if _, err := c.Select(folder, false); err != nil {
+		return err
+	}
+	if err := c.Expunge(nil); err != nil {
+		return err
+	}
+	if err := c.Close(); err != nil {
+		return err
+	}
+	st, err := c.Status(folder, []imap.StatusItem{imap.StatusMessages})
+	if err != nil {
+		return err
+	}
+	if st.Messages != 0 {
+		return fmt.Errorf("%s still holds %d mail(s) — not deleted", folder, st.Messages)
+	}
+	return c.Delete(folder)
+}
