@@ -61,6 +61,53 @@ async function runWork(path, body) {
   return waitWork(started.work);
 }
 
+/**
+ * Several long actions one after the other — the inbox's spam decided, some to the junk folder,
+ * some back: one dialog over all of them, its text and bar changing, not closing between.
+ */
+let workHeld = 0;
+async function holdWork(run) {
+  workHeld++;
+  $('work').hidden = false;
+  document.body.classList.add('working');
+  try {
+    return await run();
+  } finally {
+    if (--workHeld === 0) {
+      $('work').hidden = true;
+      document.body.classList.remove('working');
+    }
+  }
+}
+
+/**
+ * An action and everything after it under one dialog: the long actions it runs, one after the
+ * other, then the counts and the tab's lists read anew — the page usable again only once what
+ * it shows is what the mailbox holds.
+ */
+async function act(run) {
+  return holdWork(async () => {
+    try {
+      return await run();
+    } finally {
+      await refreshView();
+    }
+  });
+}
+
+/** The counts and the open tab's lists read anew; the search's results stay as they are. */
+async function refreshView() {
+  $('work-label').textContent = T('Ansicht wird aktualisiert …', 'Updating the view …');
+  $('work-count').textContent = '';
+  $('work-bar').style.width = '100%';
+  const name = (location.hash || '#search').slice(1);
+  await Promise.all([
+    refreshCounts(),
+    loaders[name] && name !== 'search' && name !== 'settings' ? loaders[name]() : null,
+  ]);
+  refreshStatus();
+}
+
 /** Shows the action under way until it is done; its result, or its error thrown. */
 async function waitWork(id) {
   const box = $('work');
@@ -87,8 +134,10 @@ async function waitWork(id) {
       await new Promise((r) => setTimeout(r, 500));
     }
   } finally {
-    box.hidden = true;
-    document.body.classList.remove('working');
+    if (workHeld === 0) {
+      box.hidden = true;
+      document.body.classList.remove('working');
+    }
   }
 }
 
@@ -588,30 +637,24 @@ function leftText(u) {
  * are only cleared away (keepLists): parcels arrived, coupons run out.
  */
 async function deleteMails(ids, list, keepLists = false) {
-  // Off the list at once; the mailbox catches up behind — on an error the list as it really is.
+  // Under one dialog until moved and the lists read anew; on an error the lists as they really are.
   list.remove(ids);
-  toast(T('Wird gelöscht …', 'Deleting …'));
   let res;
   try {
-    res = await runWork('/api/mails/delete', { ids, keepLists });
+    res = await act(() => runWork('/api/mails/delete', { ids, keepLists }));
   } catch (e) {
     toast(e.message, true);
-    const name = (location.hash || '#search').slice(1);
-    if (loaders[name] && name !== 'search') loaders[name]();
     return;
   }
   toast(T(`${res.moved} Mail(s) im Papierkorb`, `${res.moved} mail(s) in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
-  refreshCounts();
-  refreshStatus();
 }
 
 /** Teaches the mails as spam (moving them to the junk folder) or not. */
 async function markSpam(ids, list, spam) {
-  const res = await runWork('/api/mails/spam', { ids, spam, learn: list.changed() });
+  const learn = list.changed();
+  const res = await act(() => runWork('/api/mails/spam', { ids, spam, learn }));
   if (spam) list.remove(ids);
-  toast((spam ? T(`${res.marked} als Spam gelernt`, `${res.marked} learned as spam`) : T(`${res.marked} als kein Spam gelernt`, `${res.marked} learned as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
-  refreshCounts();
-  refreshStatus();
+  toast((spam ? T(`${res.marked} als Spam markiert`, `${res.marked} marked as spam`) : T(`${res.marked} als kein Spam markiert`, `${res.marked} marked as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
 }
 
 const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
@@ -677,15 +720,17 @@ function showProposal(p) {
       if (!sure(b)) return;
       b.disabled = true;
       try {
-        const res = await api('POST', '/api/assist/do', p);
-        if (res.work) {
-          const done = await waitWork(res.work);
-          toast(T(`Erledigt${done.moved ? ` — ${done.moved} Mail(s) verschoben` : ''}${done.deleted ? ', Ordner gelöscht' : ''}`, `Done${done.moved ? ` — ${done.moved} mail(s) moved` : ''}${done.deleted ? ', folder deleted' : ''}`));
+        // The change, its long part if it has one, and the lists read anew: one dialog.
+        const res = await act(async () => {
+          const r = await api('POST', '/api/assist/do', p);
+          return r.work ? { folder: true, ...(await waitWork(r.work)) } : r;
+        });
+        if (res.folder) {
+          toast(T(`Erledigt${res.moved ? ` — ${res.moved} Mail(s) verschoben` : ''}${res.deleted ? ', Ordner gelöscht' : ''}`, `Done${res.moved ? ` — ${res.moved} mail(s) moved` : ''}${res.deleted ? ', folder deleted' : ''}`));
         } else {
           toast(T(`Erledigt — ${res.marked} Mail(s) neu markiert`, `Done — ${res.marked} mail(s) marked anew`));
         }
         box.replaceChildren(el('p', '', '✓ ' + describeProposal(p)));
-        refreshCounts();
       } catch (e) {
         toast(e.message, true);
         b.disabled = false;
@@ -811,26 +856,26 @@ async function decideSpam(spamIds, hamIds, list) {
   const learn = list.changed();
   // Off the list at once: decided is decided; the mailbox catches up behind.
   list.remove([...spamIds, ...hamIds]);
-  toast(T('Wird erledigt …', 'Working on it …'));
   let text = '';
   let failed = false;
   try {
-    if (hamIds.length) {
-      const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false, learn });
-      text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
-    }
-    if (spamIds.length) {
-      const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true, learn });
-      text += (text ? ' · ' : '') + T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
-      failed = !!res.unsubscribed?.failed;
-    }
+    // Both steps, and the lists read anew, under one dialog: its text and bar change, it does
+    // not close between.
+    await act(async () => {
+      if (hamIds.length) {
+        const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false, learn });
+        text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
+      }
+      if (spamIds.length) {
+        const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true, learn });
+        text += (text ? ' · ' : '') + T(`${res.marked} Spam`, `${res.marked} spam`) + leftText(res.unsubscribed);
+        failed = !!res.unsubscribed?.failed;
+      }
+    });
     toast(text, failed);
   } catch (e) {
-    toast(e.message, true);
-    loaders.spam(); // as it really is
+    toast(e.message, true); // the lists read anew already: as they really are
   }
-  refreshCounts();
-  refreshStatus();
 }
 // The junk folder: one list, picked by what the AI thinks; only what is ticked moves — to the
 // inbox, learned as not spam.
@@ -1297,11 +1342,7 @@ refreshCounts();
 // Reloaded in the middle of a long action: its dialog again, then the lists as they are now.
 api('GET', '/api/work').then((w) => {
   if (!w.active) return;
-  waitWork(w.id).catch((e) => toast(e.message, true)).finally(() => {
-    refreshCounts();
-    const name = (location.hash || '#search').slice(1);
-    if (loaders[name] && name !== 'search') loaders[name]();
-  });
+  act(() => waitWork(w.id)).catch((e) => toast(e.message, true));
 }).catch(() => {});
 setInterval(() => { refreshStatus(); refreshCounts(); }, 60000);
 
