@@ -30,6 +30,9 @@ type Mail struct {
 	Date        time.Time `json:"date"`
 	Snippet     string    `json:"snippet"`
 	Seen        bool      `json:"seen,omitempty"`
+	// Flagged in the mail program (\Flagged): kept as it is — never moved to the trash or the
+	// junk folder by the filter, never pre-ticked.
+	Flagged bool `json:"flagged,omitempty"`
 
 	// What the AI made of it, once it has looked.
 	Classified    bool   `json:"classified,omitempty"`
@@ -440,6 +443,21 @@ func (s *Store) ForgetRule(key string) (int, error) {
 		return 0, err
 	}
 	return n, writeJSON(s.learnedPath(), s.learned)
+}
+
+// SetFlagged notes which mails of a folder are flagged, as the server says now.
+func (s *Store) SetFlagged(account, folder string, uids []uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	on := map[uint32]bool{}
+	for _, u := range uids {
+		on[u] = true
+	}
+	for _, m := range s.mails {
+		if m.Account == account && m.Folder == folder {
+			m.Flagged = on[m.UID]
+		}
+	}
 }
 
 // MarkOnly marks mails spam or not, these mails only: nothing learned of their senders.

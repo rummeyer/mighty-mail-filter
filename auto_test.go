@@ -99,3 +99,53 @@ func liveCount(t *testing.T, a Account, folder string) int {
 	}
 	return len(uids)
 }
+
+// A mail flagged in the mail program is never moved to the trash or the junk folder, whatever
+// it is marked; and a sync notes the flag, so lists do not tick it.
+func TestFlaggedStays(t *testing.T) {
+	acc := imapServer(t, couponMail, couponMail, couponMail)
+	c, err := dial(acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Create("Junk")
+	c.Select("INBOX", false)
+	crit := imap.NewSearchCriteria()
+	crit.Header.Add("Subject", "Gutschein")
+	ours, _ := c.UidSearch(crit)
+	one := new(imap.SeqSet)
+	one.AddNum(ours[0])
+	if err := c.UidStore(one, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.FlaggedFlag}, nil); err != nil {
+		t.Fatal(err)
+	}
+	c.Logout()
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	if _, err := syncAccount(acc, st, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	read := st.All(func(m *Mail) bool { return m.Subject == "Gutschein 🎁" })
+	flagged := 0
+	for _, m := range read {
+		if m.Flagged {
+			flagged++
+		}
+		st.Update(m.ID, func(m *Mail) { m.Marked = "spam" })
+	}
+	if flagged != 1 {
+		t.Fatalf("flagged noted: %d", flagged)
+	}
+	cfg := &configFile{path: filepath.Join(dir, "config.yaml")}
+	cfg.change(func(c *Config) error { c.Accounts = []Account{acc}; return nil })
+	conf, _ := cfg.read()
+	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0)}
+	if err := f.autoActions(conf); err != nil {
+		t.Fatal(err)
+	}
+	if n := liveCount(t, acc, "Junk"); n != len(read)-1 {
+		t.Errorf("junk folder: %d, want %d — the flagged one left out", n, len(read)-1)
+	}
+	if n := liveCount(t, acc, "INBOX"); n != 2 { // the flagged one and the server's own
+		t.Errorf("inbox: %d, want 2", n)
+	}
+}

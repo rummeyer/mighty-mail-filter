@@ -206,6 +206,12 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		present[uid] = true
 	}
 	gone := st.Keep(a.Name, folder, present, since)
+	// Flagged or not as the server says now: set or taken back in the mail program since.
+	fc := imap.NewSearchCriteria()
+	fc.WithFlags = []string{imap.FlaggedFlag}
+	if flagged, err := c.UidSearch(fc); err == nil {
+		st.SetFlagged(a.Name, folder, flagged)
+	}
 	var got []Mail
 	known := st.UIDs(a.Name, folder)
 	var fresh []uint32
@@ -388,8 +394,11 @@ func mailOf(msg *imap.Message, account, folder string, validity uint32) *Mail {
 		m.To = strings.ToLower(env.To[0].Address())
 	}
 	for _, f := range msg.Flags {
-		if f == imap.SeenFlag {
+		switch f {
+		case imap.SeenFlag:
 			m.Seen = true
+		case imap.FlaggedFlag:
+			m.Flagged = true
 		}
 	}
 	if m.Date.IsZero() {
@@ -688,4 +697,54 @@ func deleteEmptyFolder(a Account, folder string) error {
 		return fmt.Errorf("%s still holds %d mail(s) — not deleted", folder, st.Messages)
 	}
 	return c.Delete(folder)
+}
+
+// moveUnflagged moves mails as moveMailsEach does — to the trash or the junk folder — but leaves
+// those flagged in the mail program where they are, as the server says right before: a mail
+// someone flagged is not the filter's to take away. It says which it moved and which it kept.
+func moveUnflagged(a Account, folder string, uids []uint32, dest string, step func(int)) (moved, kept []uint32, err error) {
+	if len(uids) == 0 {
+		return nil, nil, nil
+	}
+	c, err := dial(a)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer c.Logout()
+	if _, err := c.Select(folder, false); err != nil {
+		return nil, nil, err
+	}
+	set := new(imap.SeqSet)
+	set.AddNum(uids...)
+	crit := imap.NewSearchCriteria()
+	crit.Uid = set
+	crit.WithFlags = []string{imap.FlaggedFlag}
+	flagged, err := c.UidSearch(crit)
+	if err != nil {
+		return nil, nil, err
+	}
+	keep := map[uint32]bool{}
+	for _, u := range flagged {
+		keep[u] = true
+	}
+	for _, u := range uids {
+		if keep[u] {
+			kept = append(kept, u)
+		} else {
+			moved = append(moved, u)
+		}
+	}
+	if len(kept) > 0 && step != nil {
+		step(len(kept)) // counted as done: they stay
+	}
+	for start := 0; start < len(moved); start += movePortion {
+		part := moved[start:min(start+movePortion, len(moved))]
+		if err := moveSelected(c, part, dest); err != nil {
+			return moved[:start], kept, err
+		}
+		if step != nil {
+			step(len(part))
+		}
+	}
+	return moved, kept, nil
 }

@@ -37,7 +37,7 @@ It runs on your own machine — a Raspberry Pi will do — with a page in the ho
 
 <p align="center"><img src="docs/architecture.svg" alt="Architecture: mighty-mail-filter, one Go binary with one config.yaml, runs every few minutes, at Jetzt verarbeiten and after Speichern. Its sources: the mailboxes over IMAP — inbox, junk folder and others, header and first lines only — you on the page, and your mail program, whose moves into and out of the junk folder are learned. Each run reads the new mail, applies what you taught, lets Claude sort it within the budget, fills the lists and does what the settings switch on. Mail goes to the inbox, the junk folder or the trash, and newsletters are left in one click. Kept beside config.yaml: the mail known, what was learned, the AI's spending and the logins." width="900"></p>
 
-Nothing is erased but on request: deleting moves a mail to the account's trash, spam to its junk folder — only *Papierkorb leeren* erases. Only what you decided acts on its own regardless of the settings: a sender you taught as spam goes to the junk folder, always. Everything else the AI finds waits in a list, ticked for you, unless a setting says to act on it.
+Nothing is erased but on request: deleting moves a mail to the account's trash, spam to its junk folder — only *Papierkorb leeren* erases. A mail flagged in your mail program (⚑) is never moved to the trash or the junk folder at all: the filter asks the server right before every move, and its lists never pre-tick one. Only what you decided acts on its own regardless of the settings: a sender you taught as spam goes to the junk folder, always. Everything else the AI finds waits in a list, ticked for you, unless a setting says to act on it.
 
 ## Requirements
 

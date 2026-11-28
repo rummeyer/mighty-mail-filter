@@ -485,17 +485,33 @@ func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)
 			continue
 		}
 		var uids []uint32
-		var ids []string
+		idOf := map[uint32]string{}
 		for _, m := range groups[k] {
 			uids = append(uids, m.UID)
-			ids = append(ids, m.ID)
+			idOf[m.UID] = m.ID
 		}
-		if err := moveMailsEach(a, k.folder, uids, dest, step); err != nil {
-			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, k.folder, err))
-			continue
+		// Flagged ones stay where they are: the server asked right before moving.
+		done, kept, err := moveUnflagged(a, k.folder, uids, dest, step)
+		var ids []string
+		for _, u := range done {
+			ids = append(ids, idOf[u])
 		}
 		f.store.MovedAway(ids)
 		moved += len(ids)
+		if len(kept) > 0 {
+			f.log.Printf("%s/%s: %d flagged mail(s) left where they are", a.Name, k.folder, len(kept))
+			var flagged []string
+			for _, u := range kept {
+				flagged = append(flagged, idOf[u])
+			}
+			for _, id := range flagged {
+				f.store.Update(id, func(m *Mail) { m.Flagged = true })
+			}
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s/%s: %w", a.Name, k.folder, err))
+			continue
+		}
 	}
 	if err := f.store.Save(); err != nil {
 		errs = append(errs, err)

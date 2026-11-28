@@ -441,8 +441,11 @@ class MailList {
   register(m, why, checked) {
     if (this.mails.has(m.id)) return;
     this.mails.set(m.id, m);
-    this.ticks.set(m.id, !!checked);
-    this.initial.set(m.id, !!checked);
+    // Flagged in the mail program: never pre-ticked — ticked only by hand, and even then the
+    // filter leaves it where it is when moving to the trash or the junk folder.
+    const on = !!checked && !m.flagged;
+    this.ticks.set(m.id, on);
+    this.initial.set(m.id, on);
     if (why) this.whys.set(m.id, why);
   }
 
@@ -503,6 +506,7 @@ class MailList {
     });
     this.boxes.set(m.id, box);
     const tags = el('span', 'tags',
+      m.flagged ? el('span', 'tag flagged', T('⚑ markiert', '⚑ flagged')) : null,
       isSpam(m) ? el('span', 'tag spam', 'spam') : null,
       couponTag(m),
       shipmentTag(m),

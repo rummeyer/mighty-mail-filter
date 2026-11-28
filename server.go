@@ -530,7 +530,7 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	cutoff := now.AddDate(0, -cfg.cleanupMonths(), 0)
 	for i := range mails {
-		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now), Tick: tickCoupon(mails[i], mails[i].Date.Before(cutoff), now)})
+		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now), Tick: !mails[i].Flagged && tickCoupon(mails[i], mails[i].Date.Before(cutoff), now)})
 	}
 	reply(w, map[string]any{"mails": out})
 }
@@ -550,7 +550,7 @@ func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 	out := []bulk{}
 	cutoff := time.Now().AddDate(0, -cfg.cleanupMonths(), 0)
 	for i := range mails {
-		out = append(out, bulk{Mail: mails[i], Tick: mails[i].Date.Before(cutoff)})
+		out = append(out, bulk{Mail: mails[i], Tick: !mails[i].Flagged && mails[i].Date.Before(cutoff)})
 	}
 	reply(w, map[string]any{"mails": out})
 }
@@ -573,7 +573,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	out := []shipment{}
 	cutoff := time.Now().AddDate(0, -cfg.cleanupMonths(), 0)
 	for _, m := range mails {
-		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: tickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
+		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: !m.Flagged && tickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
 	}
 	reply(w, map[string]any{"mails": out})
 }
