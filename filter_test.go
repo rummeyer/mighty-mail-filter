@@ -1,6 +1,9 @@
 package main
 
 import (
+	"io"
+	"log"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -149,5 +152,31 @@ func TestWork(t *testing.T) {
 	}
 	if w := f.Work(); w.Done != 10 || w.Result != "done" || w.Error != "" {
 		t.Errorf("done: %+v", w)
+	}
+}
+
+// Taken out of the junk folder: what the AI took for no spam is only marked, its sender not
+// learned; what it took for spam is a correction, learned.
+func TestLearnCorrectionsOnly(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	st.Add([]*Mail{
+		{ID: "a", Account: "x", Folder: "Spam", FromAddr: "shop@confirmed.example", Classified: true},
+		{ID: "b", Account: "x", Folder: "Spam", FromAddr: "friend@corrected.example", Classified: true, Spam: true},
+	})
+	f := &Filter{cfg: &configFile{path: filepath.Join(t.TempDir(), "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
+	if _, _, err := f.MarkSpam([]string{"a", "b"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if v := st.Sender(Mail{FromAddr: "shop@confirmed.example"}); v != "" {
+		t.Errorf("confirmed sender learned: %q", v)
+	}
+	if v := st.Sender(Mail{FromAddr: "friend@corrected.example"}); v != "ham" {
+		t.Errorf("corrected sender not learned: %q", v)
+	}
+	if m, _ := st.Get("a"); m.Marked != "ham" {
+		t.Errorf("confirmed mail not marked: %+v", m)
+	}
+	if l := st.Learned(); len(l.Ham) != 1 {
+		t.Errorf("examples: %d, want the correction only", len(l.Ham))
 	}
 }

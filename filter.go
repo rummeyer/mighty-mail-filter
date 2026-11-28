@@ -627,7 +627,26 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, step func(int)) (int, Uns
 		return 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
-	if err := f.store.TeachAll(mails, spam); err != nil {
+	// Learned is what someone corrected, not what the AI said and was only confirmed: a mail
+	// the AI took for no spam, taken out of the junk folder, is marked so and moved — its sender
+	// and it as an example are not learned; ten thousand at a press, looked at by no one, would
+	// teach the AI its own verdict. A mail the AI took for spam, said to be none, is learned.
+	taught := mails
+	if !spam {
+		var confirmed []string
+		taught = nil
+		for _, m := range mails {
+			if m.Classified && !m.Spam {
+				confirmed = append(confirmed, m.ID)
+			} else {
+				taught = append(taught, m)
+			}
+		}
+		if err := f.store.MarkOnly(confirmed, "ham"); err != nil {
+			return 0, Unsubscribed{}, err
+		}
+	}
+	if err := f.store.TeachAll(taught, spam); err != nil {
 		return 0, Unsubscribed{}, err
 	}
 	if spam {

@@ -414,6 +414,21 @@ func (s *Store) Add(mails []*Mail) {
 	}
 }
 
+// MarkOnly marks mails spam or not, these mails only: nothing learned of their senders.
+func (s *Store) MarkOnly(ids []string, mark string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, id := range ids {
+		if m, ok := s.mails[id]; ok {
+			m.Marked = mark
+		}
+	}
+	return s.saveIndex()
+}
+
 // MovedAway drops mails the filter itself moved to another folder, keeping how each was sorted
 // for when it is read there.
 func (s *Store) MovedAway(ids []string) {
