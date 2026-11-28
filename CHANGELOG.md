@@ -12,6 +12,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   to the trash or the junk folder — the server asked right before every move —
   never pre-ticked, and shown with ⚑ in the lists.
 
+### Changed
+
+- **More words that keep a mail** out of the automails by default: bookings and
+  trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access
+  data, licences.
+
 ## [1.0.0] - 2026-11-28
 
 The first release: a mail filter with a web page for your own machine, a

@@ -40,7 +40,7 @@ coupons:
 bulk: # automails: what machines send, read once
   delete_old: false # those older than cleanup.months to the trash on their own, staying subscribed
   # kinds: [newsletter, shopping, social, notification, order] # also: travel, other
-  # keep: [Rechnung, Invoice, Receipt, Quittung, Beleg, Vertrag, Dokument] # a subject with one: never an automail
+  # keep: [Rechnung, Invoice, Receipt, Vertrag, Dokument, Buchung, Booking, Ticket, Mahnung, Lizenz] # a subject with one: never an automail
 
 cleanup:
   months: 2 # parcels, coupons and automails ticked — and deleted, where switched on — after this

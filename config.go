@@ -127,11 +127,16 @@ var (
 )
 
 // keepWords are what in a subject marks a mail to keep, unless the settings say others: invoices,
-// receipts, statements, contracts, documents — for the tax, the warranty, the files.
+// receipts, statements, contracts, documents — for the tax, the warranty, the files — bookings,
+// reminders to pay, licences.
 var keepWords = []string{
 	"Rechnung", "Invoice", "Receipt", "Quittung", "Beleg", "Kaufbestätigung", "Abrechnung", "Kontoauszug",
 	"Gutschrift", "Erstattung", "Refund", "Steuer", "Vertrag", "Contract", "Police", "Dokument", "Document",
 	"Kündigung", "Zertifikat", "Certificate", "Garantie", "Warranty",
+	// bookings and trips — confirmations needed months later, on the day
+	"Buchung", "Booking", "Reservierung", "Reservation", "Reiseunterlagen", "Ticket", "Flight", "Boarding",
+	// reminders to pay, access, licences bought
+	"Mahnung", "Zahlungserinnerung", "Zugangsdaten", "Lizenz", "License",
 }
 
 func (c *Config) bulkKinds() []string {
