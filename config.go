@@ -136,7 +136,7 @@ var keepWords = []string{
 	// bookings and trips — confirmations needed months later, on the day
 	"Buchung", "Booking", "Reservierung", "Reservation", "Reiseunterlagen", "Ticket", "Flight", "Boarding",
 	// reminders to pay, access, licences bought
-	"Mahnung", "Zahlungserinnerung", "Zugangsdaten", "Lizenz", "License",
+	"Mahnung", "Zahlungserinnerung", "Zugangsdaten", "Lizenz", "License", "Digital content",
 }
 
 func (c *Config) bulkKinds() []string {
