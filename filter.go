@@ -100,8 +100,10 @@ type Status struct {
 	Error      string    `json:"error,omitempty"`
 	Mails      int       `json:"mails"`
 	Classified int       `json:"classified"`
-	AI         bool      `json:"ai"`
-	Accounts   int       `json:"accounts"`
+	// The same per mailbox: mails, sorted — for the status line when one mailbox is picked.
+	ByAccount map[string][2]int `json:"byAccount"`
+	AI        bool              `json:"ai"`
+	Accounts  int               `json:"accounts"`
 	// The AI: the mails it has yet to sort, whether it sorts them on its own, the month's spending.
 	Unsorted int     `json:"unsorted"`
 	AutoSort bool    `json:"autoSort"`
@@ -134,7 +136,7 @@ func (f *Filter) Status() Status {
 	f.mu.Lock()
 	st := Status{Running: f.running, Last: f.last, Error: f.lastErr, Sorting: f.sortOnce || f.sortTotal > 0, SortDone: f.sortDone, SortTotal: f.sortTotal}
 	f.mu.Unlock()
-	st.Mails, st.Classified = f.store.Count()
+	st.Mails, st.Classified, st.ByAccount = f.store.Count()
 	st.Unsorted = len(f.unsorted())
 	st.Spent, st.Requests = meter.Spent()
 	if cfg, err := f.cfg.read(); err == nil {

@@ -527,14 +527,19 @@ func (s *Store) All(keep func(*Mail) bool) []Mail {
 }
 
 // Count is how many mails are known, and how many the AI has looked at.
-func (s *Store) Count() (all, classified int) {
+func (s *Store) Count() (all, classified int, byAccount map[string][2]int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	byAccount = map[string][2]int{}
 	for _, m := range s.mails {
 		all++
+		c := byAccount[m.Account]
+		c[0]++
 		if m.Classified {
 			classified++
+			c[1]++
 		}
+		byAccount[m.Account] = c
 	}
 	return
 }

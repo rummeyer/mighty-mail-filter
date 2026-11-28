@@ -48,7 +48,7 @@ func TestNewUIDValidityDropsFolder(t *testing.T) {
 	st.SetFolder("Acme", "INBOX", folderState{UIDValidity: 1})
 	st.Add([]*Mail{{ID: mailID("Acme", "INBOX", 1, 1), Account: "Acme", Folder: "INBOX", UID: 1}, {ID: mailID("Acme", "Other", 1, 1), Account: "Acme", Folder: "Other", UID: 1}})
 	st.SetFolder("Acme", "INBOX", folderState{UIDValidity: 2})
-	if all, _ := st.Count(); all != 1 {
+	if all, _, by := st.Count(); all != 1 || by["Acme"][0] != 1 {
 		t.Errorf("want only the other folder's mail, got %d", all)
 	}
 }

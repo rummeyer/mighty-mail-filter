@@ -1302,7 +1302,11 @@ async function refreshStatus() {
       if (st.next && !st.next.startsWith('0001')) text += T(`, nächster ${when(st.next)}`, `, next ${when(st.next)}`);
     }
     else text = T('Noch nicht abgerufen', 'Not fetched yet');
-    text += T(` · ${st.mails} Mails, ${st.classified} gesehen`, ` · ${st.mails} mails, ${st.classified} looked at`);
+    // The mailbox picked: its mails; else all of them, saying so when there are several.
+    const picked = account() && st.byAccount ? st.byAccount[account()] : null;
+    const [n, sorted] = picked || [st.mails, st.classified];
+    const where = picked ? '' : st.accounts > 1 ? T(` in ${st.accounts} Postfächern`, ` in ${st.accounts} mailboxes`) : '';
+    text += T(` · ${n.toLocaleString(LOCALE)} Mails${where}, ${sorted.toLocaleString(LOCALE)} sortiert`, ` · ${n.toLocaleString(LOCALE)} mails${where}, ${sorted.toLocaleString(LOCALE)} sorted`);
     if (!st.ai) text += T(' · KI ohne Key', ' · AI without key');
     s.textContent = text;
     s.title = st.error || '';
@@ -1380,5 +1384,6 @@ $('account-filter').addEventListener('change', () => {
   try { localStorage.setItem('mmf-account', account()); } catch { /* not kept then */ }
   results.clear();
   reloadForAccount();
+  refreshStatus(); // the status line's count is the mailbox picked
 });
 loadAccounts();
