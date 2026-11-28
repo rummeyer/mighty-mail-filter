@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "0.1.0"
+const version = "1.0.0"
 
 func main() {
 	configPath := flag.String("config", "config.yaml", "the settings file; the mail known is kept beside it")
