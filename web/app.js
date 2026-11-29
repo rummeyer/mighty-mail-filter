@@ -902,7 +902,6 @@ const junkList = new MailList($('junk-list'), $('junk-actions'), [
   picks: [
     { label: T('Als Spam erkannte', 'Taken for spam'), pick: (m) => isSpam(m) },
     { label: T('Als kein Spam erkannte', 'Taken for no spam'), pick: (m) => m.classified && !isSpam(m) },
-    { label: T('Nur sichere', 'Sure ones only'), pick: (m) => m.classified && !m.spam && m.marked !== 'spam' },
   ],
 });
 const spamList = new MailList($('spam-list'), $('spam-actions'), [{

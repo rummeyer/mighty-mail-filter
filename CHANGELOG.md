@@ -21,6 +21,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The junk folder's pick *Nur sichere* is gone: *Als kein Spam erkannte* is enough.
 - **More words that keep a mail** out of the automails by default: bookings and
   trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access
   data, licences.
