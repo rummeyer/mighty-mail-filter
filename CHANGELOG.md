@@ -4,7 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-29
+
+What is to be kept stays kept: flagged mail, bookings, licences, invoices —
+by your flag, by keep-words, by the AI's word. And the page follows the mailbox.
 
 ### Added
 
@@ -21,6 +24,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **Lists show 40 rows at a time**, those of the Automails tab 20, the rest behind
   *weitere anzeigen*.
 - **Flaps stay as you left them**: open or closed, remembered in the browser.
+- **Own domains are never taught**: no rule for them on the page or in the chat,
+  and a tick or a move marks such a mail without learning its sender — they are
+  wanted by their signature.
 - **Lists follow the mailbox on their own** while the page is open: a look every
   15 seconds, and the tab in view read anew when something it shows changed —
   not while ticks changed by hand wait, an action runs or a mail is open.
@@ -38,6 +44,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access
   data, licences.
 - **Keep-words count in the text too**, not only the subject — any case.
+- *Gelernt*: the example lists say they are the newest 40, behind *mehr zeigen*.
+- *Abgemeldet*: a failure shows as *fehlgeschlagen* with a short why, the whole
+  message on a tap, instead of the error's long link squeezing the row.
 
 ## [1.0.0] - 2026-11-28
 
