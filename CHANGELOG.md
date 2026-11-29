@@ -18,6 +18,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **Wanted mail leaves the junk folder on its own**: a mail, sender or rule you
   decided is wanted goes to the inbox, whatever put it into the junk folder — as
   spam you decided always goes the other way.
+- **Lists show 40 rows at a time**, the rest behind *weitere anzeigen*.
 - **Flaps stay as you left them**: open or closed, remembered in the browser.
 - **Lists follow the mailbox on their own** while the page is open: a look every
   15 seconds, and the tab in view read anew when something it shows changed —
@@ -81,7 +82,7 @@ Raspberry Pi will do.
   junk folder are never deleted, a folder with mail never as it is.
 - **Long actions** — thousands of mails — moved 500 at a time, run on their own
   behind one dialog with a progress bar until the lists are read anew.
-- **Lists** show 40 rows at a time, picks and buttons counting for all; the
+- **Lists** show 200 rows at a time, picks and buttons counting for all; the
   pre-selection shown pressed; groups that fold; a mail opened whole, its
   pictures from the internet only on *Bilder laden*.
 - **Settings** on the page: mailboxes, AI and budget, processing, automails,
