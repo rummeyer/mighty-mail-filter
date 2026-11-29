@@ -418,7 +418,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 		// ticked, so they go. One still valid by its date never.
 		cutoff := today.AddDate(0, -cfg.cleanupMonths(), 0)
 		expired := f.store.All(func(m *Mail) bool {
-			return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) && tickCoupon(*m, m.Date.Before(cutoff), today)
+			return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) && !cfg.keeps(m) && tickCoupon(*m, m.Date.Before(cutoff), today)
 		})
 		if n, err := f.moveTo(cfg, expired, false); err != nil {
 			errs = append(errs, err)

@@ -509,7 +509,9 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := brief(s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) }))
+	all := s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) })
+	kept := keptOf(cfg, all) // with the text's beginning, before brief drops it
+	mails := brief(all)
 	slices.SortStableFunc(mails, func(a, b Mail) int {
 		switch {
 		case a.CouponExpires == b.CouponExpires:
@@ -530,9 +532,20 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	cutoff := now.AddDate(0, -cfg.cleanupMonths(), 0)
 	for i := range mails {
-		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now), Tick: !mails[i].Flagged && tickCoupon(mails[i], mails[i].Date.Before(cutoff), now)})
+		out = append(out, coupon{Mail: mails[i], Expired: mails[i].Expired(now), Tick: !mails[i].Flagged && !kept[mails[i].ID] && tickCoupon(mails[i], mails[i].Date.Before(cutoff), now)})
 	}
 	reply(w, map[string]any{"mails": out})
+}
+
+// keptOf are the IDs of those mails to be kept (Config.keeps), looked at with their text.
+func keptOf(cfg *Config, mails []Mail) map[string]bool {
+	kept := map[string]bool{}
+	for i := range mails {
+		if cfg.keeps(&mails[i]) {
+			kept[mails[i].ID] = true
+		}
+	}
+	return kept
 }
 
 // bulkList are the automails, the newest first; ticked once older than the months set.
@@ -563,7 +576,9 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := brief(s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) }))
+	all := s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) })
+	kept := keptOf(cfg, all) // with the text's beginning, before brief drops it
+	mails := brief(all)
 	arrived := arrivals(mails)
 	type shipment struct {
 		Mail
@@ -573,7 +588,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	out := []shipment{}
 	cutoff := time.Now().AddDate(0, -cfg.cleanupMonths(), 0)
 	for _, m := range mails {
-		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: !m.Flagged && tickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
+		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: !m.Flagged && !kept[m.ID] && tickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
 	}
 	reply(w, map[string]any{"mails": out})
 }

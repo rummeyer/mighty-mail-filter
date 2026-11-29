@@ -237,3 +237,36 @@ func TestKeepByAI(t *testing.T) {
 		t.Error("personal not taken as checked")
 	}
 }
+
+// What is to be kept — by the AI's word or a keep-word — comes ticked in no list: not as an old
+// parcel's mail, not as an old coupon.
+func TestKeptNotTicked(t *testing.T) {
+	s := testServer(t)
+	h := s.routes()
+	cookie := loggedIn(t, s, h)
+	s.cfg.change(func(c *Config) error { c.Accounts = []Account{{Name: "a"}}; return nil })
+	old := time.Now().AddDate(-1, 0, 0)
+	s.store.Add([]*Mail{
+		{ID: "invoice", Account: "a", Folder: "INBOX", Classified: true, Shipment: "announced", Subject: "Ihre Rechnung", Date: old},
+		{ID: "important", Account: "a", Folder: "INBOX", Classified: true, Shipment: "delivered", Keep: "Rechnung", Date: old},
+		{ID: "booked", Account: "a", Folder: "INBOX", Classified: true, Shipment: "delivered", Snippet: "Ihre Buchung", Date: old},
+		{ID: "parcel", Account: "a", Folder: "INBOX", Classified: true, Shipment: "delivered", Date: old},
+		{ID: "coupon", Account: "a", Folder: "INBOX", Classified: true, Coupon: true, Keep: "Gutschein-Code", Date: old},
+	})
+	ticked := map[string]bool{}
+	for _, path := range []string{"/api/shipments", "/api/coupons"} {
+		var out struct {
+			Mails []struct {
+				ID   string `json:"id"`
+				Tick bool   `json:"tick"`
+			} `json:"mails"`
+		}
+		json.Unmarshal(do(h, "GET", path, "", "127.0.0.1:1", cookie).Body.Bytes(), &out)
+		for _, m := range out.Mails {
+			ticked[m.ID] = m.Tick
+		}
+	}
+	if ticked["invoice"] || ticked["important"] || ticked["booked"] || ticked["coupon"] || !ticked["parcel"] {
+		t.Errorf("ticked: %v", ticked)
+	}
+}

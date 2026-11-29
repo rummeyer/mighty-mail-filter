@@ -157,18 +157,23 @@ func (c *Config) keepWords() []string {
 // (newsletter, advertising, notification, a step of an order …), and its subject and the
 // beginning of its text naming nothing to keep, in any case. Coupons and parcels have their own lists; spam is spam.
 func (c *Config) isBulk(m *Mail) bool {
-	// What the AI took to be too important to delete stays, whatever its kind.
-	if !c.mayBeBulk(m) || m.Keep != "" {
-		return false
+	return c.mayBeBulk(m) && !c.keeps(m)
+}
+
+// keeps says whether a mail is to be kept, never cleared away with the automails, coupons or
+// parcels: the AI took it to be too important to delete, or its subject or the beginning of its
+// text has a keep-word — a booking may name itself in either — in any case.
+func (c *Config) keeps(m *Mail) bool {
+	if m.Keep != "" {
+		return true
 	}
-	// The subject and the beginning of the text: a booking's confirmation may name it in either.
 	text := strings.ToLower(m.Subject + "\n" + m.Snippet)
 	for _, w := range c.keepWords() {
 		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && strings.Contains(text, w) {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // mayBeBulk says whether a mail is of a kind that makes automails — before what it says is
