@@ -358,8 +358,12 @@ if (PIN_BARS) {
   document.addEventListener('toggle', later, true); // a group opened or closed
 }
 
+/** Every list on the page: a list ticked by hand is not read anew under someone's hands. */
+const mailLists = [];
+
 class MailList {
   constructor(list, actions, buttons, { byDomain = false, picks = [], tabCount = null } = {}) {
+    mailLists.push(this);
     // tabCount: the counter on the tab that shows this list's size — kept as the list changes,
     // not only when the server has caught up.
     this.tabCount = tabCount;
@@ -1308,9 +1312,26 @@ $('save-settings').addEventListener('click', async () => {
 
 // ── Status, above ──
 
-let wasSorting = false;
-let wasRunning = false;
 let statusTimer = null;
+let lastPrint = null;
+
+/** The tabs whose lists follow the mailbox on their own. */
+const LIVE_TABS = ['spam', 'bulk', 'learned', 'log'];
+
+/**
+ * The counts and the tab in view read anew, as the mailbox changed — unless someone is at it:
+ * ticks changed by hand and not acted on, an action under way, a mail open. Then it waits for the
+ * next look; the fingerprint is taken only once the lists show it.
+ */
+async function autoRefresh(print) {
+  const name = (location.hash || '#search').slice(1);
+  const busy = !$('work').hidden || document.querySelector('iframe.mailview')
+    || mailLists.some((l) => l !== results && l.changed().length > 0);
+  if (busy) return;
+  lastPrint = print;
+  refreshCounts();
+  if (LIVE_TABS.includes(name)) await loaders[name]();
+}
 async function refreshStatus() {
   try {
     const st = await api('GET', '/api/status');
@@ -1350,10 +1371,10 @@ async function refreshStatus() {
     clearTimeout(statusTimer);
     if (st.running || st.sorting) statusTimer = setTimeout(refreshStatus, 2000);
     $('sync-now').hidden = st.running || st.accounts === 0;
-    // A fetch or a sort just over: the counts and the list in view anew.
-    if ((!st.sorting && wasSorting) || (!st.running && wasRunning)) { refreshCounts(); for (const name of ['spam', 'bulk']) if (location.hash === `#${name}`) loaders[name](); }
-    wasSorting = st.sorting;
-    wasRunning = st.running;
+    // Something a list shows changed — fetched, sorted, moved in the mail program, done by the
+    // filter on its own: the counts and the tab in view anew, quietly.
+    if (lastPrint !== null && st.fingerprint !== lastPrint) autoRefresh(st.fingerprint);
+    else lastPrint = st.fingerprint;
   } catch { /* the next try */ }
 }
 
@@ -1373,7 +1394,10 @@ api('GET', '/api/work').then((w) => {
   if (!w.active) return;
   act(() => waitWork(w.id)).catch((e) => toast(e.message, true));
 }).catch(() => {});
-setInterval(() => { refreshStatus(); refreshCounts(); }, 60000);
+// A look every 15 seconds while the page is in view — the lists follow the mailbox — and at once
+// when it comes back into view.
+setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStatus(); });
 
 // ── The mailbox worked on: with more than one, a pick under the tabs; remembered in the browser ──
 

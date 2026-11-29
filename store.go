@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"sort"
@@ -273,6 +274,23 @@ func (s *Store) SaveSoon() error {
 	}
 	s.saved = time.Now()
 	return s.saveIndex()
+}
+
+// Fingerprint changes whenever something a list shows does: a mail come or gone, moved, sorted,
+// marked, flagged; a sender taught, an example, a list left. Open pages ask for it to know when
+// to read their lists anew. The mails' order does not matter to it.
+func (s *Store) Fingerprint() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var sum uint64
+	for _, m := range s.mails {
+		h := fnv.New64a()
+		fmt.Fprintf(h, "%s|%s|%s|%t|%t|%s|%t|%s|%s|%t|%s", m.ID, m.Folder, m.Marked, m.Spam, m.Classified,
+			m.Category, m.Coupon, m.CouponExpires, m.Shipment, m.Flagged, m.Keep)
+		sum += h.Sum64()
+	}
+	l := s.learned
+	return fmt.Sprintf("%x-%d-%d-%d-%d-%d", sum, len(s.mails), len(l.Senders), len(l.Spam), len(l.Ham), len(l.Unsubscribed))
 }
 
 // SetFolder notes a folder read. A new UIDVALIDITY drops what was known of it: its UIDs mean

@@ -340,3 +340,21 @@ func TestOwnNeverTaught(t *testing.T) {
 		t.Errorf("chat: %+v", p)
 	}
 }
+
+// The fingerprint changes with what a list shows, and only with it.
+func TestFingerprint(t *testing.T) {
+	st, _ := openStore(t.TempDir())
+	st.Add([]*Mail{{ID: "1", Folder: "INBOX"}, {ID: "2", Folder: "INBOX"}})
+	a := st.Fingerprint()
+	if st.Fingerprint() != a {
+		t.Fatal("not steady")
+	}
+	st.Update("1", func(m *Mail) { m.Seen = true })
+	if st.Fingerprint() != a {
+		t.Error("changed with what no list shows")
+	}
+	st.Update("1", func(m *Mail) { m.Marked = "spam" })
+	if st.Fingerprint() == a {
+		t.Error("not changed with a mark")
+	}
+}
