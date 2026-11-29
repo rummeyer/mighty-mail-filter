@@ -25,6 +25,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The junk folder's pick *Nur sichere* is gone: *Als kein Spam erkannte* is enough.
+- *Sendungen*: a parcel's mails are ticked once older than the months set, like
+  every automail — no longer as soon as the parcel arrived.
 - A list's own pick that would tick all or none is not shown — *Alle* and *Keine* say it.
 - **More words that keep a mail** out of the automails by default: bookings and
   trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access

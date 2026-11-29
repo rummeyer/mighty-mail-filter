@@ -941,8 +941,7 @@ const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [cl
 loaders.shipments = async () => {
   try {
     const mails = mine((await api('GET', '/api/shipments')).mails);
-    // Ticked as the server says: all but proofs of posting, and trouble with a parcel not arrived
-    // yet — until that is old.
+    // Ticked as the server says: once older than the months set, all but proofs of posting.
     shipmentList.fill(mails.map((m) => {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
       return { m, why: m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, checked: m.tick };

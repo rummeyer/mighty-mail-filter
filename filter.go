@@ -375,16 +375,11 @@ func arrivals(mails []Mail) map[string]bool {
 	return out
 }
 
-// clearable says whether a parcel mail may go without asking: not a proof of posting, and not
-// trouble with a parcel still out (to be picked up, customs) — that still wants doing.
-func clearable(m Mail, arrived bool) bool {
-	return m.Shipment != "" && m.Shipment != "receipt" && (m.Shipment != "problem" || arrived)
-}
-
-// tickParcel says whether a parcel mail comes ticked: clearable, or old — anything but a proof
-// of posting, which is kept whatever its age.
+// tickParcel says whether a parcel mail comes ticked: once older than the months set — the
+// cleanup's time, as for every automail — anything but a proof of posting, which is kept
+// whatever its age. A parcel just arrived stays a while: its mail may still be needed.
 func tickParcel(m Mail, arrived, old bool) bool {
-	return clearable(m, arrived) || (old && m.Shipment != "receipt")
+	return old && m.Shipment != "" && m.Shipment != "receipt"
 }
 
 // tickCoupon says whether a coupon mail comes ticked: expired, or old and not valid by its date

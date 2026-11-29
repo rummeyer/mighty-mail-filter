@@ -59,11 +59,13 @@ func TestTicks(t *testing.T) {
 		name      string
 		got, want bool
 	}{
-		{"transit new", tickParcel(Mail{Shipment: "transit"}, false, false), true},
+		{"transit new", tickParcel(Mail{Shipment: "transit"}, false, false), false},
+		{"delivered new", tickParcel(Mail{Shipment: "delivered"}, true, false), false},
+		{"delivered old", tickParcel(Mail{Shipment: "delivered"}, true, true), true},
 		{"receipt old", tickParcel(Mail{Shipment: "receipt"}, false, true), false},
 		{"problem open, new", tickParcel(Mail{Shipment: "problem"}, false, false), false},
 		{"problem open, old", tickParcel(Mail{Shipment: "problem"}, false, true), true},
-		{"problem arrived", tickParcel(Mail{Shipment: "problem"}, true, false), true},
+		{"problem arrived, new", tickParcel(Mail{Shipment: "problem"}, true, false), false},
 		{"coupon expired", tickCoupon(Mail{Coupon: true, CouponExpires: "2026-09-30"}, false, now), true},
 		{"coupon undated, new", tickCoupon(Mail{Coupon: true}, false, now), false},
 		{"coupon undated, old", tickCoupon(Mail{Coupon: true}, true, now), true},
