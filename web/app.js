@@ -948,9 +948,9 @@ loaders.spam = async () => {
 const clearButton = { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) };
 // What comes ticked, as the server says (m.tick), as a pick of its own.
 const ticked = (label) => ({ label, pick: (m) => !!m.tick });
-const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))] });
+const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))], page: 20 });
 
-const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton], { picks: [ticked(T('Erledigte', 'Done with'))] });
+const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton], { picks: [ticked(T('Erledigte', 'Done with'))], page: 20 });
 loaders.shipments = async () => {
   try {
     const mails = mine((await api('GET', '/api/shipments')).mails);
@@ -964,7 +964,7 @@ loaders.shipments = async () => {
 const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
   { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
   clearButton,
-], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
+], { byDomain: true, picks: [ticked(T('Alte', 'Old'))], page: 20 });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
   await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),

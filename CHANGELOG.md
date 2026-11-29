@@ -18,7 +18,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **Wanted mail leaves the junk folder on its own**: a mail, sender or rule you
   decided is wanted goes to the inbox, whatever put it into the junk folder — as
   spam you decided always goes the other way.
-- **Lists show 40 rows at a time**, the rest behind *weitere anzeigen*.
+- **Lists show 40 rows at a time**, those of the Automails tab 20, the rest behind
+  *weitere anzeigen*.
 - **Flaps stay as you left them**: open or closed, remembered in the browser.
 - **Lists follow the mailbox on their own** while the page is open: a look every
   15 seconds, and the tab in view read anew when something it shows changed —
