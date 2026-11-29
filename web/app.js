@@ -207,12 +207,23 @@ const loaders = {};
  * up to the next heading, in a box that opens and closes on its title — closed at first, the
  * count in the title telling what is inside. The save bar of the settings stays outside.
  */
+/** How the flaps were left, kept in this browser: open or closed, by tab and title. */
+const FOLDS_KEY = 'mmf-folds';
+let folds = {};
+try { folds = JSON.parse(localStorage.getItem(FOLDS_KEY) || '{}') || {}; } catch { folds = {}; }
+
 function foldGroups(container, { open = false } = {}) {
   let box = null;
   for (const node of [...container.children]) {
     if (node.tagName === 'H2') {
       box = el('details', 'group');
-      box.open = open;
+      // Opened or closed as left last time; else as the tab has it at first.
+      const key = `${container.id}:${node.querySelector('[lang="de"]')?.textContent || node.textContent.trim()}`;
+      box.open = key in folds ? !!folds[key] : open;
+      box.addEventListener('toggle', function () {
+        folds[key] = this.open;
+        try { localStorage.setItem(FOLDS_KEY, JSON.stringify(folds)); } catch { /* not kept then */ }
+      });
       const summary = el('summary');
       node.before(box);
       summary.append(node);
