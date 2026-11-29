@@ -373,8 +373,10 @@ if (PIN_BARS) {
 const mailLists = [];
 
 class MailList {
-  constructor(list, actions, buttons, { byDomain = false, picks = [], tabCount = null } = {}) {
+  constructor(list, actions, buttons, { byDomain = false, picks = [], tabCount = null, page = MailList.PAGE } = {}) {
     mailLists.push(this);
+    // page: how many rows are shown at a time, the rest behind "weitere anzeigen".
+    this.page = page;
     // tabCount: the counter on the tab that shows this list's size — kept as the list changes,
     // not only when the server has caught up.
     this.tabCount = tabCount;
@@ -439,7 +441,7 @@ class MailList {
       return;
     }
     for (const { m, why, checked } of items) this.register(m, why, checked);
-    this.showMore(MailList.PAGE);
+    this.showMore(this.page);
     this.renderActions();
   }
 
@@ -490,13 +492,13 @@ class MailList {
       this.more = null;
       return;
     }
-    const label = T(`weitere ${Math.min(left, MailList.PAGE).toLocaleString(LOCALE)} anzeigen — noch ${left.toLocaleString(LOCALE)} (Auswahl und Knöpfe gelten für alle)`,
-      `show ${Math.min(left, MailList.PAGE).toLocaleString(LOCALE)} more — ${left.toLocaleString(LOCALE)} left (picks and buttons count for all)`);
+    const label = T(`weitere ${Math.min(left, this.page).toLocaleString(LOCALE)} anzeigen — noch ${left.toLocaleString(LOCALE)} (Auswahl und Knöpfe gelten für alle)`,
+      `show ${Math.min(left, this.page).toLocaleString(LOCALE)} more — ${left.toLocaleString(LOCALE)} left (picks and buttons count for all)`);
     if (!this.more) {
       this.more = el('li', 'more-row');
       this.list.append(this.more);
     }
-    this.more.replaceChildren(button(label, 'link more', () => this.showMore(MailList.PAGE)));
+    this.more.replaceChildren(button(label, 'link more', () => this.showMore(this.page)));
   }
 
   renderRow(m) {
@@ -962,7 +964,7 @@ loaders.shipments = async () => {
 const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
   { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
   clearButton,
-], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
+], { byDomain: true, picks: [ticked(T('Alte', 'Old'))], page: 40 });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
   await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),
