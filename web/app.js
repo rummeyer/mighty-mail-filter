@@ -653,7 +653,7 @@ class MailList {
     if (PIN_BARS) requestAnimationFrame(pinBars);
   }
 }
-MailList.PAGE = 200; // rows shown at a time
+MailList.PAGE = 40; // rows shown at a time
 
 /** What leaving the lists came to, for the notice: "" if nothing was tried. */
 function leftText(u) {
@@ -964,7 +964,7 @@ loaders.shipments = async () => {
 const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
   { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
   clearButton,
-], { byDomain: true, picks: [ticked(T('Alte', 'Old'))], page: 40 });
+], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
   await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),

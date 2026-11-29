@@ -81,7 +81,7 @@ Raspberry Pi will do.
   junk folder are never deleted, a folder with mail never as it is.
 - **Long actions** — thousands of mails — moved 500 at a time, run on their own
   behind one dialog with a progress bar until the lists are read anew.
-- **Lists** show 200 rows at a time, picks and buttons counting for all; the
+- **Lists** show 40 rows at a time, picks and buttons counting for all; the
   pre-selection shown pressed; groups that fold; a mail opened whole, its
   pictures from the internet only on *Bilder laden*.
 - **Settings** on the page: mailboxes, AI and budget, processing, automails,
