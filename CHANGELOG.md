@@ -15,6 +15,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   invoice, contract … — in the same request that sorts a mail; such a mail is no
   automail, tagged *wichtig* with why. Automails sorted before are asked again
   once, and only while less than 80 % of the month's budget is spent.
+- **Wanted mail leaves the junk folder on its own**: a mail, sender or rule you
+  decided is wanted goes to the inbox, whatever put it into the junk folder — as
+  spam you decided always goes the other way.
 - **Lists follow the mailbox on their own** while the page is open: a look every
   15 seconds, and the tab in view read anew when something it shows changed —
   not while ticks changed by hand wait, an action runs or a mail is open.
@@ -22,6 +25,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The junk folder's pick *Nur sichere* is gone: *Als kein Spam erkannte* is enough.
+- A list's own pick that would tick all or none is not shown — *Alle* and *Keine* say it.
 - **More words that keep a mail** out of the automails by default: bookings and
   trips (Buchung, Booking, Reservierung, Ticket …), reminders to pay, access
   data, licences.

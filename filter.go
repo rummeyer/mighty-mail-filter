@@ -410,6 +410,14 @@ func (f *Filter) autoActions(cfg *Config) error {
 	} else if n > 0 {
 		f.log.Printf("%d mail(s) of senders taught as spam moved to the junk folder", n)
 	}
+	// And the other way: wanted by someone's decision — the mail, its sender, a rule, one's own
+	// signed domain — out of the junk folder into the inbox, whatever put it there.
+	wanted := f.store.All(func(m *Mail) bool { return m.Marked == "ham" && inJunkFolder(cfg, m) })
+	if n, err := f.toInbox(cfg, wanted, nil); err != nil {
+		errs = append(errs, err)
+	} else if n > 0 {
+		f.log.Printf("%d mail(s) of senders taught as wanted moved to the inbox", n)
+	}
 	if cfg.Coupons.DeleteExpired {
 		// Past their date — and those without one older than the months set: as they come
 		// ticked, so they go. One still valid by its date never.
@@ -726,25 +734,37 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 			back = append(back, m)
 		}
 	}
-	// One connection a folder, not one a mail.
-	groups, places := byPlace(back)
+	if _, err := f.toInbox(cfg, back, step); err != nil {
+		f.log.Printf("moving back to the inbox: %v", err)
+		return 0, Unsubscribed{}, err
+	}
+	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
+	return len(mails), Unsubscribed{}, f.store.Save()
+}
+
+// toInbox moves mails to their account's inbox, one connection a folder, not one a mail. It
+// says how many it moved.
+func (f *Filter) toInbox(cfg *Config, mails []Mail, step func(int)) (int, error) {
+	groups, places := byPlace(mails)
+	moved := 0
 	for _, p := range places {
-		ms := groups[p]
-		a, _ := cfg.account(p.account)
+		a, ok := cfg.account(p.account)
+		if !ok {
+			continue
+		}
 		var uids []uint32
 		var gone []string
-		for _, m := range ms {
+		for _, m := range groups[p] {
 			uids = append(uids, m.UID)
 			gone = append(gone, m.ID)
 		}
 		if err := moveMailsEach(a, p.folder, uids, "INBOX", step); err != nil {
-			f.log.Printf("moving back to the inbox: %v", err)
-			return 0, Unsubscribed{}, err
+			return moved, err
 		}
 		f.store.MovedAway(gone)
+		moved += len(gone)
 	}
-	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
-	return len(mails), Unsubscribed{}, f.store.Save()
+	return moved, nil
 }
 
 // byIDs are the mails known with these IDs, those not known left out.

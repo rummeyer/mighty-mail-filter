@@ -590,11 +590,17 @@ class MailList {
     if (!this.actions) return;
     const n = this.ticked().length;
     this.actions.hidden = this.mails.size === 0;
-    // Every list: all, none, then its own picks — the one the ticks are now shown pressed.
+    // Every list: all, none, then its own picks — the one the ticks are now shown pressed. A pick
+    // of its own that would tick all or none is "Alle" or "Keine" again: not shown.
+    const some = ({ pick }) => {
+      let yes = 0;
+      for (const m of this.mails.values()) if (pick(m)) yes++;
+      return yes > 0 && yes < this.mails.size;
+    };
     const everyPick = [
       { label: T('Alle', 'All'), pick: () => true },
       { label: T('Keine', 'None'), pick: () => false },
-      ...this.picks,
+      ...this.picks.filter(some),
     ];
     // The pick the ticks are now — as they come, or as picked — shown pressed: it says what is
     // ticked without looking through the list. Ticked otherwise by hand: none pressed.

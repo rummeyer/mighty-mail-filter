@@ -167,3 +167,52 @@ func TestKeepWordsAnywhere(t *testing.T) {
 		t.Error("a plain newsletter kept")
 	}
 }
+
+// A mail wanted by someone's decision leaves the junk folder for the inbox on its own, as spam
+// decided goes the other way.
+func TestWantedOutOfJunk(t *testing.T) {
+	acc := imapServer(t, couponMail)
+	c, err := dial(acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Create("Junk")
+	c.Select("INBOX", false)
+	crit := imap.NewSearchCriteria()
+	crit.Header.Add("Subject", "Gutschein")
+	ours, _ := c.UidSearch(crit)
+	set := new(imap.SeqSet)
+	set.AddNum(ours...)
+	if err := c.UidMove(set, "Junk"); err != nil {
+		// The memory server has no MOVE: copy, then delete.
+		c.UidCopy(set, "Junk")
+		c.UidStore(set, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil)
+		c.Expunge(nil)
+	}
+	c.Logout()
+	acc.Folders = []string{"INBOX", "Junk"}
+	acc.Junk = "Junk"
+	dir := t.TempDir()
+	st, _ := openStore(dir)
+	if _, err := syncAccount(acc, st, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	junk := st.All(func(m *Mail) bool { return m.Folder == "Junk" })
+	if len(junk) != 1 {
+		t.Fatalf("in the junk folder: %d", len(junk))
+	}
+	st.Update(junk[0].ID, func(m *Mail) { m.Marked = "ham" })
+	cfg := &configFile{path: filepath.Join(dir, "config.yaml")}
+	cfg.change(func(c *Config) error { c.Accounts = []Account{acc}; return nil })
+	conf, _ := cfg.read()
+	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0)}
+	if err := f.autoActions(conf); err != nil {
+		t.Fatal(err)
+	}
+	if n := liveCount(t, acc, "Junk"); n != 0 {
+		t.Errorf("junk folder: %d", n)
+	}
+	if n := liveCount(t, acc, "INBOX"); n != 2 { // ours and the server's own
+		t.Errorf("inbox: %d, want 2", n)
+	}
+}
