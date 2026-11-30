@@ -63,7 +63,11 @@ func serve(path string) error {
 	if meter, err = openMeter(cfgFile.dir()); err != nil {
 		return err
 	}
-	filter := &Filter{cfg: cfgFile, store: store, log: logger, wake: make(chan struct{}, 1)}
+	history, err := openHistory(cfgFile.dir())
+	if err != nil {
+		return err
+	}
+	filter := &Filter{cfg: cfgFile, store: store, history: history, log: logger, wake: make(chan struct{}, 1)}
 	srv := newServer(cfgFile, store, filter, logs)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

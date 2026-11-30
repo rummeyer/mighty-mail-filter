@@ -23,9 +23,10 @@ const maxCandidates = 1500
 
 // Filter is the work behind the page.
 type Filter struct {
-	cfg   *configFile
-	store *Store
-	log   *log.Logger
+	cfg     *configFile
+	store   *Store
+	history *History // every move made; nil keeps none
+	log     *log.Logger
 
 	mu      sync.Mutex
 	running bool
@@ -400,7 +401,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 	// Spam by someone's decision — the mail, its sender, a rule: always to the junk folder, of
 	// whatever age, whatever the settings. Only what the AI alone thinks waits for them.
 	taught := f.store.All(func(m *Mail) bool { return m.Marked == "spam" && !inJunk(cfg, m) })
-	if n, err := f.moveTo(cfg, taught, true); err != nil {
+	if n, err := f.moveTo(cfg, taught, true, whyTaughtSpam); err != nil {
 		errs = append(errs, err)
 	} else if n > 0 {
 		f.log.Printf("%d mail(s) of senders taught as spam moved to the junk folder", n)
@@ -408,7 +409,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 	// And the other way: wanted by someone's decision — the mail, its sender, a rule, one's own
 	// signed domain — out of the junk folder into the inbox, whatever put it there.
 	wanted := f.store.All(func(m *Mail) bool { return m.Marked == "ham" && inJunkFolder(cfg, m) })
-	if n, err := f.toInbox(cfg, wanted, nil); err != nil {
+	if n, err := f.toInbox(cfg, wanted, whyTaughtHam, nil); err != nil {
 		errs = append(errs, err)
 	} else if n > 0 {
 		f.log.Printf("%d mail(s) of senders taught as wanted moved to the inbox", n)
@@ -420,7 +421,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 		expired := f.store.All(func(m *Mail) bool {
 			return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) && !cfg.keeps(m) && tickCoupon(*m, m.Date.Before(cutoff), today)
 		})
-		if n, err := f.moveTo(cfg, expired, false); err != nil {
+		if n, err := f.moveTo(cfg, expired, false, whyCoupons); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.log.Printf("%d expired coupon(s) moved to the trash", n)
@@ -430,7 +431,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 		// Old automails: to the trash, the lists not left — subscribed is wanted.
 		cutoff := today.AddDate(0, -cfg.cleanupMonths(), 0)
 		old := f.store.All(func(m *Mail) bool { return cfg.isBulk(m) && m.Date.Before(cutoff) && !inJunk(cfg, m) })
-		if n, err := f.moveTo(cfg, old, false); err != nil {
+		if n, err := f.moveTo(cfg, old, false, whyAutomails); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.log.Printf("%d automail(s) older than %d months moved to the trash", n, cfg.cleanupMonths())
@@ -441,7 +442,7 @@ func (f *Filter) autoActions(cfg *Config) error {
 		// over years must not move hundreds unseen.
 		recent := today.AddDate(0, 0, -autoMoveDays)
 		spam := f.store.All(func(m *Mail) bool { return m.IsSpam() && m.Date.After(recent) })
-		if n, err := f.moveTo(cfg, spam, true); err != nil {
+		if n, err := f.moveTo(cfg, spam, true, whyAISpam); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.log.Printf("%d spam mail(s) moved to the junk folder", n)
@@ -470,12 +471,13 @@ func byPlace(mails []Mail) (map[place][]Mail, []place) {
 
 // moveTo moves mails to their account's trash, or junk folder: those there already stay. It
 // says how many it moved.
-func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool) (int, error) {
-	return f.moveToEach(cfg, mails, junk, nil)
+func (f *Filter) moveTo(cfg *Config, mails []Mail, junk bool, why string) (int, error) {
+	return f.moveToEach(cfg, mails, junk, why, nil)
 }
 
-// moveToEach moves as moveTo does, telling step how many each portion moved.
-func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)) (int, error) {
+// moveToEach moves as moveTo does, telling step how many each portion moved; each move is kept
+// in the history, with why.
+func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, why string, step func(int)) (int, error) {
 	groups, keys := byPlace(mails)
 	destinations := map[string]string{}
 	moved := 0
@@ -518,9 +520,17 @@ func (f *Filter) moveToEach(cfg *Config, mails []Mail, junk bool, step func(int)
 		// Flagged ones stay where they are: the server asked right before moving.
 		done, kept, err := moveUnflagged(a, k.folder, uids, dest, step)
 		var ids []string
+		var went []Mail
+		byID := map[string]Mail{}
+		for _, m := range groups[k] {
+			byID[m.ID] = m
+		}
 		for _, u := range done {
 			ids = append(ids, idOf[u])
+			went = append(went, byID[idOf[u]])
 		}
+		kind := map[bool]string{true: "junk", false: "trash"}[junk]
+		f.history.Note(a.Name, k.folder, dest, kind, why, went)
 		f.store.MovedAway(ids)
 		moved += len(ids)
 		if len(kept) > 0 {
@@ -662,7 +672,7 @@ func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsu
 	if leave {
 		u = f.unsubscribe(cfg, mails)
 	}
-	n, err := f.moveToEach(cfg, mails, false, step)
+	n, err := f.moveToEach(cfg, mails, false, whyDelete, step)
 	if n > 0 {
 		f.log.Printf("%d mail(s) moved to the trash", n)
 	}
@@ -707,7 +717,7 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 	}
 	if spam {
 		u := f.unsubscribe(cfg, mails)
-		n, err := f.moveToEach(cfg, mails, true, step)
+		n, err := f.moveToEach(cfg, mails, true, whySpam, step)
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
 		return len(mails), u, err
 	}
@@ -729,7 +739,7 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 			back = append(back, m)
 		}
 	}
-	if _, err := f.toInbox(cfg, back, step); err != nil {
+	if _, err := f.toInbox(cfg, back, whyHam, step); err != nil {
 		f.log.Printf("moving back to the inbox: %v", err)
 		return 0, Unsubscribed{}, err
 	}
@@ -739,7 +749,7 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 
 // toInbox moves mails to their account's inbox, one connection a folder, not one a mail. It
 // says how many it moved.
-func (f *Filter) toInbox(cfg *Config, mails []Mail, step func(int)) (int, error) {
+func (f *Filter) toInbox(cfg *Config, mails []Mail, why string, step func(int)) (int, error) {
 	groups, places := byPlace(mails)
 	moved := 0
 	for _, p := range places {
@@ -756,6 +766,7 @@ func (f *Filter) toInbox(cfg *Config, mails []Mail, step func(int)) (int, error)
 		if err := moveMailsEach(a, p.folder, uids, "INBOX", step); err != nil {
 			return moved, err
 		}
+		f.history.Note(a.Name, p.folder, "INBOX", "inbox", why, groups[p])
 		f.store.MovedAway(gone)
 		moved += len(gone)
 	}

@@ -109,6 +109,10 @@ func (s *server) routes() http.Handler {
 	api("GET /api/shipments", s.shipmentList)
 	api("GET /api/bulk", s.bulkList)
 	api("GET /api/junk", s.junkList)
+	api("GET /api/senders", s.senderList)
+	api("GET /api/big", s.bigList)
+	api("GET /api/history", s.historyList)
+	api("POST /api/history/undo", s.undo)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
