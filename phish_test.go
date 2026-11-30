@@ -13,14 +13,18 @@ func TestHeadOf(t *testing.T) {
 }
 
 func TestPhish(t *testing.T) {
-	j := Learned{Senders: map[string]string{"hostly": "ham", "friend@bank.example": "ham"}}.judge()
+	j := Learned{Senders: map[string]string{"hostly": "ham", "friend@bank.example": "ham", "@paypal.de": "ham"}}.judge()
 	cases := []struct {
 		name  string
 		m     Mail
 		faked bool
 	}{
 		{"DMARC failed", Mail{From: "Bank", FromAddr: "friend@bank.example", DMARC: "fail"}, true},
-		{"a domain named, another's address", Mail{From: "paypal.de Service", FromAddr: "info@paypa1-service.example"}, true},
+		{"a wanted domain named, another's address", Mail{From: "paypal.de Service", FromAddr: "info@paypa1-service.example"}, true},
+		{"a domain named not taught", Mail{From: "sylt-travel.de", FromAddr: "info@travel-agency.example"}, false},
+		{"a wanted domain named, signed by its own", Mail{From: "paypal.de via Pay", FromAddr: "x@pay.example", Signed: []string{"pay.example"}}, false},
+		{"a merchant named by a payment service", Mail{From: "shop.example", FromAddr: "noreply@pay.example", DMARC: "pass"}, false},
+		{"a person's name that looks like a domain", Mail{From: "j.doe", FromAddr: "s@office.example"}, false},
 		{"the domain named is its own", Mail{From: "Amazon.de", FromAddr: "shipment-tracking@amazon.de"}, false},
 		{"the same brand elsewhere", Mail{From: "eBay.de", FromAddr: "ebay@ebay.com"}, false},
 		{"a subdomain of the one named", Mail{From: "Booking.com", FromAddr: "noreply@mailer.booking.com"}, false},

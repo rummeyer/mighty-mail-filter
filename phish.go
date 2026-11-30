@@ -72,10 +72,13 @@ func authenticated(m Mail) bool {
 // phish says why a mail looks faked, or "" — as "kind|what|…" for the page to say in its
 // language:
 //   - the provider's DMARC check failed: the sender's own domain disowns it;
-//   - the sender's name names a domain of another brand than the address's: "paypal.de" written
-//     before an address at paypa1-service.example;
-//   - the name is one taught as always wanted, but the mail is neither signed by its domain nor
-//     passed DMARC, and its address has nothing of that name: "Hostly" from billing@x.example.
+//   - neither signed by its domain nor passed DMARC, it claims to be a sender trusted — taught as
+//     wanted, or one's own: its name names that domain ("hostly.example" before an address
+//     elsewhere), or is a name taught as wanted that its address has nothing of ("Hostly" from
+//     billing@x.example).
+//
+// A mail truly from its domain is never faked for its name: a payment service or a shop
+// platform sends in a merchant's name ("shop.example" by pay.example) signed as itself.
 func (j judge) phish(m Mail) string {
 	domain := domainOf(m.FromAddr)
 	if domain == "" {
@@ -85,17 +88,18 @@ func (j judge) phish(m Mail) string {
 	case "fail", "reject", "quarantine":
 		return "dmarc|" + domain
 	}
+	if authenticated(m) {
+		return ""
+	}
 	own := brand(domain)
 	name := strings.ToLower(m.From)
 	if name != strings.ToLower(m.FromAddr) {
 		for _, named := range reNamedDomain.FindAllString(name, -1) {
-			if b := brand(named); b != "" && b != own && !strings.Contains(domain, b) {
+			b := brand(named)
+			if b != "" && b != own && !strings.Contains(domain, b) && j.trusted(named) {
 				return "named|" + strings.ToLower(named) + "|" + domain
 			}
 		}
-	}
-	if authenticated(m) {
-		return ""
 	}
 	for _, r := range j.rules {
 		key := r[0]
@@ -107,6 +111,24 @@ func (j judge) phish(m Mail) string {
 		}
 	}
 	return ""
+}
+
+// trusted says whether a domain is one taught as wanted — by a rule, or by an address of it — or
+// one's own.
+func (j judge) trusted(domain string) bool {
+	base := vouchDomain("x@" + domain)
+	if base == "" {
+		return false
+	}
+	if j.own[base] || j.vouch[base] {
+		return true
+	}
+	for _, r := range j.rules {
+		if r[1] == "ham" && strings.HasPrefix(r[0], "@") && vouchDomain("x"+r[0]) == base {
+			return true
+		}
+	}
+	return false
 }
 
 // SetHead keeps what a mail's headers say, read for it after it was known, and judges it anew:

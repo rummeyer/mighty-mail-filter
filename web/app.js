@@ -245,6 +245,7 @@ foldGroups($('tab-bulk'));
 foldGroups($('settings'), { open: true }); // settings: open at first
 foldGroups($('tab-spam'), { open: true }); // spam and not spam: open at first
 foldGroups($('tab-learned'), { open: true }); // short lists: open at first
+foldGroups($('tab-cleanup'));
 
 function showTab() {
   // Coupons and parcels were tabs of their own: now in Automails.
@@ -262,7 +263,7 @@ function showTab() {
 let manyAccounts = false;
 function showPick() {
   const name = (location.hash || '#search').slice(1);
-  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'bulk'].includes(name);
+  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'bulk', 'cleanup'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -1115,6 +1116,110 @@ function shortList(ul, items) {
   });
   ul.append(el('li', 'more-row', more));
 }
+
+// ── Aufräumen: the loudest senders, the biggest mails, the history ──
+
+/** A size in bytes, short: 12,3 MB. */
+function size(bytes) {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} GB`;
+  if (bytes >= 1e6) return `${(bytes / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} MB`;
+  return `${Math.max(1, Math.round(bytes / 1e3)).toLocaleString(LOCALE)} KB`;
+}
+
+const picked = () => (account() ? `?account=${encodeURIComponent(account())}` : '');
+
+loaders.cleanup = async () => {
+  await Promise.all([loaders.loud(), loaders.big(), loaders.history()]);
+};
+
+loaders.loud = async () => {
+  try {
+    const { senders } = await api('GET', `/api/senders${picked()}`);
+    const rows = senders.map((s) => {
+      const who = s.name && s.name.toLowerCase() !== s.key.replace(/^@/, '') ? `${s.name} · ${s.key}` : s.key;
+      const facts = T(`${s.count.toLocaleString(LOCALE)} Mails · ${s.unread.toLocaleString(LOCALE)} ungelesen · ${size(s.bytes)} · zuletzt ${when(s.latest)}`,
+        `${s.count.toLocaleString(LOCALE)} mails · ${s.unread.toLocaleString(LOCALE)} unread · ${size(s.bytes)} · last ${when(s.latest)}`);
+      const clear = (leave) => async () => {
+        try {
+          const res = await act(() => runWork('/api/mails/delete', { ids: s.ids, keepLists: !leave }));
+          toast(T(`${res.moved} Mail(s) von ${who} im Papierkorb`, `${res.moved} mail(s) of ${who} in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
+        } catch (e) { toast(e.message, true); }
+      };
+      // Each after "Sicher?", as everywhere.
+      const sureButton = (label, cls, run) => button(label, cls, (b) => { if (sure(b)) run(); });
+      const buttons = [];
+      if (s.unsubscribe) buttons.push(sureButton(T('Abmelden & alle löschen', 'Unsubscribe & delete all'), '', clear(true)));
+      buttons.push(sureButton(T('Alle löschen', 'Delete all'), 'danger', clear(false)));
+      if (s.taught !== 'spam') {
+        buttons.push(sureButton(T('Immer Spam', 'Always spam'), 'danger', async () => {
+          try {
+            const res = await api('POST', '/api/learned/rule', { text: s.key, spam: true });
+            toast(T(`${s.key}: immer Spam — ${res.marked} Mail(s) markiert, sie kommen in den Spam-Ordner`, `${s.key}: always spam — ${res.marked} mail(s) marked, they go to the junk folder`));
+            loaders.loud();
+          } catch (e) { toast(e.message, true); }
+        }));
+      }
+      const taught = s.taught ? el('span', `tag ${s.taught === 'spam' ? 'spam' : 'coupon'}`, s.taught === 'spam' ? T('immer Spam', 'always spam') : T('immer erwünscht', 'always wanted')) : null;
+      return el('li', 'sender-row', el('span', 'count-big', s.count.toLocaleString(LOCALE)),
+        el('div', 'grow', el('div', 'who', who, taught ? ' ' : '', taught), el('div', 'note', facts)),
+        el('div', 'row-actions', ...buttons));
+    });
+    $('loud').replaceChildren(...rows);
+    if (rows.length === 0) $('loud').append(el('li', 'empty', T('Noch keine Mails gelesen.', 'No mail read yet.')));
+  } catch (e) { toast(e.message, true); }
+};
+
+const bigList = new MailList($('big-list'), $('big-actions'), [clearButton], { page: 20 });
+loaders.big = async () => {
+  try {
+    const { mails, total } = await api('GET', `/api/big${picked()}`);
+    $('big-total').textContent = T(`Alle gelesenen Mails zusammen: ${size(total)}.`, `All mail read together: ${size(total)}.`);
+    bigList.fill(mails.map((m) => ({ m, why: `${size(m.size)} · ${m.folder}` })), T('Noch keine Größen gelesen — sie kommen mit dem nächsten Abruf.', 'No sizes read yet — they come with the next fetch.'));
+  } catch (e) { toast(e.message, true); }
+};
+
+/** Why a move was made, in words. */
+function whyText(why) {
+  return {
+    'taught-spam': T('Absender als Spam gelernt', 'sender taught as spam'),
+    'taught-ham': T('Absender als erwünscht gelernt', 'sender taught as wanted'),
+    coupons: T('abgelaufene Gutscheine', 'expired coupons'),
+    automails: T('alte Automails', 'old automails'),
+    'ai-spam': T('von der KI als Spam erkannt', 'taken for spam by the AI'),
+    delete: T('gelöscht', 'deleted'),
+    spam: T('als Spam markiert', 'marked as spam'),
+    ham: T('als kein Spam markiert', 'marked as not spam'),
+  }[why] || why;
+}
+
+loaders.history = async () => {
+  try {
+    const { moves } = await api('GET', `/api/history${picked()}`);
+    const where = { trash: T('Papierkorb', 'trash'), junk: T('Spam-Ordner', 'junk folder'), inbox: T('Posteingang', 'inbox') };
+    const rows = moves.map((mv) => {
+      const what = T(`${mv.count.toLocaleString(LOCALE)} Mail(s) → ${where[mv.kind] || mv.to}`, `${mv.count.toLocaleString(LOCALE)} mail(s) → ${where[mv.kind] || mv.to}`);
+      const how = `${whyText(mv.why)} · ${mv.auto ? T('von selbst', 'on its own') : T('per Knopf', 'at a press')} · ${mv.account}/${mv.from}`;
+      const sample = mv.sample.map((m) => `${m.from}: ${m.subject || T('(kein Betreff)', '(no subject)')}`).join(' · ') + (mv.count > mv.sample.length ? T(` · und ${mv.count - mv.sample.length} weitere`, ` · and ${mv.count - mv.sample.length} more`) : '');
+      let side;
+      if (mv.undone) {
+        side = el('span', 'tag', mv.notFound ? T(`zurückgeholt: ${mv.back}, ${mv.notFound} nicht mehr da`, `brought back: ${mv.back}, ${mv.notFound} gone`) : T('zurückgeholt', 'brought back'));
+      } else {
+        side = button(T('Rückgängig', 'Undo'), '', async (b) => {
+          if (!sure(b)) return;
+          try {
+            const res = await act(() => runWork('/api/history/undo', { id: String(mv.id) }));
+            toast(res.notFound ? T(`${res.back} zurückgeholt, ${res.notFound} nicht mehr gefunden`, `${res.back} brought back, ${res.notFound} not found any more`) : T(`${res.back} Mail(s) zurückgeholt`, `${res.back} mail(s) brought back`), !!res.notFound);
+          } catch (e) { toast(e.message, true); }
+          loaders.history();
+        });
+      }
+      return el('li', mv.undone ? 'undone' : '', el('span', 'when', when(mv.at)),
+        el('div', 'grow', el('div', 'who', what), el('div', 'note', how), el('div', 'note sample', sample)), side);
+    });
+    shortList($('history'), rows);
+    if (rows.length === 0) $('history').append(el('li', 'empty', T('Noch nichts verschoben.', 'Nothing moved yet.')));
+  } catch (e) { toast(e.message, true); }
+};
 
 // ── Log ──
 

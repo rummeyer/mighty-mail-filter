@@ -376,3 +376,17 @@ body.working { overflow: hidden; }
 
 /* Too important to delete, as the AI read it: why on hovering. */
 .tag.keep { color: #2f855a; border-color: #2f855a; }
+
+/* Aufräumen: the loudest senders, each with its buttons; the history, each move with its undo. */
+ul.senders-loud li { align-items: center; }
+ul.senders-loud .count-big { flex: none; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+ul.rows li .who { overflow-wrap: anywhere; }
+ul.rows li .note { color: var(--muted); font-size: 12px; }
+ul.rows li .note.sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
+ul.history li { align-items: center; }
+ul.history li.undone { opacity: .6; }
+@media (max-width: 640px) {
+  ul.senders-loud li { flex-wrap: wrap; }
+  .row-actions { width: 100%; justify-content: flex-start; }
+}

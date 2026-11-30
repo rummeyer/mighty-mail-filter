@@ -213,7 +213,7 @@ func classifySystem(l Learned) string {
 	var b strings.Builder
 	b.WriteString(`You sort a person's incoming mail. For each mail decide:
 
-- spam: unsolicited bulk mail, phishing, scams, or advertising the person never asked for. Newsletters and shop mails the person evidently signed up for are not spam; phishing that imitates a bank, parcel service or shop is. Give the reason in a few words (spam_reason), else "". "Provider's checks" are what the receiving mail provider found: a failed DMARC, or a sender's name claiming a company its address does not belong to, is a strong sign of phishing; a mail signed by its sender's domain with DMARC passed is truly from that domain — though that alone does not make it wanted.
+- spam: unsolicited bulk mail, phishing, scams, or advertising the person never asked for. Newsletters and shop mails the person evidently signed up for are not spam; phishing that imitates a bank, parcel service or shop is. Give the reason in a few words (spam_reason), else "". "Provider's checks" are what the receiving mail provider found. Weigh them with what the mail says, do not go by them alone: a failed DMARC is a warning sign — but real companies' mail fails it too, misconfigured or forwarded; it is phishing when the mail also asks to log in, pay, confirm data or act urgently, or imitates a company its address does not belong to. A mail signed by its sender's domain with DMARC passed is truly from that domain — though that alone does not make it wanted.
 - category: one of ` + strings.Join(categories, ", ") + `.
 - shipment: what the mail tells of a parcel or letter on its way, else "":
   receipt — a proof of posting (Einlieferungsbeleg, Einlieferungsquittung, Posting receipt): the person sent something themselves;
