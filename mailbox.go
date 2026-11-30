@@ -241,7 +241,7 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	// Mails read before the list headers were: those read for them once, a few hundred at a time.
 	var unchecked []uint32
 	for _, m := range st.All(func(m *Mail) bool {
-		return m.Account == a.Name && m.Folder == folder && (!m.ListChecked || !m.ListedChecked || !m.AuthChecked)
+		return m.Account == a.Name && m.Folder == folder && (!m.ListChecked || !m.ListedChecked || !m.AuthChecked || !m.HeadChecked)
 	}) {
 		unchecked = append(unchecked, m.UID)
 	}
@@ -253,10 +253,12 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 		}
 		for _, uid := range chunk {
 			info := links[uid]
-			st.Update(mailID(a.Name, folder, status.UidValidity, uid), func(m *Mail) {
+			id := mailID(a.Name, folder, status.UidValidity, uid)
+			st.Update(id, func(m *Mail) {
 				m.Unsubscribe, m.ListChecked, m.Listed, m.ListedChecked = info.link, true, info.listed, true
 				m.Signed, m.AuthChecked = info.signed, true
 			})
+			st.SetHead(id, info.head, info.size)
 		}
 		if err := st.SaveSoon(); err != nil {
 			return gone, got, err
@@ -325,7 +327,7 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 	set := new(imap.SeqSet)
 	set.AddNum(uids...)
 	ch := make(chan *imap.Message, len(uids))
-	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchEnvelope, imap.FetchFlags, imap.FetchBodyStructure, listSection.FetchItem()}, ch); err != nil {
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchEnvelope, imap.FetchFlags, imap.FetchBodyStructure, imap.FetchRFC822Size, listSection.FetchItem()}, ch); err != nil {
 		return nil, err
 	}
 	byUID := map[uint32]*Mail{}
@@ -340,6 +342,8 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 		raw := listHeader(msg)
 		m.Unsubscribe, m.ListChecked, m.Listed, m.ListedChecked = oneClick(raw), true, listed(raw), true
 		m.Signed, m.AuthChecked = signedBy(raw), true
+		h := headOf(raw)
+		m.MessageID, m.SPF, m.DMARC, m.Size, m.HeadChecked = h.messageID, h.spf, h.dmarc, msg.Size, true
 		byUID[msg.Uid] = m
 		mails = append(mails, m)
 		if msg.BodyStructure != nil {

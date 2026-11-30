@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Faked senders found without the AI**: each mail's headers are read for what
+  the receiving provider found — SPF, DKIM, DMARC — and what the sender's name
+  claims. A failed DMARC check, a name naming another company's domain
+  (*paypal.de* before an address elsewhere), or a name taught as always wanted
+  coming unsigned from another domain: tagged *gefälscht?* with why, and listed
+  as spam until sorted. "Always wanted" never holds for such a mail — a fake
+  invoice of one's hosting provider is not let in by its name.
+- **The AI is shown the checks** and has the last word: a mail sorted before
+  its headers were read, found suspicious, is sorted again at the next
+  *Sortieren*.
+- Each mail's Message-ID and size are read too — for what comes next.
+
 ## [1.1.0] - 2026-11-29
 
 What is to be kept stays kept: flagged mail, bookings, licences, invoices —

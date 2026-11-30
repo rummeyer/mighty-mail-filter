@@ -305,6 +305,16 @@ const SHIPMENT = {
   delivered: ['zugestellt', 'delivered', 'coupon'],
   problem: ['Problem', 'problem', 'soon'],
 };
+/** Why a mail looks faked, as the server tells it ("kind|what|domain"), in words; "" if not. */
+function phishText(phish) {
+  if (!phish) return '';
+  const [kind, a, b] = phish.split('|');
+  if (kind === 'dmarc') return T(`Gefälscht? Die DMARC-Prüfung schlug fehl: nicht von ${a}.`, `Faked? The DMARC check failed: not from ${a}.`);
+  if (kind === 'named') return T(`Gefälscht? Der Name nennt ${a}, die Adresse ist bei ${b}.`, `Faked? The name says ${a}, the address is at ${b}.`);
+  if (kind === 'name') return T(`Gefälscht? Gibt sich als „${a}“ aus – als erwünscht gelernt –, kommt aber unsigniert von ${b}.`, `Faked? Claims to be “${a}” – taught as wanted – but comes unsigned from ${b}.`);
+  return '';
+}
+
 function shipmentTag(m) {
   const s = SHIPMENT[m.shipment];
   return s ? el('span', `tag ${s[2]}`, T(s[0], s[1])) : null;
@@ -529,7 +539,8 @@ class MailList {
       couponTag(m),
       shipmentTag(m),
       m.category && m.category !== 'spam' && m.category !== 'coupon' ? el('span', 'tag', m.category) : null,
-      m.unsubscribe ? el('span', 'tag', T('abmeldbar', 'can unsubscribe')) : null);
+      m.unsubscribe ? el('span', 'tag', T('abmeldbar', 'can unsubscribe')) : null,
+      m.phish ? el('span', 'tag phish', T('gefälscht?', 'faked?')) : null);
     // The flap opens the mail; a click anywhere else on the row ticks it, as its box does.
     const flap = el('button', 'flap');
     flap.type = 'button';
@@ -545,7 +556,7 @@ class MailList {
       box.dispatchEvent(new Event('change'));
     });
     const li = el('li', m.seen ? 'seen' : '', line);
-    const note = this.whys.get(m.id) || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
+    const note = this.whys.get(m.id) || phishText(m.phish) || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
     if (note) li.append(el('div', 'why', note));
     let open = null;
     flap.addEventListener('click', () => {

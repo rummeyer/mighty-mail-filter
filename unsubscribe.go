@@ -28,7 +28,7 @@ import (
 
 // listSection is the part of a mail read for it: the two headers only.
 var listSection = &imap.BodySectionName{
-	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id", "Authentication-Results"}},
+	BodyPartName: imap.BodyPartName{Specifier: imap.HeaderSpecifier, Fields: []string{"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id", "Authentication-Results", "Message-ID"}},
 	Peek:         true,
 }
 
@@ -66,6 +66,8 @@ type listInfo struct {
 	link   string
 	listed bool
 	signed []string
+	head   headInfo
+	size   uint32
 }
 
 // dkimPass finds "dkim=pass … header.d=domain" in a result.
@@ -86,6 +88,20 @@ func signedBy(raw []byte) []string {
 		}
 	}
 	return out
+}
+
+// headOf is what else the headers say: the Message-ID, and the provider's SPF and DMARC results.
+func headOf(raw []byte) headInfo {
+	msg, err := mail.ReadMessage(io.MultiReader(bytes.NewReader(raw), strings.NewReader("\r\n\r\n")))
+	if err != nil {
+		return headInfo{}
+	}
+	results := msg.Header.Get("Authentication-Results")
+	return headInfo{
+		messageID: strings.TrimSpace(msg.Header.Get("Message-ID")),
+		spf:       authResult(results, reSPF),
+		dmarc:     authResult(results, reDMARC),
+	}
 }
 
 // listHeader is the headers' text in a fetched message, if it has them.
@@ -109,12 +125,12 @@ func oneClicks(c *client.Client, uids []uint32) (map[uint32]listInfo, error) {
 	set := new(imap.SeqSet)
 	set.AddNum(uids...)
 	ch := make(chan *imap.Message, len(uids))
-	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, listSection.FetchItem()}, ch); err != nil {
+	if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchRFC822Size, listSection.FetchItem()}, ch); err != nil {
 		return nil, err
 	}
 	for msg := range ch {
 		raw := listHeader(msg)
-		out[msg.Uid] = listInfo{link: oneClick(raw), listed: listed(raw), signed: signedBy(raw)}
+		out[msg.Uid] = listInfo{link: oneClick(raw), listed: listed(raw), signed: signedBy(raw), head: headOf(raw), size: msg.Size}
 	}
 	return out, nil
 }

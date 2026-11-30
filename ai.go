@@ -129,6 +129,16 @@ func arrayOf(item map[string]any) map[string]any {
 	return map[string]any{"type": "array", "items": item}
 }
 
+// checksLine is what the receiving provider found of a mail's sender, and the filter's own check
+// of it, for the AI to weigh: "DKIM signed by shop.example, SPF pass, DMARC pass".
+func checksLine(m Mail) string {
+	parts := []string{"DKIM signed by " + orNone(strings.Join(m.Signed, ", ")), "SPF " + orNone(m.SPF), "DMARC " + orNone(m.DMARC)}
+	if m.Phish != "" {
+		parts = append(parts, "header check: may be faked ("+strings.ReplaceAll(m.Phish, "|", " ")+")")
+	}
+	return strings.Join(parts, ", ")
+}
+
 // mailBlock is a mail as the AI is shown it: marked as data, under a short number.
 // Sorting, the folder is left out: a mail in the junk folder is judged by what it is, not by
 // where a provider's filter put it — that may have been wrong.
@@ -139,6 +149,9 @@ func mailBlock(n int, m Mail, snippet int, folder bool) string {
 		fmt.Fprintf(&b, "Folder: %s/%s\n", m.Account, m.Folder)
 	}
 	fmt.Fprintf(&b, "Subject: %s\n", m.Subject)
+	if m.HeadChecked {
+		fmt.Fprintf(&b, "Provider's checks: %s\n", checksLine(m))
+	}
 	if m.Classified && folder {
 		fmt.Fprintf(&b, "Kind: %s", m.Category)
 		if m.IsSpam() {
@@ -200,7 +213,7 @@ func classifySystem(l Learned) string {
 	var b strings.Builder
 	b.WriteString(`You sort a person's incoming mail. For each mail decide:
 
-- spam: unsolicited bulk mail, phishing, scams, or advertising the person never asked for. Newsletters and shop mails the person evidently signed up for are not spam; phishing that imitates a bank, parcel service or shop is. Give the reason in a few words (spam_reason), else "".
+- spam: unsolicited bulk mail, phishing, scams, or advertising the person never asked for. Newsletters and shop mails the person evidently signed up for are not spam; phishing that imitates a bank, parcel service or shop is. Give the reason in a few words (spam_reason), else "". "Provider's checks" are what the receiving mail provider found: a failed DMARC, or a sender's name claiming a company its address does not belong to, is a strong sign of phishing; a mail signed by its sender's domain with DMARC passed is truly from that domain — though that alone does not make it wanted.
 - category: one of ` + strings.Join(categories, ", ") + `.
 - shipment: what the mail tells of a parcel or letter on its way, else "":
   receipt — a proof of posting (Einlieferungsbeleg, Einlieferungsquittung, Posting receipt): the person sent something themselves;

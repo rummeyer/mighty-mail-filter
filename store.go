@@ -58,6 +58,18 @@ type Mail struct {
 	// its Authentication-Results) — a sender that cannot be faked. AuthChecked once read for it.
 	Signed      []string `json:"signed,omitempty"`
 	AuthChecked bool     `json:"authChecked,omitempty"`
+	// From its headers too: its Message-ID — to find it again after a move, for undoing one —
+	// its size in bytes, and what its provider's SPF and DMARC checks said ("pass", "fail" …).
+	// HeadChecked once read for them.
+	MessageID   string `json:"messageId,omitempty"`
+	Size        uint32 `json:"size,omitempty"`
+	SPF         string `json:"spf,omitempty"`
+	DMARC       string `json:"dmarc,omitempty"`
+	HeadChecked bool   `json:"headChecked,omitempty"`
+	// Phish says why the mail looks faked — its sender not who it claims to be — or "": spam
+	// then, whatever the AI or a sender taught as wanted says, unless someone said otherwise.
+	// "dmarc|domain", "named|domain named|domain", "name|name taught|domain".
+	Phish string `json:"phish,omitempty"`
 
 	// A parcel's mail: its state as the AI read it ("receipt", "transit", "delivered" …), the
 	// tracking or order number tying the mails of one parcel together, carrier and what. ShipChecked
@@ -94,7 +106,8 @@ func (m *Mail) Expired(today time.Time) bool {
 	return today.After(day.AddDate(0, 0, 1).Add(-time.Nanosecond))
 }
 
-// IsSpam is spam as someone marked it, else as the AI saw it.
+// IsSpam is spam as someone marked it, else as the AI saw it — shown the provider's checks and
+// the header check — else, not yet sorted, as the header check took it: faked.
 func (m *Mail) IsSpam() bool {
 	switch m.Marked {
 	case "spam":
@@ -102,7 +115,7 @@ func (m *Mail) IsSpam() bool {
 	case "ham":
 		return false
 	}
-	return m.Spam
+	return m.Spam || (m.Phish != "" && !m.Classified)
 }
 
 // folderState is how far a folder was read: its UIDVALIDITY, and when.
@@ -438,6 +451,9 @@ func (s *Store) Add(mails []*Mail) {
 			keepSorting(m, c.Mail)
 			delete(s.carry, moveKey(*m))
 		}
+		if m.HeadChecked {
+			m.Phish = j.phish(*m)
+		}
 		if m.Marked == "" {
 			m.Marked = j.verdict(*m)
 		}
@@ -455,6 +471,7 @@ func (s *Store) ForgetRule(key string) (int, error) {
 		return 0, nil
 	}
 	delete(s.learned.Senders, key)
+	s.rephish()
 	n := 0
 	for _, m := range s.mails {
 		if matches(key, *m) && m.Marked == was {
@@ -805,17 +822,23 @@ func (l Learned) judge() judge {
 	return j
 }
 
+// A mail that looks faked (Phish) is never wanted by what was taught: its sender is not who it
+// claims to be, so "always wanted" for that sender does not hold for it — spam still does.
 func (j judge) verdict(m Mail) string {
-	if v := j.addrs[strings.ToLower(m.FromAddr)]; v != "" {
+	faked := m.Phish != ""
+	if v := j.addrs[strings.ToLower(m.FromAddr)]; v != "" && !(faked && v == "ham") {
 		return v
 	}
 	found := ""
 	for _, r := range j.rules {
+		if faked && r[1] == "ham" {
+			continue
+		}
 		if matches(r[0], m) && (found == "" || r[1] == "ham") {
 			found = r[1]
 		}
 	}
-	if found != "" {
+	if found != "" || faked {
 		return found
 	}
 	if j.ownSigned(m) {
@@ -879,9 +902,10 @@ func (s *Store) Rule(text string, spam bool) (int, error) {
 	}
 	mark := map[bool]string{true: "spam", false: "ham"}[spam]
 	s.learned.Senders[key] = mark
+	s.rephish()
 	n := 0
 	for _, mm := range s.mails {
-		if matches(key, *mm) && mm.Marked != mark {
+		if matches(key, *mm) && mm.Marked != mark && !(spam == false && mm.Phish != "") {
 			mm.Marked = mark
 			n++
 		}
