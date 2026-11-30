@@ -72,6 +72,7 @@ func serve(path string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go filter.Loop(ctx)
+	go filter.ReviewLoop(ctx)
 	httpSrv := &http.Server{Addr: cfg.Web.Listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

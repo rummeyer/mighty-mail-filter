@@ -98,6 +98,7 @@ Along the top: when mail was processed last and next, and **Jetzt verarbeiten** 
 | **KI** | *Sortieren & Verbrauch*: the month's spending of the budget, how many mails are not sorted yet, and *Sortieren* with what it will about cost — each mail looked at once: spam or not and why, its kind, a coupon and until when, a parcel and how far it got. *Chat*: a question in plain words; the AI narrows it down — mailboxes, folders, dates, sender, kind — then reads the mail left a batch at a time, the matches showing as found, each with why; asked to delete or mark, they come ticked. The same field takes questions about the filter itself — *Warum landen Mails von shop.example im Spam?*, answered from its own rules, marks and verdicts, nothing changed — and changes in words: a rule (*shop.example immer erlauben*, *die Spam-Regel für … entfernen*) or a folder on the mail server (*Ordner „Alt“ in den Posteingang verschieben und löschen*), each shown as a proposal with what it touches and done only after *Ausführen* and *Sicher?*; the inbox, trash and junk folder are never deleted, a folder with mail never as it is. Nothing happens before a button is pressed. |
 | **Spam** | *Posteingang*: what the AI takes for spam still in the inbox — one decision for the list: the ticked to the junk folder, the unticked marked as not spam (*3 in den Spam-Ordner, 0 kein Spam*). *Spam*: the junk folder, newest first, what the AI takes for no spam ticked and marked *KI: kein Spam* — or, where a sender taught says otherwise than the AI, *KI: Spam … — aber Absender als kein Spam gelernt*; *Als Spam erkannte* and *Als kein Spam erkannte* pick; *In den Posteingang* brings the ticked back; *Löschen* moves them to the trash, no unsubscribing. Learned is only what you tick or untick by hand; a tick here counts for every mail of the same domain. Both open at first. |
 | **Automails** | In all three lists a mail to be kept never comes ticked: a keep-word in its subject or text, *wichtig* from the AI with why on hovering, or flagged ⚑. *Gutscheine*: coupons by expiry, those running out first — ticked when expired, or without a date once older than the months set; one still valid never. *Sendungen*: parcel mails, ticked once older than the months set; proofs of posting never. *Weitere Automails*: newsletters, advertising, social networks, notifications, order steps — ticked once older than the months set; never a mail whose subject or text names an invoice, receipt, booking or licence (the words as set, any case), nor one the AI takes to be too important to delete (tagged *wichtig*). *Löschen* stays subscribed; *Abmelden & löschen* leaves the list. *Abgemeldet*: the lists left, the newest 200, and any that failed — *fehlgeschlagen* with a short why, the whole message on a tap. |
+| **Aufräumen** | *Lauteste Absender*: who sends the most where mail arrived — a company with all its addresses, one at a mail provider by its address — with how many, unread, how big, the last; one button for all of a sender's mails: *Abmelden & alle löschen*, *Alle löschen*, or *Immer Spam* as a rule. *Große Mails*: the biggest, not those in the trash, and what all mail read takes together; ticked and deleted as elsewhere. *Verlauf*: every move of the last 60 days — on its own or at a press, how many, where to, why, the first few — each with *Rückgängig*: the mails are found again where they went, by their Message-ID, and moved back; brought back, the filter does not take them away again. Nothing comes back from an emptied trash. |
 | **Gelernt** | *Absender*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten and *alle zeigen*; a click forgets one, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Absender hinzufügen*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Immer erwünscht* or *Immer Spam* — never one of your own domains, which need no rule. *Spam* and *Kein Spam*: example mails — the newest 40 of each, behind *mehr zeigen* — shown to the AI to judge similar ones from other senders the same way. |
 | **Protokoll** | What was done: mail read, sorted, moved, deleted, lists left, errors. |
 | **Einstellungen** | *Postfächer*: a card per mailbox — server, user, password, folders, trash and junk folder; *Verbinden* checks the login and lists the folders, and then shows *Papierkorb leeren* with the trash's count — after *Sicher?*, erased for good. *KI*: key, model, monthly budget, whether new mail is sorted on its own. *Verarbeitung*: the interval, *Alle Mails verarbeiten* or *Tage zurück*, spam moved on its own, newsletters left when deleted. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Zugang*: the password. Changes count after *Speichern*; leaving unsaved is warned about. |
@@ -131,6 +132,10 @@ At every run — every few minutes, at *Jetzt verarbeiten*, after *Speichern* �
 5. **Spam the AI alone found** — with *Spam von selbst verschieben* on, at most two weeks old; older waits on the Spam tab.
 6. **Coupons** expired, or old without a date — with *Abgelaufene & alte Gutscheine löschen* on.
 7. **Automails** older than the months set — with *Alte Automails löschen* on, still subscribed.
+
+**Faked senders** are told without the AI as each mail is read, from what the receiving provider found in its checks — SPF, DKIM, DMARC — and what the sender claims: a failed DMARC check, or a mail not truly from its domain that claims to be a sender you taught as wanted (its name, or a domain in its name). Such a mail is tagged *gefälscht?* with why and listed as spam; "always wanted" never holds for it. The AI is shown the checks when it sorts, and has the last word.
+
+**The weekly review**, if switched on: each mailbox gets a mail of its own week at the day and hour set — what came, what went to the junk folder and the trash (and how much of it on its own), what waits on the Spam tab, faked senders, the loudest senders, the biggest new mails, the AI's spending — in the page's look. It comes from an address of its own by its SMTP server (TLS, or STARTTLS — never without), tried once a week only: a password refused is not tried again and again. *Vorschau* shows it first, *Jetzt senden* sends it at once.
 
 Nothing to be kept goes in steps 6 and 7 — a keep-word, the AI's *wichtig* — and no mail flagged ⚑ is moved to the trash or the junk folder at all.
 
@@ -172,7 +177,7 @@ cp config.yaml.example config.yaml
 chmod 600 config.yaml
 ```
 
-It holds the mailbox passwords and the key: readable by its owner only; the page never gets them back. Beside it the filter keeps `mighty-mail-filter-index.json` (the mail known and how it was sorted), `mighty-mail-filter-learned.json` (senders, rules, example mails, lists left), `mighty-mail-filter-usage.json` and `mighty-mail-filter-sessions.json`.
+It holds the mailbox passwords and the key: readable by its owner only; the page never gets them back. Beside it the filter keeps `mighty-mail-filter-index.json` (the mail known and how it was sorted), `mighty-mail-filter-learned.json` (senders, rules, example mails, lists left), `mighty-mail-filter-history.json` (the moves of the last 60 days, to undo), `mighty-mail-filter-usage.json`, `mighty-mail-filter-report.json` and `mighty-mail-filter-sessions.json`.
 
 ### Full config reference
 
@@ -223,6 +228,17 @@ bulk:
 
 cleanup:
   months: 2                  # ticked — and deleted, where switched on — after this
+
+report:                      # the weekly review, to each mailbox's own address
+  enabled: false
+  from: filter@example.com   # the address it comes from
+  host: smtp.example.com     # its SMTP server
+  port: 465                  # 465 TLS, 587 STARTTLS
+  user: ""                   # if not the address
+  password: ""
+  weekday: 1                 # 0 Sunday … 6 Saturday
+  hour: 8
+  link: ""                   # the page's address, for the button in the mail
 ```
 
 `kinds` and `keep` are written only when changed from these; empty, the defaults apply.

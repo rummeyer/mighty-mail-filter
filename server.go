@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/mail"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -113,6 +114,8 @@ func (s *server) routes() http.Handler {
 	api("GET /api/big", s.bigList)
 	api("GET /api/history", s.historyList)
 	api("POST /api/history/undo", s.undo)
+	api("GET /api/report/preview", s.reportPreview)
+	api("POST /api/report/test", s.reportTest)
 	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
@@ -668,6 +671,22 @@ type settingsOut struct {
 	Budget      float64      `json:"budget"`
 	AutoSort    bool         `json:"autoSort"`
 	Cleanup     int          `json:"cleanup"`
+	Report      reportOut    `json:"report"`
+}
+
+// reportOut is the weekly review's settings as the page gets and sends them: its password only
+// as set or not — sent, only when given anew.
+type reportOut struct {
+	Enabled     bool   `json:"enabled"`
+	From        string `json:"from"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	User        string `json:"user"`
+	Password    string `json:"password,omitempty"`
+	HasPassword bool   `json:"hasPassword"`
+	Weekday     int    `json:"weekday"`
+	Hour        int    `json:"hour"`
+	Link        string `json:"link"`
 }
 
 type accountOut struct {
@@ -694,6 +713,8 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired, BulkAuto: cfg.Bulk.DeleteOld,
 		BulkKinds: cfg.bulkKinds(), BulkChoices: bulkChoices, KeepWords: cfg.keepWords(),
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.cleanupMonths(),
+		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.port(), User: cfg.Report.User,
+			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.weekday()), Hour: cfg.Report.hour(), Link: cfg.Report.Link},
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk})
@@ -720,6 +741,7 @@ type settingsIn struct {
 	Budget      *float64     `json:"budget"`
 	AutoSort    *bool        `json:"autoSort"`
 	Cleanup     *int         `json:"cleanup"`
+	Report      *reportOut   `json:"report"`
 }
 
 // putSettings saves the settings sent, checked; passwords and the key only when given anew.
@@ -785,6 +807,34 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.AutoSort != nil {
 			cfg.Anthropic.AutoSort = *in.AutoSort
+		}
+		if rp := in.Report; rp != nil {
+			from := strings.TrimSpace(rp.From)
+			if from != "" {
+				if a, err := mail.ParseAddress(from); err != nil || a.Address != from {
+					return errors.New(say(r, "Wochenrückblick: die Absender-Adresse ist keine Mail-Adresse", "Weekly review: the sender address is no mail address"))
+				}
+			}
+			if rp.Weekday < 0 || rp.Weekday > 6 || rp.Hour < 0 || rp.Hour > 23 || rp.Port < 0 || rp.Port > 65535 {
+				return errors.New(say(r, "Wochenrückblick: Tag, Uhrzeit oder Port stimmt nicht", "Weekly review: day, hour or port is wrong"))
+			}
+			if rp.Enabled && (from == "" || strings.TrimSpace(rp.Host) == "" || (rp.Password == "" && cfg.Report.Password == "")) {
+				return errors.New(say(r, "Wochenrückblick: Absender, SMTP-Server und Passwort fehlen", "Weekly review: sender, SMTP server and password are missing"))
+			}
+			if rp.Link != "" && !strings.HasPrefix(rp.Link, "http://") && !strings.HasPrefix(rp.Link, "https://") {
+				return errors.New(say(r, "Wochenrückblick: die Adresse der Seite beginnt mit http:// oder https://", "Weekly review: the page's address begins with http:// or https://"))
+			}
+			password := cfg.Report.Password
+			if rp.Password != "" {
+				password = rp.Password
+			}
+			day, hour := rp.Weekday, rp.Hour
+			port := rp.Port
+			if port == 465 {
+				port = 0
+			}
+			cfg.Report = ReportConfig{Enabled: rp.Enabled, From: from, Host: strings.TrimSpace(rp.Host), Port: port, User: strings.TrimSpace(rp.User),
+				Password: password, Weekday: &day, Hour: &hour, Link: strings.TrimSpace(rp.Link)}
 		}
 		cfg.Anthropic.Model = strings.TrimSpace(in.Model)
 		if cfg.Anthropic.Model == defaultModel {

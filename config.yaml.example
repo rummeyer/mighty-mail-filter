@@ -44,3 +44,12 @@ bulk: # automails: what machines send, read once
 
 cleanup:
   months: 2 # parcels, coupons and automails ticked — and deleted, where switched on — after this
+
+report: # the weekly review, each mailbox to its own address
+  enabled: false
+  from: filter@example.com # the address it comes from
+  host: smtp.example.com # its SMTP server
+  port: 465 # 465 TLS, 587 STARTTLS
+  password: ""
+  weekday: 1 # 0 Sunday … 6 Saturday
+  hour: 8

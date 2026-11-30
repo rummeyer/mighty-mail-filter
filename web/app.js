@@ -1137,8 +1137,9 @@ loaders.loud = async () => {
     const { senders } = await api('GET', `/api/senders${picked()}`);
     const rows = senders.map((s) => {
       const who = s.name && s.name.toLowerCase() !== s.key.replace(/^@/, '') ? `${s.name} · ${s.key}` : s.key;
-      const facts = T(`${s.count.toLocaleString(LOCALE)} Mails · ${s.unread.toLocaleString(LOCALE)} ungelesen · ${size(s.bytes)} · zuletzt ${when(s.latest)}`,
-        `${s.count.toLocaleString(LOCALE)} mails · ${s.unread.toLocaleString(LOCALE)} unread · ${size(s.bytes)} · last ${when(s.latest)}`);
+      const mails = T(s.count === 1 ? '1 Mail' : `${s.count.toLocaleString(LOCALE)} Mails`, s.count === 1 ? '1 mail' : `${s.count.toLocaleString(LOCALE)} mails`);
+      const facts = T(`${mails} · ${s.unread.toLocaleString(LOCALE)} ungelesen · ${size(s.bytes)} · zuletzt ${when(s.latest)}`,
+        `${mails} · ${s.unread.toLocaleString(LOCALE)} unread · ${size(s.bytes)} · last ${when(s.latest)}`);
       const clear = (leave) => async () => {
         try {
           const res = await act(() => runWork('/api/mails/delete', { ids: s.ids, keepLists: !leave }));
@@ -1149,9 +1150,9 @@ loaders.loud = async () => {
       const sureButton = (label, cls, run) => button(label, cls, (b) => { if (sure(b)) run(); });
       const buttons = [];
       if (s.unsubscribe) buttons.push(sureButton(T('Abmelden & alle löschen', 'Unsubscribe & delete all'), '', clear(true)));
-      buttons.push(sureButton(T('Alle löschen', 'Delete all'), 'danger', clear(false)));
+      buttons.push(sureButton(T('Alle löschen', 'Delete all'), '', clear(false)));
       if (s.taught !== 'spam') {
-        buttons.push(sureButton(T('Immer Spam', 'Always spam'), 'danger', async () => {
+        buttons.push(sureButton(T('Immer Spam', 'Always spam'), '', async () => {
           try {
             const res = await api('POST', '/api/learned/rule', { text: s.key, spam: true });
             toast(T(`${s.key}: immer Spam — ${res.marked} Mail(s) markiert, sie kommen in den Spam-Ordner`, `${s.key}: always spam — ${res.marked} mail(s) marked, they go to the junk folder`));
@@ -1400,6 +1401,22 @@ loaders.settings = async () => {
   $('budget').value = settings.budget;
   $('cleanup').value = settings.cleanup;
   $('auto-sort').checked = settings.autoSort;
+  const rp = settings.report;
+  $('report-on').checked = rp.enabled;
+  $('report-from').value = rp.from;
+  $('report-host').value = rp.host;
+  $('report-port').value = rp.port;
+  $('report-user').value = rp.user;
+  $('report-password').value = '';
+  $('report-password').placeholder = rp.hasPassword ? T('gespeichert', 'saved') : '';
+  const days = T(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+  $('report-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === rp.weekday })));
+  $('report-hour').value = rp.hour;
+  $('report-link').value = rp.link;
+  const to = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user)).map((a) => `${a.name}: ${a.user}`);
+  $('report-note').textContent = to.length
+    ? T(`Geht an jedes Postfach mit seiner eigenen Woche — ${to.join(' · ')}.`, `Goes to each mailbox with its own week — ${to.join(' · ')}.`)
+    : T('Kein Postfach hat eine Mail-Adresse als Benutzer: der Rückblick geht an niemanden.', 'No mailbox has a mail address as its user: the review goes to no one.');
   $('web-password').value = '';
   $('access-note').textContent = settings.hasPassword
     ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort.', 'The page answers the home network only and always asks for the password.')
@@ -1412,6 +1429,24 @@ $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mai
 $('account-add').addEventListener('click', () => { $('accounts').append(accountCard()); unsaved(); });
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());
+// The review as it would go now, of the mailbox picked (or the first), in a tab of its own.
+$('report-preview').addEventListener('click', () => {
+  window.open(`/api/report/preview${picked()}`, '_blank', 'noopener');
+});
+// Sent at once with the settings saved — not those typed but not saved yet.
+$('report-test').addEventListener('click', async () => {
+  const b = $('report-test');
+  if (!sure(b)) return;
+  b.disabled = true;
+  try {
+    const res = await api('POST', '/api/report/test');
+    toast(T(`Wochenrückblick an ${res.sent} Postfach/Postfächer geschickt`, `Weekly review sent to ${res.sent} mailbox(es)`));
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    b.disabled = false;
+  }
+});
 $('save-settings').addEventListener('click', async () => {
   if (!sure($('save-settings'))) return;
   const body = {
@@ -1431,6 +1466,17 @@ $('save-settings').addEventListener('click', async () => {
     budget: Number($('budget').value) || 0,
     cleanup: Number($('cleanup').value) || 0,
     autoSort: $('auto-sort').checked,
+    report: {
+      enabled: $('report-on').checked,
+      from: $('report-from').value.trim(),
+      host: $('report-host').value.trim(),
+      port: Number($('report-port').value) || 465,
+      user: $('report-user').value.trim(),
+      password: $('report-password').value,
+      weekday: Number($('report-day').value),
+      hour: Number($('report-hour').value) || 0,
+      link: $('report-link').value.trim(),
+    },
   };
   try {
     await api('PUT', '/api/settings', body);
