@@ -134,6 +134,13 @@ func (s *server) routes() http.Handler {
 	admin("POST /api/accounts/empty-trash", s.emptyTrash)
 	admin("POST /api/accounts/trash", s.trashCount)
 	admin("GET /api/log", s.logLines)
+	admin("DELETE /api/log", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.logs.Clear(); err != nil {
+			fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		reply(w, map[string]bool{"ok": true})
+	})
 	api("GET /api/mails/view", s.viewMail)
 	return secure(homeOnly(mux))
 }

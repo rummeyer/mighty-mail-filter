@@ -312,3 +312,25 @@ func TestLoginKept(t *testing.T) {
 		t.Errorf("who set it: %d", w.Code)
 	}
 }
+
+// The log outlasts a restart, and Löschen empties it, on disk too.
+func TestLogKept(t *testing.T) {
+	path := t.TempDir() + "/mighty-mail-filter.log"
+	l := openLog(path, 3)
+	for _, line := range []string{"one", "two", "three", "four"} {
+		l.Write([]byte(line + "\n"))
+	}
+	again := openLog(path, 3)
+	if got := strings.Join(again.Lines(), ","); got != "two,three,four" {
+		t.Errorf("after a restart: %s", got)
+	}
+	for i := 0; i < 10; i++ {
+		again.Write([]byte("more\n"))
+	}
+	if data, _ := os.ReadFile(path); strings.Count(string(data), "\n") > 6 {
+		t.Errorf("the file not cut back: %d lines", strings.Count(string(data), "\n"))
+	}
+	if err := again.Clear(); err != nil || len(again.Lines()) != 0 || len(openLog(path, 3).Lines()) != 0 {
+		t.Errorf("cleared: %v %v", err, again.Lines())
+	}
+}

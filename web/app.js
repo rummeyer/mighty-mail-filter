@@ -1271,8 +1271,18 @@ loaders.log = async () => {
     const { lines } = await api('GET', '/api/log');
     $('log').textContent = lines.join('\n') || T('(noch leer)', '(empty so far)');
     $('log').scrollTop = $('log').scrollHeight;
+    $('clear-log').disabled = lines.length === 0;
+    $('log-note').textContent = lines.length ? T(`${lines.length} Zeilen, die letzten 500 bleiben`, `${lines.length} lines, the last 500 kept`) : '';
   } catch (e) { toast(e.message, true); }
 };
+// Empties the log, on disk too — after "Sicher?".
+$('clear-log').addEventListener('click', async () => {
+  if (!sure($('clear-log'))) return;
+  try {
+    await api('DELETE', '/api/log');
+    loaders.log();
+  } catch (e) { toast(e.message, true); }
+});
 $('sync-now').addEventListener('click', async () => {
   try {
     await api('POST', '/api/sync');
