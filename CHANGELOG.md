@@ -6,11 +6,23 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Added
+
+- **Two-factor authentication**, as in feed-my-accounting: *Set up 2FA* per user
+  under *Settings › Users* — a QR code for an authenticator app, confirmed with
+  its first code. Logging in, the code is asked after the password; the browser
+  is then trusted for 30 days. Removed or set up anew, those browsers are asked
+  again.
+
 ### Changed
 
 - The junk folder's picks are just *Spam* and *No spam*.
 - The weekly review's *Preview* and *Send now* have a mailbox pick of their own,
-  beside them: the preview shows it, *Send now* sends to it alone.
+  beside them: the preview shows it, *Send now* sends to it alone. The note
+  beneath the fields is short: *Sent on its own to:* the addresses ticked.
+- In the settings the weekly review comes right after the mailboxes.
 
 ### Fixed
 

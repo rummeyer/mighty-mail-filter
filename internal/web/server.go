@@ -50,6 +50,9 @@ type server struct {
 	// sessions are the logins, by their token's SHA-256: until when. Kept on disk too, so that a
 	// restart logs nobody out; the file holds no token that would let one in.
 	sessions map[string]session
+	// trusted are the browsers that gave a user's authenticator code, by the token's SHA-256.
+	trusted  map[string]session
+	totp     totpState
 	failures map[string]*failure
 }
 
@@ -61,6 +64,7 @@ type failure struct {
 func NewServer(cfg *config.ConfigFile, index *store.Store, flt *filter.Filter, logs *ringLog) *server {
 	s := &server{cfg: cfg, store: index, filter: flt, logs: logs, failures: map[string]*failure{}}
 	s.sessions = readSessions(s.sessionsPath())
+	s.trusted = readSessions(s.trustedPath())
 	if s.sessions == nil {
 		s.sessions = map[string]session{}
 	}
@@ -139,6 +143,9 @@ func (s *server) Routes() http.Handler {
 	admin("POST /api/accounts/empty-trash", s.emptyTrash)
 	admin("POST /api/accounts/trash", s.trashCount)
 	admin("GET /api/log", s.logLines)
+	admin("POST /api/totp/setup", s.totpSetup)
+	admin("POST /api/totp/confirm", s.totpConfirm)
+	admin("POST /api/totp/remove", s.totpRemove)
 	admin("DELETE /api/log", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.logs.Clear(); err != nil {
 			fail(w, http.StatusInternalServerError, err)
@@ -297,6 +304,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name     string `json:"name"`
 		Password string `json:"password"`
+		Code     string `json:"code"` // the authenticator's, if the user has one
 	}
 	if !read(w, r, &in) {
 		return
@@ -323,6 +331,29 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		s.filter.Log.Printf("login failed from %s", ip)
 		fail(w, http.StatusUnauthorized, errors.New(say(r, "Passwort falsch", "wrong password")))
 		return
+	}
+	// With an authenticator, its code — unless this browser gave one within trustedFor. Asked
+	// for, without one: the password was right, the page shows the field.
+	if u.TOTP != "" && !s.trustedBrowser(r, u.Name) {
+		askCode := func(msg string) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": msg, "code": true})
+		}
+		if strings.TrimSpace(in.Code) == "" {
+			askCode(say(r, "Code aus der Authenticator-App eingeben", "enter the code from the authenticator app"))
+			return
+		}
+		if !s.totp.check(u.Name, u.TOTP, in.Code) {
+			s.failed(ip)
+			s.filter.Log.Printf("login failed from %s: wrong code", ip)
+			askCode(say(r, "Code falsch", "wrong code"))
+			return
+		}
+		if err := s.trust(w, r, u.Name); err != nil {
+			fail(w, http.StatusInternalServerError, err)
+			return
+		}
 	}
 	s.mu.Lock()
 	delete(s.failures, ip)

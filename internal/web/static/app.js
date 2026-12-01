@@ -1569,8 +1569,59 @@ function userRow(u = { name: '', was: '', admin: false, account: '', hasPassword
   const showMailbox = () => { mailbox.classList.toggle('unused', adminBox.checked); mailbox.disabled = adminBox.checked; };
   adminBox.addEventListener('change', showMailbox);
   showMailbox();
-  const li = el('li', 'user-row', name, pass, admin, mailbox,
-    removeX(T('Benutzer entfernen', 'Remove user'), () => { li.remove(); unsaved(); }));
+  // The second factor: set up by its QR code, scanned with the user's phone, confirmed with a
+  // first code; removed after "Sicher?". Only for a user saved: the server knows them then.
+  let hasTOTP = !!u.hasTOTP;
+  const setup = el('div', 'totp-setup');
+  setup.hidden = true;
+  const totp = button('', 'slim', async (b) => {
+    if (!u.was) { toast(T('Erst speichern, dann 2FA einrichten', 'Save first, then set up 2FA'), true); return; }
+    if (hasTOTP) {
+      if (!sure(b)) return;
+      try {
+        await api('POST', '/api/totp/remove', { name: u.was });
+        hasTOTP = false;
+        showTOTP();
+        toast(T(`2FA für ${u.was} entfernt`, `2FA removed for ${u.was}`));
+      } catch (e) { toast(e.message, true); }
+      return;
+    }
+    try {
+      const res = await api('POST', '/api/totp/setup', { name: u.was });
+      const code = el('input', 'login-code');
+      code.inputMode = 'numeric';
+      code.maxLength = 7;
+      code.placeholder = '123456';
+      code.setAttribute('aria-label', 'Code');
+      const qr = el('img', 'totp-qr');
+      qr.src = res.qr;
+      qr.alt = T('QR-Code für die Authenticator-App', 'QR code for the authenticator app');
+      const confirm = button(T('Bestätigen', 'Confirm'), 'strong', async () => {
+        try {
+          await api('POST', '/api/totp/confirm', { name: u.was, code: code.value });
+          hasTOTP = true;
+          setup.hidden = true;
+          showTOTP();
+          toast(T(`2FA für ${u.was} eingerichtet`, `2FA set up for ${u.was}`));
+        } catch (e) { toast(e.message, true); code.select(); }
+      });
+      const cancel = button(T('Abbrechen', 'Cancel'), '', () => { setup.hidden = true; });
+      setup.replaceChildren(qr, el('div', 'totp-steps',
+        el('p', 'note', T('Mit der Authenticator-App des Benutzers (Google Authenticator o. ä.) scannen — oder den Schlüssel eintippen:', "Scan with the user's authenticator app (Google Authenticator or the like) — or type the key:")),
+        el('code', 'totp-secret', res.secret),
+        el('p', 'note', T('Dann den 6-stelligen Code der App eingeben:', "Then enter the app's 6-digit code:")),
+        code, el('div', 'actions', confirm, cancel)));
+      setup.hidden = false;
+      code.focus();
+    } catch (e) { toast(e.message, true); }
+  });
+  const showTOTP = () => {
+    totp.textContent = hasTOTP ? T('2FA entfernen', 'Remove 2FA') : T('2FA einrichten', 'Set up 2FA');
+    totp.title = hasTOTP ? T('Die Anmeldung fragt nach dem Code der App', 'Logging in asks for the app\'s code') : '';
+  };
+  showTOTP();
+  const li = el('li', 'user-row', name, pass, admin, mailbox, totp,
+    removeX(T('Benutzer entfernen', 'Remove user'), () => { li.remove(); unsaved(); }), setup);
   li.user = () => ({ name: name.value.trim(), was: u.was || '', admin: adminBox.checked, account: adminBox.checked ? '' : mailbox.value, password: pass.value });
   return li;
 }

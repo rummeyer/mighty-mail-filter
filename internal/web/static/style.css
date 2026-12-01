@@ -413,7 +413,7 @@ ul.history li.undone { opacity: .6; }
 .sort-run[hidden] { display: none; }
 .sort-run .progress { flex: 1; margin-top: 0; }
 /* A user's row: name, password, admin, mailbox, remove — on one line where there is room. */
-ul.users li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 13em) 6.5em minmax(0, 11em) 1.5em; align-items: center; gap: 12px; }
+ul.users li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12em) 6.5em minmax(0, 10em) 10.5em 1.5em; align-items: center; gap: 12px; }
 ul.users li input:not([type=checkbox]), ul.users li select { width: 100%; min-width: 0; }
 ul.users li select.unused { visibility: hidden; } /* an admin's row keeps its columns */
 @media (max-width: 640px) { ul.users li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } ul.users li select.unused { display: none; } }
@@ -424,3 +424,22 @@ ul.users li select.unused { visibility: hidden; } /* an admin's row keeps its co
 /* An × asked about: a blinking "?" in its place. */
 button.link.row-x.asking { font-size: 16px; font-weight: 700; animation: blink 0.8s steps(1) infinite; } /* the ? as big as the × */
 .actions select { width: auto; max-width: 100%; }
+/* The weekly review's note: room above it, apart from the fields. */
+#report-note { margin-top: 22px; }
+/* A pick beside buttons as tall as they are. */
+.actions select { align-self: stretch; }
+/* The login's two steps: name and password, then the authenticator's code. */
+.login-step { display: grid; gap: 14px; }
+.login-step[hidden] { display: none; }
+.login-hint { margin: 0; line-height: 1.5; font-size: 13px; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.login-code { font-family: var(--mono); font-size: 1.4em; letter-spacing: 4px; text-align: center; }
+.login-back { font-size: .85em; color: var(--muted); }
+/* A user's 2FA: a slim button in the row, and beneath it, while set up, the QR code. */
+ul.users li button.slim { padding: 6px 8px; font-size: 10px; min-width: 0; white-space: nowrap; }
+ul.users li .totp-setup { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 8px 0 4px; }
+ul.users li .totp-setup[hidden] { display: none; }
+.totp-qr { width: 180px; height: 180px; image-rendering: pixelated; border: 1px solid var(--rule); background: #fff; }
+.totp-steps { display: grid; gap: 8px; max-width: 26em; }
+.totp-steps .note { margin: 0; }
+.totp-secret { font-family: var(--mono); font-size: 13px; word-break: break-all; user-select: all; }
+.login-back { justify-self: start; }

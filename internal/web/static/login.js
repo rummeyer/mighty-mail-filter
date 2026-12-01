@@ -1,6 +1,7 @@
 'use strict';
 
-// The login: who, and their password. Without users, or logged in already, on to the page.
+// The login: who, and their password — and, with an authenticator set up, its code, once the
+// server asks for it. Without users, or logged in already, on to the page.
 const $ = (id) => document.getElementById(id);
 const LANG = document.documentElement.dataset.lang === 'en' ? 'en' : 'de';
 if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
@@ -21,13 +22,25 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
   $('password').focus();
 })();
 
+// codeStep shows the screen for the code, or back the one for name and password. The name and
+// password stay as typed: sent again with the code.
+function codeStep(on) {
+  $('step-password').hidden = on;
+  $('step-code').hidden = !on;
+  $('code').required = on;
+  $('code').value = '';
+  $('error').hidden = true;
+  (on ? $('code') : $('password')).focus();
+}
+$('back').addEventListener('click', (e) => { e.preventDefault(); codeStep(false); });
+
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('error').hidden = true;
   const res = await fetch('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Lang': LANG },
-    body: JSON.stringify({ name: $('name').value, password: $('password').value }),
+    body: JSON.stringify({ name: $('name').value, password: $('password').value, code: $('code').value }),
   });
   if (res.ok) {
     try { localStorage.setItem('mmf-user', $('name').value); } catch { /* not kept then */ }
@@ -35,7 +48,12 @@ $('login').addEventListener('submit', async (e) => {
     return;
   }
   const data = await res.json().catch(() => ({}));
+  // The password was right; the authenticator's code is asked for, on the next screen.
+  if (data.code && $('step-code').hidden) {
+    codeStep(true);
+    return;
+  }
   $('error').textContent = data.error || `HTTP ${res.status}`;
   $('error').hidden = false;
-  $('password').select();
+  (data.code ? $('code') : $('password')).select();
 });

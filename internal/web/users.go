@@ -137,12 +137,13 @@ type userOut struct {
 	Account     string `json:"account"`
 	Password    string `json:"password,omitempty"`
 	HasPassword bool   `json:"hasPassword"`
+	HasTOTP     bool   `json:"hasTOTP"` // an authenticator set up: never its secret
 }
 
 func usersOut(cfg *config.Config) []userOut {
 	out := []userOut{}
 	for _, u := range cfg.Users {
-		out = append(out, userOut{Name: u.Name, Was: u.Name, Admin: u.Admin, Account: u.Account, HasPassword: u.Password != ""})
+		out = append(out, userOut{Name: u.Name, Was: u.Name, Admin: u.Admin, Account: u.Account, HasPassword: u.Password != "", HasTOTP: u.TOTP != ""})
 	}
 	return out
 }
@@ -169,6 +170,9 @@ func setUsers(r *http.Request, cfg *config.Config, in []userOut) (usersChange, e
 			nu.Account = ""
 		}
 		prev, had := old[u.Was]
+		if had {
+			nu.TOTP = prev.TOTP // the authenticator stays with the user, renamed or not
+		}
 		switch {
 		case u.Password != "":
 			if len(u.Password) < 10 {

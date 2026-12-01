@@ -20,8 +20,17 @@
     </header>
     <form id="login" class="login-form">
       <h2><span lang="de">Anmelden</span><span lang="en">Login</span></h2>
-      <label id="name-label" hidden><span lang="de">Benutzer</span><span lang="en">User</span><select id="name" autocomplete="username"></select></label>
-      <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="password" autocomplete="current-password" required></label>
+      <!-- First who and the password; then, with an authenticator and no browser trusted, its
+           code on a screen of its own. -->
+      <div id="step-password" class="login-step">
+        <label id="name-label" hidden><span lang="de">Benutzer</span><span lang="en">User</span><select id="name" autocomplete="username"></select></label>
+        <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="password" autocomplete="current-password" required></label>
+      </div>
+      <div id="step-code" class="login-step" hidden>
+        <p class="login-hint"><span lang="de">Bitte den 6-stelligen Code aus der Authenticator-App eingeben. Dieser Browser fragt danach 30 Tage nicht mehr.</span><span lang="en">Please enter the 6-digit code from the authenticator app. This browser won't ask again for 30 days.</span></p>
+        <label><span lang="de">Code</span><span lang="en">Code</span><input id="code" class="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"></label>
+        <a href="#" id="back" class="login-back"><span lang="de">← Zurück</span><span lang="en">← Back</span></a>
+      </div>
       <p id="error" class="error" hidden></p>
       <div class="actions"><button type="submit" class="strong"><span lang="de">Anmelden</span><span lang="en">Login</span></button></div>
     </form>

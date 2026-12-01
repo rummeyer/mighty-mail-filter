@@ -18,6 +18,9 @@ type User struct {
 	Admin    bool   `yaml:"admin,omitempty"`
 	// Account is the mailbox one not an admin works with.
 	Account string `yaml:"account,omitempty"`
+	// TOTP is the secret of the user's authenticator app, base32: set, its code is asked after
+	// the password. Set up and removed on its own, never sent to the page.
+	TOTP string `yaml:"totp,omitempty"`
 }
 
 // legacyAdmin is the name the one page password of before becomes, as a user.

@@ -88,7 +88,7 @@ mighty-mail-filter --config config.yaml     # http://<host>:8596
 </p>
 
 <p align="center">
-  <img src="docs/cleanup.png" alt="The Clean up tab: the loudest senders, each with how many mails, unread, how big and the last, and Delete all and Always spam; beneath, the biggest mails — weekend photos of 18.7 MB, travel documents, an invoice — with Delete attachments and Delete" width="760">
+  <img src="docs/cleanup.png" alt="The Clean up tab: the loudest senders, each with how many mails, unread, how big and the last, and Delete all; beneath, the biggest mails — weekend photos of 18.7 MB, travel documents, an invoice — with Delete attachments and Delete" width="760">
 </p>
 
 <p align="center">
@@ -112,7 +112,7 @@ Along the top: when mail was processed last and next, and **▶ Process** to run
 | **Clean up** | *Loudest senders*: who sends the most where mail arrived — a company with all its addresses, one at a mail provider by its address — with how many, unread, how big, the last; one button for all of a sender's mails: *Delete all* — no unsubscribing and no rule here: neither should be decided without seeing the mails. *Big mails*: the biggest, not those in the trash, and what all mail read takes together; ticked and deleted as elsewhere, or *Delete attachments*: each written anew without its attachments — a line in place of each, saying what it was — the one with them to the trash, so *Undo* in the history brings it back until the trash is emptied. Text, HTML and headers stay as they were; signed or encrypted mails, and flagged ones, are left alone. |
 | **History** | Every move of the last 60 days — on its own or at a press, how many, where to, why, the first few — each with *Undo*: the mails are found again where they went, by their Message-ID, and moved back; brought back, the filter does not take them away again. Nothing comes back from an emptied trash. Everyone sees it — one not an admin, of their mailbox. |
 | **Log** | What was done: mail read, sorted, moved, deleted, lists left, errors — the last 500 lines, kept in `mighty-mail-filter.log` through a restart; *Delete* at the bottom empties it. |
-| **Settings** | *Mailboxes*: one mailbox at a time, picked in a list, with *+ Add* and *Delete* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Connect* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Empty trash* with the trash's count — after *Sure?*, erased for good. *AI provider*: Anthropic, OpenAI, OpenRouter or Hugging Face, each with a key of its own, the model (suggested per provider, any typed), the monthly budget, *Process new mails by AI*. *Processing*: the interval, *Process all mail* or *Days back*, *Move spam to the junk folder automatically*, *Unsubscribe newsletters marked as spam*. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Weekly review*: on or off, the address it comes from and its SMTP server, the day and hour, the page's address — the footer's link, and a button when set; *Preview* and *Send now*. *Users*: name, password, admin or not, and the mailbox of one who is not. Changes count after *Save*; leaving unsaved is warned about. |
+| **Settings** | In this order: mailboxes, weekly review, AI provider, processing, automails, users. *Mailboxes*: one mailbox at a time, picked in a list, with *+ Add* and *Delete* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Connect* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Empty trash* with the trash's count — after *Sure?*, erased for good. *AI provider*: Anthropic, OpenAI, OpenRouter or Hugging Face, each with a key of its own, the model (suggested per provider, any typed), the monthly budget, *Process new mails by AI*. *Processing*: the interval, *Process all mail* or *Days back*, *Move spam to the junk folder automatically*, *Unsubscribe newsletters marked as spam*. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Weekly review*: on or off, the address it comes from and its SMTP server, the day and hour, the page's address — the footer's link, and a button when set; *Preview* and *Send now* for the mailbox picked beside them. *Users*: name, password, admin or not, the mailbox of one who is not, and *Set up 2FA*: a QR code for the user's authenticator app, confirmed with its first code. Changes count after *Save*; leaving unsaved is warned about. |
 
 ### Running it as a service
 
@@ -130,7 +130,7 @@ The page holds the keys to your mailboxes, so it answers **the home network only
 
 ### Logging in
 
-Without users the page lets you straight in. Add them under *Settings › Users* — a name and a password of their own each — and it always asks for both from then on; the first must be an admin. **Admins** see and do everything. **Everyone else** sees only *Spam*, *Automails*, *Clean up* and *History*, of the one mailbox picked for them in their row: no mailbox pick, no rules for every mailbox, no settings — the server holds them to it, whatever a page asks for. A new password ends that user's other logins; a user removed is logged out. A login is kept 30 days per browser, its hash on disk (`mighty-mail-filter-sessions.json`), so a restart logs no one out. Five failed tries lock the address out for 15 minutes, doubling. Forgotten? On the machine: `--set-password` sets the first admin's. The one page password of before becomes an admin named *Admin*, its logins kept.
+Without users the page lets you straight in. Add them under *Settings › Users* — a name and a password of their own each — and it always asks for both from then on; the first must be an admin. **Admins** see and do everything. **Everyone else** sees only *Spam*, *Automails*, *Clean up* and *History*, of the one mailbox picked for them in their row: no mailbox pick, no rules for every mailbox, no settings — the server holds them to it, whatever a page asks for. A new password ends that user's other logins; a user removed is logged out. **Two-factor authentication**, as in feed-my-accounting: a user with an authenticator app set up (Google Authenticator or any other for TOTP, RFC 6238) gives its 6-digit code after the password; the browser is then trusted for 30 days and asked for the password only — a cookie of its own, sent with the login only. Set up anew or removed, the browsers trusted before are asked again. A login is kept 30 days per browser, its hash on disk (`mighty-mail-filter-sessions.json`), so a restart logs no one out. Five failed tries lock the address out for 15 minutes, doubling. Forgotten? On the machine: `--set-password` sets the first admin's. The one page password of before becomes an admin named *Admin*, its logins kept.
 
 ## What happens on its own
 
@@ -192,7 +192,7 @@ cp config.yaml.example config.yaml
 chmod 600 config.yaml
 ```
 
-It holds the mailbox passwords and the key: readable by its owner only; the page never gets them back. Beside it the filter keeps `mighty-mail-filter-index.json` (the mail known and how it was sorted), `mighty-mail-filter-learned.json` (senders, rules, example mails, lists left), `mighty-mail-filter-history.json` (the moves of the last 60 days, to undo), `mighty-mail-filter-usage.json`, `mighty-mail-filter-report.json` and `mighty-mail-filter-sessions.json`.
+It holds the mailbox passwords and the key: readable by its owner only; the page never gets them back. Beside it the filter keeps `mighty-mail-filter-index.json` (the mail known and how it was sorted), `mighty-mail-filter-learned.json` (senders, rules, example mails, lists left), `mighty-mail-filter-history.json` (the moves of the last 60 days, to undo), `mighty-mail-filter-usage.json`, `mighty-mail-filter-report.json`, `mighty-mail-filter-sessions.json`, `mighty-mail-filter-trusted.json` (the browsers trusted for 2FA) and `mighty-mail-filter.log`.
 
 ### Full config reference
 
@@ -207,6 +207,7 @@ users:                       # who logs in; none: no login, the home network onl
   - name: J. Doe
     password: ""
     account: Work            # not an admin: Spam, Automails, Clean up, History of this mailbox only
+    totp: ""                 # the authenticator's secret, set up on the page — never by hand
 
 anthropic:                    # the AI, whichever provider
   provider: anthropic        # or openai, openrouter, huggingface
@@ -275,6 +276,7 @@ report:                      # the weekly review, to each mailbox's own address
 - **Mails shown** run no script, send no form and load nothing from the internet; *Load pictures* lets one mail's pictures in, still no script.
 - **Unsubscribing** goes to the internet only, never into the home network: a POST as RFC 8058 has it, once per sender, redirects not followed. A mail offering only a link to open, or a mail to send, is left alone — answering spam tells the sender the address is read.
 - **Users** not admins see their own mailbox only — held to it by the server, not by the page.
+- **A second factor** per user, by an authenticator app; a code counts once.
 - **The login** is a cookie the page's scripts cannot read, sent by the browser from the page's own pages only (SameSite strict); the page loads only its own scripts and cannot be framed.
 
 ## Project structure
