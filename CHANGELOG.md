@@ -6,6 +6,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- In the settings the users come right after the weekly review.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

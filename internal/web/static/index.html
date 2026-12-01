@@ -192,6 +192,12 @@
           <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>
 
+        <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>
+        <p class="muted"><span lang="de">Jeder meldet sich mit Namen und eigenem Passwort an. Admins sehen alles; alle anderen nur Spam, Automails, Aufräumen und Verlauf ihres Postfachs.</span><span lang="en">Everyone logs in with a name and a password of their own. Admins see everything; everyone else only Spam, Automails, Clean up and History of their mailbox.</span></p>
+        <ul id="users" class="rows users"></ul>
+        <div class="actions"><button type="button" id="user-add"><span lang="de">+ Hinzufügen</span><span lang="en">+ Add</span></button></div>
+        <p class="note" id="access-note"></p>
+
         <h2><span lang="de">KI-Provider</span><span lang="en">AI provider</span></h2>
         <div class="grid">
           <label><span lang="de">Provider</span><span lang="en">Provider</span><select id="provider"></select></label>
@@ -223,12 +229,6 @@
           </fieldset>
           <label class="wide"><span lang="de">Nie löschen, wenn Betreff oder Text enthält</span><span lang="en">Never delete if the subject or text has</span><textarea id="keep-words" rows="5"></textarea></label>
         </div>
-
-        <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>
-        <p class="muted"><span lang="de">Jeder meldet sich mit Namen und eigenem Passwort an. Admins sehen alles; alle anderen nur Spam, Automails, Aufräumen und Verlauf ihres Postfachs.</span><span lang="en">Everyone logs in with a name and a password of their own. Admins see everything; everyone else only Spam, Automails, Clean up and History of their mailbox.</span></p>
-        <ul id="users" class="rows users"></ul>
-        <div class="actions"><button type="button" id="user-add"><span lang="de">+ Hinzufügen</span><span lang="en">+ Add</span></button></div>
-        <p class="note" id="access-note"></p>
 
         <div class="savebar"><span class="note" id="save-note"></span><button type="button" id="discard-settings" hidden><span lang="de">Verwerfen</span><span lang="en">Discard</span></button><button type="button" id="save-settings" class="strong"><span lang="de">Speichern</span><span lang="en">Save</span></button></div>
       </form>
