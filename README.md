@@ -76,31 +76,30 @@ mighty-mail-filter --config config.yaml     # http://<host>:8596
 ```
 
 <p align="center">
-  <img src="docs/ki.png" alt="The KI tab with made-up mail: 28 mails, all sorted; this month's spending, 0.84 of 10 dollars with Haiku; the question Werbe-Newsletter löschen, and the newsletters found and ticked, each with why, with Kein Spam, Spam and Löschen beneath" width="760">
+  <img src="docs/ki.png" alt="The AI tab with made-up mail: 28 mails, all sorted; this month's spending, 0.84 of 10 dollars with Haiku; the question Delete advertising newsletters, and five newsletters found and ticked, each with why, with Not spam, Spam and Delete beneath" width="760">
 </p>
 
 <p align="center">
-  <img src="docs/spam.png" alt="The Spam tab: under Posteingang the mails the AI takes for spam — a fake parcel notice, a fake overdue invoice tagged gefälscht?, a lottery win, an investment scam — ticked, with 4 in den Spam-Ordner, 0 kein Spam; under Spam the junk folder, a newsletter and a bank mail ticked as no spam, a casino and a pharmacy left as spam" width="760">
+  <img src="docs/spam.png" alt="The Spam tab: under Inbox the mails the AI takes for spam — a fake parcel notice, a fake overdue invoice tagged faked?, a lottery win, an investment scam — ticked, with 4 to the junk folder, 0 not spam; under Junk the junk folder, a newsletter and a bank mail ticked as not spam, a casino and a pharmacy left as spam" width="760">
 </p>
 
 <p align="center">
-  <img src="docs/automails.png" alt="The Automails tab: Gutscheine with an expired coffee voucher ticked and valid ones not; Sendungen with a delivered parcel ticked, a proof of posting and a parcel to pick up not; Weitere Automails with old newsletters, marketplace notifications and order steps ticked, and Abmelden & löschen beside Löschen" width="760">
+  <img src="docs/automails.png" alt="The Automails tab: Coupons with an expired coffee voucher ticked and valid ones not; Parcels with a delivered parcel ticked, a proof of posting and a parcel to pick up not; More automails with old newsletters, marketplace notifications and order steps ticked, and Unsubscribe and delete beside Delete" width="760">
 </p>
 
 <p align="center">
-  <img src="docs/cleanup.png" alt="The Aufräumen tab: the loudest senders, each with how many mails, unread, how big and the last, and Alle löschen and Immer Spam; beneath, the biggest mails — holiday photos of 18.7 MB, travel documents, an invoice — with Anhänge löschen and Löschen" width="760">
+  <img src="docs/cleanup.png" alt="The Clean up tab: the loudest senders, each with how many mails, unread, how big and the last, and Delete all and Always spam; beneath, the biggest mails — weekend photos of 18.7 MB, travel documents, an invoice — with Delete attachments and Delete" width="760">
 </p>
 
 <p align="center">
-  <img src="docs/history.png" alt="The Verlauf tab: the moves of the last days — spam the AI found to the junk folder, old automails to the trash (brought back), a bank mail back to the inbox, an expired coupon, a faked sender — each with how many, why, by itself or at a press, and Rückgängig" width="500">
-  <img src="docs/mobile.png" alt="The Spam tab on a phone" width="250">
+  <img src="docs/history.png" alt="The History tab: the moves of the last days — spam the AI found to the junk folder, old automails to the trash (brought back), a bank mail back to the inbox, an expired coupon, a faked sender — each with how many, why, on its own or at a press, and Undo" width="760">
 </p>
 
 <p align="center">
-  <img src="docs/learned.png" alt="The Gelernt tab: senders taught as spam and as not spam, your own domains, a field to add an address, domain or name as always wanted or always spam, and the example mails" width="760">
+  <img src="docs/learned.png" alt="The Learned tab: senders taught as spam and as not spam, your own domains, a field to add an address, domain or name as always wanted or always spam, and the example mails" width="760">
 </p>
 
-<p align="center"><sub>Screenshots with made-up mail, senders and shops. The page speaks German or English — the browser's language at first, then <i>DE | EN</i> at the top right; dark mode follows the system, or the switch beside it. <a href="docs/settings.png">Settings</a>.</sub></p>
+<p align="center"><sub>Screenshots with made-up mail, senders and shops, the page in English. It speaks German or English — the browser's language at first, then <i>DE | EN</i> at the top right; dark mode follows the system, or the switch beside it. <a href="docs/settings.png">Settings</a>.</sub></p>
 
 Along the top: when mail was processed last and next, and **▶ Process** to run everything now — while it runs, **■ Stop** stops it between mailboxes and before the AI's next portion (also beside the progress bar on the KI tab); what is done stays done. Each tab is made of groups that fold on their title; the number beside a tab or a group is what waits there. A mail is ticked by its box or anywhere on its row; the arrow opens it whole — HTML as written, nothing run, nothing loaded from the internet until *Load pictures*. Under each list: *All*, *None* and the list's own pre-selection — whichever the ticks are now shown pressed, so you see at a glance what comes ticked. Every list shows ten rows, ten more at each *show more*; picks and buttons count for all of it. A list's own pick that would tick all or none is not shown. While the page is open, its lists follow the mailbox on their own: a look every 15 seconds, the tab in view read anew when something it shows changed — not while you have changed ticks and not pressed a button, an action runs or a mail is open. The groups stay folded as you left them, remembered in the browser. Every button that acts asks *Sure?* first, red and blinking; then a dialog with a progress bar holds the greyed-out page until everything is moved and the lists are read anew — thousands of mails a portion at a time, the page never half true.
 
@@ -111,7 +110,7 @@ Along the top: when mail was processed last and next, and **▶ Process** to run
 | **Automails** | In all three lists a mail to be kept never comes ticked: a keep-word in its subject or text, *important* from the AI with why on hovering, or flagged ⚑. *Coupons*: coupons by expiry, those running out first — ticked when expired, or without a date once older than the months set; one still valid never. *Parcels*: parcel mails, ticked once older than the months set; proofs of posting never. *More automails*: newsletters, advertising, social networks, notifications, order steps — ticked once older than the months set; never a mail whose subject or text names an invoice, receipt, booking or licence (the words as set, any case), nor one the AI takes to be too important to delete (tagged *important*). *Delete* stays subscribed; *Unsubscribe & delete*, in every list as soon as a mail ticked can be left in one click, leaves the list. *Unsubscribed*: the lists left, the newest 200, and any that failed — *failed* with a short why, the whole message on a tap. |
 | **Clean up** | *Loudest senders*: who sends the most where mail arrived — a company with all its addresses, one at a mail provider by its address — with how many, unread, how big, the last; one button for all of a sender's mails: *Delete all*, or *Always spam* as a rule (no unsubscribing here: which lists it would leave cannot be seen from a sender's row). *Big mails*: the biggest, not those in the trash, and what all mail read takes together; ticked and deleted as elsewhere, or *Delete attachments*: each written anew without its attachments — a line in place of each, saying what it was — the one with them to the trash, so *Undo* in the history brings it back until the trash is emptied. Text, HTML and headers stay as they were; signed or encrypted mails, and flagged ones, are left alone. |
 | **History** | Every move of the last 60 days — on its own or at a press, how many, where to, why, the first few — each with *Undo*: the mails are found again where they went, by their Message-ID, and moved back; brought back, the filter does not take them away again. Nothing comes back from an emptied trash. Everyone sees it — one not an admin, of their mailbox. |
-| **Learned** | *Senders*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten at a time; a click forgets one, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Add a sender*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Always wanted* or *Always spam* — never one of your own domains, which need no rule. *Spam* and *Not spam*: example mails — the newest 40 of each, ten at a time — shown to the AI to judge similar ones from other senders the same way. |
+| **Learned** | *Senders*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten at a time; a click turns its ✗ or ✓ into a blinking ?, a second one forgets it, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Add a sender*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Always wanted* or *Always spam* — never one of your own domains, which need no rule. *Spam* and *Not spam*: example mails — the newest 40 of each, ten at a time — shown to the AI to judge similar ones from other senders the same way. |
 | **Log** | What was done: mail read, sorted, moved, deleted, lists left, errors — the last 500 lines, kept in `mighty-mail-filter.log` through a restart; *Delete* at the bottom empties it. |
 | **Settings** | *Mailboxes*: one mailbox at a time, picked in a list, with *+ Add* and *Delete* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Connect* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Empty trash* with the trash's count — after *Sure?*, erased for good. *AI*: key, model, monthly budget, *Process new mails by AI*. *Processing*: the interval, *Process all mail* or *Days back*, *Move spam to the junk folder automatically*, *Unsubscribe newsletters marked as spam*. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Weekly review*: on or off, the address it comes from and its SMTP server, the day and hour, the page's address — the footer's link, and a button when set; *Preview* and *Send now*. *Users*: name, password, admin or not, and the mailbox of one who is not. Changes count after *Save*; leaving unsaved is warned about. |
 
@@ -205,7 +204,7 @@ users:                       # who logs in; none: no login, the home network onl
     admin: true              # sees and does everything
   - name: J. Doe
     password: ""
-    account: Arbeit          # not an admin: Spam, Automails, Aufräumen, Verlauf of this mailbox only
+    account: Work            # not an admin: Spam, Automails, Clean up, History of this mailbox only
 
 anthropic:
   api_key: ""                # or ANTHROPIC_API_KEY
@@ -214,7 +213,7 @@ anthropic:
   auto_sort: false           # sort new mail at every run
 
 accounts:
-  - name: Privat
+  - name: Home
     host: imap.mail.me.com
     port: 993
     user: someone@example.com
@@ -287,7 +286,7 @@ mighty-mail-filter/
 ├── filter.go                # the schedule, what runs on its own, the search
 ├── unsubscribe.go           # leaving mailing lists in one click (RFC 8058)
 ├── phish.go                 # faked senders, from the provider's checks and the sender's name
-├── cleanup.go               # the Aufräumen tab: loudest senders, biggest mails
+├── cleanup.go               # the Clean up tab: loudest senders, biggest mails
 ├── history.go               # the moves of 60 days, and undoing them
 ├── strip.go                 # attachments taken out, the mail written anew
 ├── report.go                # the weekly review by mail
