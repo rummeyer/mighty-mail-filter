@@ -76,7 +76,7 @@ func TestReviewMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	subject, _ := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
-	if subject != "Wochenrückblick 23.11. – 29.11.2026 · Privat" || msg.Header.Get("To") != "<me@example.com>" || !strings.Contains(msg.Header.Get("From"), "filter@example.com") {
+	if subject != "Wochenrückblick 23.11.2026 – 30.11.2026 · Privat" || msg.Header.Get("To") != "<me@example.com>" || !strings.Contains(msg.Header.Get("From"), "filter@example.com") {
 		t.Errorf("headers: %q %v", subject, msg.Header)
 	}
 	_, params, _ := mime.ParseMediaType(msg.Header.Get("Content-Type"))
