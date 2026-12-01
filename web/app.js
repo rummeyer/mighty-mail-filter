@@ -1372,7 +1372,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       .catch(() => { /* the folder may not be there; then no button */ });
   };
   const buttons = el('div', 'card-actions span', load, empty);
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, review, picks, status, buttons);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons);
   card.append(grid);
   // The bar's list follows the name as it is typed.
   name.input.addEventListener('input', () => accountBar());
