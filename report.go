@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/smtp"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -39,6 +40,24 @@ type ReportConfig struct {
 	Weekday  *int   `yaml:"weekday,omitempty"` // 0 Sunday … 6 Saturday; Monday by default
 	Hour     *int   `yaml:"hour,omitempty"`    // 0–23; 8 by default
 	Link     string `yaml:"link,omitempty"`    // the page's address, for the button in the mail
+}
+
+// home is the page's address as the home network reaches it: the one set for the review, else
+// this machine's name in .local and the port it listens on — http://raspberrypi.local:8596.
+func home(cfg *Config) string {
+	if cfg.Report.Link != "" {
+		return cfg.Report.Link
+	}
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		return ""
+	}
+	host = strings.Split(host, ".")[0]
+	port := "8596"
+	if _, p, err := net.SplitHostPort(cfg.Web.Listen); err == nil && p != "" {
+		port = p
+	}
+	return "http://" + host + ".local:" + port
 }
 
 func (r ReportConfig) port() int {
@@ -98,12 +117,13 @@ type Week struct {
 	Spent     float64
 	Budget    float64
 	Link      string
+	Home      string // the page's address for the footer: Link, else this machine's on the home network
 }
 
 // week gathers a mailbox's week up to until: from the mail known and the history of moves.
 func week(cfg *Config, st *Store, h *History, acc Account, until time.Time) Week {
 	from := until.AddDate(0, 0, -7)
-	w := Week{Account: acc.Name, To: acc.User, From: from, Until: until, Budget: cfg.budget(), Link: cfg.Report.Link}
+	w := Week{Account: acc.Name, To: acc.User, From: from, Until: until, Budget: cfg.budget(), Link: cfg.Report.Link, Home: home(cfg)}
 	w.Spent, _ = meter.Spent()
 	in := func(t time.Time) bool { return !t.Before(from) && t.Before(until) }
 	mine := st.All(func(m *Mail) bool { return m.Account == acc.Name })
@@ -215,7 +235,7 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 
 <tr><td style="padding:18px 28px 0;color:#6e6e6e;font-size:12px;">KI diesen Monat: {{money .Spent}} $ von {{money .Budget}} $.</td></tr>
 {{if .Link}}<tr><td style="padding:18px 28px 0;" align="center"><a href="{{.Link}}" style="display:inline-block;padding:8px 18px;border:1px solid #2e2e2e;color:#1a1a1a;text-decoration:none;letter-spacing:1px;">Zur Seite</a></td></tr>{{end}}
-<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">mighty-mail-filter · jeden {{.Weekday}} für das Postfach {{.To}}</td></tr>
+<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">{{if .Home}}<a href="{{.Home}}" style="color:#a0a0a0;">mighty-mail-filter</a>{{else}}mighty-mail-filter{{end}} · jeden {{.Weekday}} für das Postfach {{.To}}</td></tr>
 </table>
 </td></tr></table>
 </body></html>

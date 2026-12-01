@@ -171,3 +171,14 @@ func TestReviewTicked(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// The footer links the page: the address set, else this machine's on the home network.
+func TestHomeLink(t *testing.T) {
+	if got := home(&Config{Report: ReportConfig{Link: "http://pi.local:8596"}}); got != "http://pi.local:8596" {
+		t.Errorf("set: %q", got)
+	}
+	got := home(&Config{Web: WebConfig{Listen: ":9000"}})
+	if !strings.HasPrefix(got, "http://") || !strings.HasSuffix(got, ".local:9000") {
+		t.Errorf("own: %q", got)
+	}
+}
