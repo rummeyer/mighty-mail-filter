@@ -1521,7 +1521,7 @@ function userRow(u = { name: '', was: '', admin: false, account: '', hasPassword
   showMailbox();
   const li = el('li', 'user-row', name, pass, admin, mailbox,
     removeX(T('Benutzer entfernen', 'Remove user'), () => { li.remove(); unsaved(); }));
-  li.value = () => ({ name: name.value.trim(), was: u.was || '', admin: adminBox.checked, account: adminBox.checked ? '' : mailbox.value, password: pass.value });
+  li.user = () => ({ name: name.value.trim(), was: u.was || '', admin: adminBox.checked, account: adminBox.checked ? '' : mailbox.value, password: pass.value });
   return li;
 }
 $('user-add').addEventListener('click', () => {
@@ -1624,7 +1624,7 @@ $('report-test').addEventListener('click', async () => {
 $('save-settings').addEventListener('click', async () => {
   if (!sure($('save-settings'))) return;
   const body = {
-    users: [...$('users').children].map((li) => li.value()),
+    users: [...$('users').children].map((li) => li.user()),
     apiKey: $('api-key').value.trim(),
     model: $('model').value,
     accounts: [...$('accounts').children].map((card) => card.value()),
