@@ -233,7 +233,10 @@ ul.rows li .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 ul.rows li .tag { flex: none; max-width: 40%; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.4; }
 
 .account { border: 1px dotted var(--rule); padding: 12px 14px; margin-top: 12px; position: relative; }
-.account .remove { position: absolute; top: 6px; right: 6px; }
+.account-bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.account-bar select { flex: 1; min-width: 0; }
+.account-bar button { white-space: nowrap; }
+.account[hidden] { display: none; }
 .folder-picks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
 
 .console { border: 1px solid var(--panel-edge); background: var(--cell); padding: 12px 14px; margin: 0; max-height: 560px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.45; }

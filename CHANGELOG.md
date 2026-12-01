@@ -30,6 +30,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   or encrypted mails and flagged ones are left as they are.
 - **Every list shows ten**, ten more at each *weitere anzeigen* — mails,
   senders taught, examples, the lists left, the history.
+- **The mailboxes in the settings one at a time**: picked in a list, with
+  *+ Hinzufügen* and *Löschen* beside it, as in Appliance Monitor's settings.
 - **How full the mailbox is**: *Verbinden* in the settings says how much of
   the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's

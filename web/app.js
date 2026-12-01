@@ -1367,8 +1367,9 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   };
   const buttons = el('div', 'card-actions span', load, empty);
   const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, picks, status, buttons);
-  card.append(removeX(T('Postfach entfernen', 'Remove mailbox'), () => { card.remove(); unsaved(); }), grid);
-  card.querySelector('.row-x').classList.add('remove');
+  card.append(grid);
+  // The bar's list follows the name as it is typed.
+  name.input.addEventListener('input', () => accountBar());
   return card;
 }
 
@@ -1396,6 +1397,9 @@ loaders.settings = async () => {
     settings = await api('GET', '/api/settings');
   } catch (e) { toast(e.message, true); return; }
   $('accounts').replaceChildren(...settings.accounts.map((a) => accountCard(a)));
+  // The one shown: the one picked before, else the one picked above the tabs, else the first.
+  const cards = [...$('accounts').children];
+  showAccount(cards.find((c) => c.value().was === shownAccount) || cards.find((c) => c.value().was === account()) || cards[0]);
   $('api-key').value = '';
   $('api-key').placeholder = settings.hasKey ? T('gespeichert', 'saved') : 'sk-ant-…';
   $('key-note').textContent = settings.keyFromEnv ? T('Der Key kommt aus ANTHROPIC_API_KEY.', 'The key comes from ANTHROPIC_API_KEY.')
@@ -1454,7 +1458,50 @@ loaders.settings = async () => {
 };
 
 $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mail').checked; $('days-label').classList.toggle('off', $('all-mail').checked); });
-$('account-add').addEventListener('click', () => { $('accounts').append(accountCard()); unsaved(); });
+// ── The mailboxes: one at a time, picked in a list, as in the settings of Appliance Monitor ──
+
+let shownCard = null;
+let shownAccount = ''; // its name as saved, to show it again once the settings are read anew
+
+/** Shows one mailbox's card, the others hidden but kept: saving takes them all. */
+function showAccount(card) {
+  shownCard = card || null;
+  shownAccount = card ? card.value().was : '';
+  for (const c of $('accounts').children) c.hidden = c !== shownCard;
+  accountBar();
+}
+
+/** The list of the mailboxes, "+ Hinzufügen" and "Löschen". */
+function accountBar() {
+  const cards = [...$('accounts').children];
+  const list = el('select');
+  list.setAttribute('aria-label', T('Postfach', 'Mailbox'));
+  for (const [i, c] of cards.entries()) {
+    const o = el('option', '', c.value().name || T('(ohne Namen)', '(no name)'));
+    o.value = String(i);
+    o.selected = c === shownCard;
+    list.append(o);
+  }
+  list.addEventListener('change', () => showAccount(cards[Number(list.value)]));
+  const add = button(T('+ Hinzufügen', '+ Add'), '', () => {
+    const card = accountCard();
+    $('accounts').append(card);
+    unsaved();
+    showAccount(card);
+    card.querySelector('input')?.focus();
+  });
+  const remove = button(T('Löschen', 'Delete'), 'danger', (b) => {
+    if (!sure(b) || !shownCard) return;
+    const i = cards.indexOf(shownCard);
+    shownCard.remove();
+    unsaved();
+    const left = [...$('accounts').children];
+    showAccount(left[Math.min(i, left.length - 1)]);
+  });
+  remove.disabled = !shownCard;
+  if (shownCard) remove.title = T(`${shownCard.value().name || 'Dieses Postfach'} entfernen — wirksam nach „Speichern“`, `Remove ${shownCard.value().name || 'this mailbox'} — done once saved`);
+  $('account-bar').replaceChildren(...(cards.length ? [list] : [el('span', 'note grow', T('Noch kein Postfach.', 'No mailbox yet.'))]), add, remove);
+}
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());
 // The review as it would go now, of the mailbox picked (or the first), in a tab of its own.
