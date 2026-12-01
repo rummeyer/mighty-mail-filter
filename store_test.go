@@ -358,3 +358,33 @@ func TestFingerprint(t *testing.T) {
 		t.Error("not changed with a mark")
 	}
 }
+
+// A mailbox renamed keeps its mails, sorted as they were: read again, none is new.
+func TestRenameKeepsSorting(t *testing.T) {
+	acc := imapServer(t, couponMail)
+	acc.Name, acc.Folders = "old@example.com", []string{"INBOX"}
+	st, _ := openStore(t.TempDir())
+	if _, err := syncAccount(acc, st, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	all := st.All(func(*Mail) bool { return true })
+	for _, m := range all {
+		st.Update(m.ID, func(mm *Mail) { mm.Classified, mm.Category = true, "shopping" })
+	}
+	st.Rename("old@example.com", "Privat")
+	acc.Name = "Privat"
+	n, err := syncAccount(acc, st, time.Time{})
+	if err != nil || n != 0 {
+		t.Fatalf("read again: %d new, %v", n, err)
+	}
+	st.Forget(map[string]bool{folderKey("Privat", "INBOX"): true})
+	again := st.All(func(*Mail) bool { return true })
+	if len(again) != len(all) {
+		t.Fatalf("%d mails, want %d", len(again), len(all))
+	}
+	for _, m := range again {
+		if m.Account != "Privat" || !m.Classified || m.Category != "shopping" || !strings.HasPrefix(m.ID, "Privat|") {
+			t.Errorf("%+v", m)
+		}
+	}
+}

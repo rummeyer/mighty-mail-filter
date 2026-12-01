@@ -48,6 +48,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 - A mail read in the mail program after it was fetched counted as unread for
   ever: read or unread is now taken from the server at every run.
+- A mailbox renamed in the settings lost what was known of its mails: all
+  read again as new, and shown to the AI again. Its mails, their sorting and
+  its history now go along with the name.
 
 ## [1.1.0] - 2026-11-29
 

@@ -111,6 +111,25 @@ func (h *History) trim() {
 	}
 }
 
+// Rename gives a mailbox's moves its new name.
+func (h *History) Rename(old, name string) {
+	if h == nil || old == "" || old == name {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := range h.moves {
+		if h.moves[i].Account == old {
+			h.moves[i].Account = name
+			for j := range h.moves[i].Mails {
+				m := &h.moves[i].Mails[j]
+				m.Account, m.ID = name, mailID(name, m.Folder, m.UIDValidity, m.UID)
+			}
+		}
+	}
+	_ = writeJSON(h.path, h.moves)
+}
+
 // Since are the moves made since t, the latest first; brief leaves out the mails, counting them.
 func (h *History) Since(t time.Time) []Move {
 	h.mu.Lock()

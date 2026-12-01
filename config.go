@@ -322,6 +322,24 @@ func readConfig(path string) (*Config, error) {
 
 // change reads the settings, changes them and writes them back, all or nothing.
 func (f *configFile) change(fn func(*Config) error) error {
+	return f.changeThen(fn, nil)
+}
+
+// holding runs fn with the settings as they are, none changing them meanwhile.
+func (f *configFile) holding(fn func(*Config)) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cfg, err := readConfig(f.path)
+	if err != nil {
+		return err
+	}
+	fn(cfg)
+	return nil
+}
+
+// changeThen changes the settings as change does, and once they are written runs then (if not
+// nil), before anyone reads them anew.
+func (f *configFile) changeThen(fn func(*Config) error, then func()) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	cfg, err := readConfig(f.path)
@@ -338,7 +356,13 @@ func (f *configFile) change(fn func(*Config) error) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(f.path, data)
+	if err := writeFile(f.path, data); err != nil {
+		return err
+	}
+	if then != nil {
+		then()
+	}
+	return nil
 }
 
 // writeFile writes a file whole or not at all, for its owner only.

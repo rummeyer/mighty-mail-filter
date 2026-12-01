@@ -241,7 +241,19 @@ func (f *Filter) run(ctx context.Context) error {
 	if out, in := f.store.TakeMoved(); out+in > 0 {
 		f.log.Printf("moved by hand: %d out of the junk folder, learned as not spam; %d into it, learned as spam", out, in)
 	}
-	f.store.Forget(read)
+	// By the settings as they are now, none changing them meanwhile: a mailbox renamed during
+	// the run is not forgotten under its new name.
+	if err := f.cfg.holding(func(now *Config) {
+		read = map[string]bool{}
+		for _, a := range now.Accounts {
+			for _, folder := range a.folders() {
+				read[folderKey(a.Name, folder)] = true
+			}
+		}
+		f.store.Forget(read)
+	}); err != nil {
+		errs = append(errs, err)
+	}
 	f.store.SetOwn(cfg.ownDomains())
 	f.store.Relearn()
 	if err := f.store.Save(); err != nil {

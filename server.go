@@ -781,7 +781,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	err := s.cfg.change(func(cfg *Config) error {
+	var renamed [][2]string
+	err := s.cfg.changeThen(func(cfg *Config) error {
+		renamed = nil
 		if in.Password != "" {
 			if len(in.Password) < 10 {
 				return errors.New(say(r, "das Passwort braucht mindestens 10 Zeichen", "the password needs at least 10 characters"))
@@ -896,6 +898,10 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				acc.Review = new(false)
 			}
 			cfg.Accounts = append(cfg.Accounts, acc)
+			// Renamed: the same mailbox — its mails, their sorting and its history go along.
+			if _, was := old[a.Was]; was && a.Was != acc.Name {
+				renamed = append(renamed, [2]string{a.Was, acc.Name})
+			}
 		}
 		cfg.Scan.Minutes, cfg.Scan.Days = max(in.Minutes, 0), max(in.Days, 0)
 		if in.AllMail != nil {
@@ -906,6 +912,11 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			cfg.Lists.StaySubscribed = !*in.Unsubscribe
 		}
 		return nil
+	}, func() {
+		for _, r := range renamed {
+			s.store.Rename(r[0], r[1])
+			s.filter.history.Rename(r[0], r[1])
+		}
 	})
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)

@@ -171,4 +171,3 @@ func TestReviewTicked(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
-

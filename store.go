@@ -438,6 +438,33 @@ func (s *Store) Forget(read map[string]bool) {
 	}
 }
 
+// Rename moves what is known of a mailbox to its new name: its mails — their IDs made of it —
+// how they were sorted, and its folders. Renamed in the settings, a mailbox is the same one:
+// its mails are not new, nor sorted again.
+func (s *Store) Rename(old, name string) {
+	if old == "" || old == name {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, m := range s.mails {
+		if m.Account != old {
+			continue
+		}
+		delete(s.mails, id)
+		m.Account = name
+		m.ID = mailID(name, m.Folder, m.UIDValidity, m.UID)
+		s.mails[m.ID] = m
+	}
+	for key, st := range s.folders {
+		if rest, ok := strings.CutPrefix(key, old+"|"); ok {
+			delete(s.folders, key)
+			s.folders[folderKey(name, rest)] = st
+		}
+	}
+	_ = s.saveIndex()
+}
+
 // Add keeps mails read.
 func (s *Store) Add(mails []*Mail) {
 	s.mu.Lock()
