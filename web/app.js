@@ -1516,7 +1516,8 @@ function userRow(u = { name: '', was: '', admin: false, account: '', hasPassword
   none.value = '';
   mailbox.replaceChildren(none, ...names.map((n) => { const o = el('option', '', n); o.value = n; return o; }));
   mailbox.value = names.includes(u.account) ? u.account : '';
-  const showMailbox = () => { mailbox.hidden = adminBox.checked; };
+  // An admin's row keeps the column, empty: the × stays in line with the others.
+  const showMailbox = () => { mailbox.classList.toggle('unused', adminBox.checked); mailbox.disabled = adminBox.checked; };
   adminBox.addEventListener('change', showMailbox);
   showMailbox();
   const li = el('li', 'user-row', name, pass, admin, mailbox,
