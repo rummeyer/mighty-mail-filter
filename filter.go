@@ -442,13 +442,32 @@ func (f *Filter) autoActions(cfg *Config) error {
 		// over years must not move hundreds unseen.
 		recent := today.AddDate(0, 0, -autoMoveDays)
 		spam := f.store.All(func(m *Mail) bool { return m.IsSpam() && m.Date.After(recent) })
-		if n, err := f.moveTo(cfg, spam, true, whyAISpam); err != nil {
-			errs = append(errs, err)
-		} else if n > 0 {
-			f.log.Printf("%d spam mail(s) moved to the junk folder", n)
+		// Kept in the history by why: a rule, a faked sender, the AI.
+		by := map[string][]Mail{}
+		for _, m := range spam {
+			by[spamWhy(m)] = append(by[spamWhy(m)], m)
+		}
+		for _, why := range []string{whyTaughtSpam, whyPhish, whyAISpam} {
+			if n, err := f.moveTo(cfg, by[why], true, why); err != nil {
+				errs = append(errs, err)
+			} else if n > 0 {
+				f.log.Printf("%d spam mail(s) moved to the junk folder (%s)", n, why)
+			}
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// spamWhy is why a mail is spam, as the history keeps it: marked — by a sender's rule, or
+// someone — a faked sender the AI has not judged yet, or the AI's verdict.
+func spamWhy(m Mail) string {
+	switch {
+	case m.Marked == "spam":
+		return whyTaughtSpam
+	case m.Phish != "" && !m.Classified:
+		return whyPhish
+	}
+	return whyAISpam
 }
 
 // place is a folder of an account: what mail is moved by, a connection each.

@@ -30,6 +30,7 @@ const (
 	whyCoupons    = "coupons"     // expired coupons
 	whyAutomails  = "automails"   // old automails
 	whyAISpam     = "ai-spam"     // what the AI took for spam
+	whyPhish      = "phish"       // a faked sender, found before the AI looked
 )
 
 // … and at a press.
@@ -43,7 +44,7 @@ const (
 
 // byItself says whether a move was the filter's own, not someone's at a press.
 func byItself(why string) bool {
-	return why == whyTaughtSpam || why == whyTaughtHam || why == whyCoupons || why == whyAutomails || why == whyAISpam
+	return why == whyTaughtSpam || why == whyTaughtHam || why == whyCoupons || why == whyAutomails || why == whyAISpam || why == whyPhish
 }
 
 // Move is one move of mails from one folder to another, as kept in the history.

@@ -1210,6 +1210,7 @@ function whyText(why) {
     coupons: T('abgelaufene Gutscheine', 'expired coupons'),
     automails: T('alte Automails', 'old automails'),
     'ai-spam': T('von der KI als Spam erkannt', 'taken for spam by the AI'),
+    phish: T('gefälschter Absender', 'faked sender'),
     delete: T('gelöscht', 'deleted'),
     spam: T('als Spam markiert', 'marked as spam'),
     ham: T('als kein Spam markiert', 'marked as not spam'),

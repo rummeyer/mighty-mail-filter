@@ -120,3 +120,23 @@ func TestLoudestAndBiggest(t *testing.T) {
 		t.Errorf("biggest: %+v", big)
 	}
 }
+
+// Spam moved on its own is kept by why: a rule, a faked sender, the AI.
+func TestSpamWhy(t *testing.T) {
+	for _, c := range []struct {
+		m    Mail
+		want string
+	}{
+		{Mail{Marked: "spam"}, whyTaughtSpam},
+		{Mail{Phish: "dmarc|x.example"}, whyPhish},
+		{Mail{Phish: "dmarc|x.example", Classified: true, Spam: true}, whyAISpam},
+		{Mail{Classified: true, Spam: true}, whyAISpam},
+	} {
+		if got := spamWhy(c.m); got != c.want {
+			t.Errorf("%+v: %s, want %s", c.m, got, c.want)
+		}
+	}
+	if !byItself(whyPhish) {
+		t.Error("a faked sender moved on its own counts as at a press")
+	}
+}
