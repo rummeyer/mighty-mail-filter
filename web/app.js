@@ -1425,8 +1425,8 @@ loaders.settings = async () => {
   // The kinds the AI tells apart, those that are automails ticked.
   const KIND = {
     newsletter: ['Newsletter', 'Newsletters'], shopping: ['Werbung & Shops', 'Advertising & shops'], social: ['Soziale Netze', 'Social networks'],
-    notification: ['Benachrichtigungen (eBay-Nachricht, Anmeldung …)', 'Notifications (eBay message, login …)'],
-    order: ['Bestellschritte (bestellt, bezahlt …)', 'Order steps (ordered, paid …)'], travel: ['Reisen', 'Travel'], other: ['Sonstiges', 'Other'],
+    notification: ['Benachrichtigungen', 'Notifications'],
+    order: ['Bestellschritte', 'Order steps'], travel: ['Reisen', 'Travel'], other: ['Sonstiges', 'Other'],
   };
   $('bulk-kinds').replaceChildren(...settings.bulkChoices.map((k) => {
     const box = el('input');
