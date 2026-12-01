@@ -1163,17 +1163,17 @@ loaders.loud = async () => {
       const mails = T(s.count === 1 ? '1 Mail' : `${s.count.toLocaleString(LOCALE)} Mails`, s.count === 1 ? '1 mail' : `${s.count.toLocaleString(LOCALE)} mails`);
       const facts = T(`${mails} · ${s.unread.toLocaleString(LOCALE)} ungelesen · ${size(s.bytes)} · zuletzt ${when(s.latest)}`,
         `${mails} · ${s.unread.toLocaleString(LOCALE)} unread · ${size(s.bytes)} · last ${when(s.latest)}`);
-      const clear = (leave) => async () => {
+      const clear = async () => {
         try {
-          const res = await act(() => runWork('/api/mails/delete', { ids: s.ids, keepLists: !leave }));
-          toast(T(`${res.moved} Mail(s) von ${who} im Papierkorb`, `${res.moved} mail(s) of ${who} in the trash`) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
+          const res = await act(() => runWork('/api/mails/delete', { ids: s.ids, keepLists: true }));
+          toast(T(`${res.moved} Mail(s) von ${who} im Papierkorb`, `${res.moved} mail(s) of ${who} in the trash`));
         } catch (e) { toast(e.message, true); }
       };
       // Each after "Sicher?", as everywhere.
       const sureButton = (label, cls, run) => button(label, cls, (b) => { if (sure(b)) run(); });
       const buttons = [];
-      if (s.unsubscribe) buttons.push(sureButton(T('Abmelden & alle löschen', 'Unsubscribe & delete all'), '', clear(true)));
-      buttons.push(sureButton(T('Alle löschen', 'Delete all'), '', clear(false)));
+      // No "Abmelden" here: which lists it would leave cannot be seen from a sender's row.
+      buttons.push(sureButton(T('Alle löschen', 'Delete all'), '', clear));
       if (s.taught !== 'spam' && me.admin) { // a rule is for every mailbox: an admin's to make
         buttons.push(sureButton(T('Immer Spam', 'Always spam'), '', async () => {
           try {

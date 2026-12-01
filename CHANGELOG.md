@@ -28,8 +28,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   its headers were read, found suspicious, is sorted again at the next
   *Sortieren*.
 - **Aufräumen**, a tab of its own: the *loudest senders* — a company with all
-  its addresses — with one button for all their mails (unsubscribe and delete,
-  delete, always spam); the *biggest mails*; and the *history*: every move of
+  its addresses — with one button for all their mails (delete, always
+  spam); the *biggest mails*; and the *history*: every move of
   the last 60 days, on its own or at a press, each to be undone — found again
   by its Message-ID and moved back, and not taken away again.
 - **Anhänge löschen** among the biggest mails: each mail ticked is written anew
