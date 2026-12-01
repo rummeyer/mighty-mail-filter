@@ -947,8 +947,8 @@ const junkList = new MailList($('junk-list'), $('junk-actions'), [
 ], {
   byDomain: true,
   picks: [
-    { label: T('Als Spam erkannte', 'Taken for spam'), pick: (m) => isSpam(m) },
-    { label: T('Als kein Spam erkannte', 'Taken for no spam'), pick: (m) => m.classified && !isSpam(m) },
+    { label: T('Spam', 'Spam'), pick: (m) => isSpam(m) },
+    { label: T('Kein Spam', 'No spam'), pick: (m) => m.classified && !isSpam(m) },
   ],
 });
 const spamList = new MailList($('spam-list'), $('spam-actions'), [{

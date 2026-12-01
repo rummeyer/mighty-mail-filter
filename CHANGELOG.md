@@ -6,6 +6,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The junk folder's picks are just *Spam* and *No spam*.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
