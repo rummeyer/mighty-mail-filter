@@ -166,7 +166,7 @@ func TestLearnCorrectionsOnly(t *testing.T) {
 		{ID: "b", Account: "x", Folder: "Spam", FromAddr: "friend@corrected.example", Classified: true, Spam: true},
 	})
 	f := &Filter{cfg: &configFile{path: filepath.Join(t.TempDir(), "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
-	if _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, nil, nil); err != nil {
+	if _, _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v := st.Learned().Verdict(Mail{FromAddr: "shop@confirmed.example"}); v != "" {
@@ -191,7 +191,7 @@ func TestLearnByHandOnly(t *testing.T) {
 		{ID: "b", Account: "x", Folder: "Spam", FromAddr: "by@hand.example", Classified: true, Spam: true},
 	})
 	f := &Filter{cfg: &configFile{path: filepath.Join(t.TempDir(), "config.yaml")}, store: st, log: log.New(io.Discard, "", 0)}
-	if _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, []string{"b"}, nil); err != nil {
+	if _, _, _, err := f.MarkSpamEach([]string{"a", "b"}, false, []string{"b"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v := st.Learned().Verdict(Mail{FromAddr: "as@came.example"}); v != "" {

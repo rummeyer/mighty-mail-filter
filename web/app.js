@@ -697,7 +697,8 @@ async function markSpam(ids, list, spam) {
   const learn = list.changed();
   const res = await act(() => runWork('/api/mails/spam', { ids, spam, learn }));
   if (spam) list.remove(ids);
-  toast((spam ? T(`${res.marked} als Spam markiert`, `${res.marked} marked as spam`) : T(`${res.marked} als kein Spam markiert`, `${res.marked} marked as not spam`)) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
+  toast((spam ? T(`${res.marked} als Spam markiert`, `${res.marked} marked as spam`) : T(`${res.marked} als kein Spam markiert`, `${res.marked} marked as not spam`)
+    + (res.back ? T(`, ${res.back} zurück im Posteingang`, `, ${res.back} back in the inbox`) : '')) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
 }
 
 const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
@@ -908,7 +909,8 @@ async function decideSpam(spamIds, hamIds, list) {
     await act(async () => {
       if (hamIds.length) {
         const res = await runWork('/api/mails/spam', { ids: hamIds, spam: false, learn });
-        text += T(`${res.marked} kein Spam`, `${res.marked} not spam`);
+        text += T(`${res.marked} kein Spam`, `${res.marked} not spam`)
+          + (res.back ? T(`, ${res.back} zurück im Posteingang`, `, ${res.back} back in the inbox`) : '');
       }
       if (spamIds.length) {
         const res = await runWork('/api/mails/spam', { ids: spamIds, spam: true, learn });

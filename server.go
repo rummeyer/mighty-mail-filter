@@ -439,8 +439,8 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 		label = say(r, "In den Spam-Ordner", "To the junk folder")
 	}
 	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
-		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, in.Learn, step)
-		return map[string]any{"marked": n, "unsubscribed": u}, err
+		n, back, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, in.Learn, step)
+		return map[string]any{"marked": n, "back": back, "unsubscribed": u}, err
 	})
 }
 

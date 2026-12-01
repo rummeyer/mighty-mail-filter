@@ -685,11 +685,12 @@ func (f *Filter) DeleteEach(ids []string, leave bool, step func(int)) (int, Unsu
 //
 // learn are the mails someone ticked or unticked by hand: only they are learned — sender and
 // example; the rest is marked and moved as it came, the AI's pre-selection not taught back to it.
-// Nil (a page of before): what the AI took the other way is learned, a correction.
-func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func(int)) (int, Unsubscribed, error) {
+// Nil (a page of before): what the AI took the other way is learned, a correction. It says how
+// many were marked, and how many of them came back from the junk folder.
+func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func(int)) (int, int, Unsubscribed, error) {
 	cfg, err := f.cfg.read()
 	if err != nil {
-		return 0, Unsubscribed{}, err
+		return 0, 0, Unsubscribed{}, err
 	}
 	mails := f.byIDs(ids)
 	// Learned is what someone decided, not what the AI said and was only confirmed: ten thousand
@@ -710,16 +711,16 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 		}
 	}
 	if err := f.store.MarkOnly(only, map[bool]string{true: "spam", false: "ham"}[spam]); err != nil {
-		return 0, Unsubscribed{}, err
+		return 0, 0, Unsubscribed{}, err
 	}
 	if err := f.store.TeachAll(taught, spam); err != nil {
-		return 0, Unsubscribed{}, err
+		return 0, 0, Unsubscribed{}, err
 	}
 	if spam {
 		u := f.unsubscribe(cfg, mails)
 		n, err := f.moveToEach(cfg, mails, true, whySpam, step)
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
-		return len(mails), u, err
+		return len(mails), 0, u, err
 	}
 	// Those in their account's junk folder go back to the inbox: the junk folder looked up once
 	// an account — a login each, not one a mail (ten thousand logins would lock an account).
@@ -739,12 +740,13 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 			back = append(back, m)
 		}
 	}
-	if _, err := f.toInbox(cfg, back, whyHam, step); err != nil {
+	moved, err := f.toInbox(cfg, back, whyHam, step)
+	if err != nil {
 		f.log.Printf("moving back to the inbox: %v", err)
-		return 0, Unsubscribed{}, err
+		return 0, 0, Unsubscribed{}, err
 	}
 	f.log.Printf("%d mail(s) marked as not spam, %d moved back to the inbox", len(mails), len(back))
-	return len(mails), Unsubscribed{}, f.store.Save()
+	return len(mails), moved, Unsubscribed{}, f.store.Save()
 }
 
 // toInbox moves mails to their account's inbox, one connection a folder, not one a mail. It
