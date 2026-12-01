@@ -430,7 +430,11 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	label := say(r, "Zurück in den Posteingang", "Back to the inbox")
+	// Not spam: back to the inbox only those in the junk folder; the others stay where they are.
+	label := say(r, "Als kein Spam markieren", "Marking as not spam")
+	if !in.Spam && s.anyInJunk(in.IDs) {
+		label = say(r, "Kein Spam — zurück in den Posteingang", "Not spam — back to the inbox")
+	}
 	if in.Spam {
 		label = say(r, "In den Spam-Ordner", "To the junk folder")
 	}
@@ -438,6 +442,20 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 		n, u, err := s.filter.MarkSpamEach(in.IDs, in.Spam, in.Learn, step)
 		return map[string]any{"marked": n, "unsubscribed": u}, err
 	})
+}
+
+// anyInJunk says whether any of the mails is in a junk folder.
+func (s *server) anyInJunk(ids []string) bool {
+	cfg, err := s.filter.cfg.read()
+	if err != nil {
+		return true
+	}
+	for _, id := range ids {
+		if m, ok := s.store.Get(id); ok && inJunkFolder(cfg, &m) {
+			return true
+		}
+	}
+	return false
 }
 
 // doProposal makes a change asked for in the chat, once confirmed on the page.
