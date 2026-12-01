@@ -501,6 +501,21 @@ func (s *Store) SetFlagged(account, folder string, uids []uint32) {
 	}
 }
 
+// SetUnseen notes which mails of a folder are unread, as the server says now.
+func (s *Store) SetUnseen(account, folder string, uids []uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	unseen := map[uint32]bool{}
+	for _, u := range uids {
+		unseen[u] = true
+	}
+	for _, m := range s.mails {
+		if m.Account == account && m.Folder == folder {
+			m.Seen = !unseen[m.UID]
+		}
+	}
+}
+
 // MarkOnly marks mails spam or not, these mails only: nothing learned of their senders.
 func (s *Store) MarkOnly(ids []string, mark string) error {
 	if len(ids) == 0 {

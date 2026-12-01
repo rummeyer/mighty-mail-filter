@@ -212,6 +212,12 @@ func syncFolder(c *client.Client, a Account, folder string, st *Store, since tim
 	if flagged, err := c.UidSearch(fc); err == nil {
 		st.SetFlagged(a.Name, folder, flagged)
 	}
+	// Read or not as the server says now: read in the mail program since.
+	uc := imap.NewSearchCriteria()
+	uc.WithoutFlags = []string{imap.SeenFlag}
+	if unseen, err := c.UidSearch(uc); err == nil {
+		st.SetUnseen(a.Name, folder, unseen)
+	}
 	var got []Mail
 	known := st.UIDs(a.Name, folder)
 	var fresh []uint32
