@@ -423,3 +423,4 @@ ul.users li select.unused { visibility: hidden; } /* an admin's row keeps its co
 .senders button.sender.asking .mark { color: var(--bad); animation: blink 0.8s steps(1) infinite; }
 /* An × asked about: a blinking "?" in its place. */
 button.link.row-x.asking { font-size: 16px; font-weight: 700; animation: blink 0.8s steps(1) infinite; } /* the ? as big as the × */
+.actions select { width: auto; max-width: 100%; }

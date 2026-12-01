@@ -21,11 +21,16 @@ func (s *server) reportPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	accounts := filter.Reviewable(cfg)
-	if name := r.URL.Query().Get("account"); name != "" {
+	name := r.URL.Query().Get("account")
+	if name != "" {
 		accounts = slices.DeleteFunc(accounts, func(a config.Account) bool { return a.Name != name })
 	}
 	if len(accounts) == 0 {
-		fail(w, http.StatusNotFound, errors.New(say(r, "Kein Postfach mit einer Mail-Adresse", "No mailbox with a mail address")))
+		msg := errors.New(say(r, "Kein Postfach bekommt einen Wochenrückblick", "No mailbox gets the weekly review"))
+		if name != "" {
+			msg = errors.New(say(r, "„"+name+"“ bekommt keinen Wochenrückblick — Haken und Mail-Adresse prüfen, dann speichern", "“"+name+"” gets no weekly review — check its tick and address, then save"))
+		}
+		fail(w, http.StatusNotFound, msg)
 		return
 	}
 	page, err := filter.WeekOf(cfg, s.store, s.filter.History, accounts[0], time.Now()).Html(cfg.Report.Day())
@@ -41,7 +46,13 @@ func (s *server) reportPreview(w http.ResponseWriter, r *http.Request) {
 
 // reportTest sends each mailbox its review of the week up to now, at once.
 func (s *server) reportTest(w http.ResponseWriter, r *http.Request) {
-	n, err := s.filter.SendReviews(time.Now())
+	var in struct {
+		Account string `json:"account"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	n, err := s.filter.SendReviewsTo(time.Now(), in.Account)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return

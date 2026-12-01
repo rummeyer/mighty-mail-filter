@@ -3,10 +3,12 @@ package filter
 import (
 	"bufio"
 	"io"
+	"log"
 	"mime"
 	"mime/multipart"
 	"net"
 	"net/mail"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -197,5 +199,19 @@ func TestReviewSpanAlike(t *testing.T) {
 	}
 	if !strings.Contains(w.subject(), span) || !strings.Contains(page, span) || !strings.Contains(w.text(), span) {
 		t.Errorf("subject %q", w.subject())
+	}
+}
+
+// Send now to one mailbox: none else, and none at all if that one gets no review.
+func TestSendReviewsToOne(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.ConfigFile{Path: filepath.Join(dir, "config.yaml")}
+	cfg.Change(func(c *config.Config) error {
+		c.Accounts = []config.Account{{Name: "A", Host: "h", User: "a@example.com"}}
+		return nil
+	})
+	f := &Filter{Cfg: cfg, Log: log.New(io.Discard, "", 0)}
+	if n, err := f.SendReviewsTo(time.Now(), "B"); n != 0 || err == nil || !strings.Contains(err.Error(), "B gets no weekly review") {
+		t.Errorf("%d %v", n, err)
 	}
 }

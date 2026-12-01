@@ -9,6 +9,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The junk folder's picks are just *Spam* and *No spam*.
+- The weekly review's *Preview* and *Send now* have a mailbox pick of their own,
+  beside them: the preview shows it, *Send now* sends to it alone.
 
 ### Fixed
 

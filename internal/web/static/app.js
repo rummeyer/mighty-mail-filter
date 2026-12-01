@@ -1511,7 +1511,15 @@ loaders.settings = async () => {
   $('report-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === rp.weekday })));
   $('report-hour').value = rp.hour;
   $('report-link').value = rp.link;
-  const to = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user)).map((a) => `${a.name}: ${a.user}`);
+  // The mailboxes that get it: an address as their user, and ticked for it.
+  const gets = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a.review !== false)
+    .sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
+  const to = gets.map((a) => `${a.name}: ${a.user}`);
+  // The preview's own pick of a mailbox — not the one above the tabs.
+  const shown = $('report-account').value;
+  $('report-account').replaceChildren(...gets.map((a) => { const o = el('option', '', a.name); o.value = a.name; return o; }));
+  if (gets.some((a) => a.name === shown)) $('report-account').value = shown;
+  $('report-account').disabled = $('report-preview').disabled = $('report-test').disabled = gets.length === 0;
   $('report-note').textContent = to.length
     ? T(`Geht an jedes Postfach mit seiner eigenen Woche — ${to.join(' · ')}.`, `Goes to each mailbox with its own week — ${to.join(' · ')}.`)
     : T('Kein Postfach hat eine Mail-Adresse als Benutzer: der Rückblick geht an niemanden.', 'No mailbox has a mail address as its user: the review goes to no one.');
@@ -1650,7 +1658,7 @@ function accountBar() {
 $('settings').addEventListener('submit', (e) => e.preventDefault());
 // The review as it would go now, of the mailbox picked (or the first), in a tab of its own.
 $('report-preview').addEventListener('click', () => {
-  window.open(`/api/report/preview${picked()}`, '_blank', 'noopener');
+  window.open(`/api/report/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
 });
 // Sent at once with the settings saved — not those typed but not saved yet.
 $('report-test').addEventListener('click', async () => {
@@ -1658,8 +1666,9 @@ $('report-test').addEventListener('click', async () => {
   if (!sure(b)) return;
   b.disabled = true;
   try {
-    const res = await api('POST', '/api/report/test');
-    toast(T(`Wochenrückblick an ${res.sent} Postfach/Postfächer geschickt`, `Weekly review sent to ${res.sent} mailbox(es)`));
+    const name = $('report-account').value;
+    await api('POST', '/api/report/test', { account: name });
+    toast(T(`Wochenrückblick an ${name} geschickt`, `Weekly review sent to ${name}`));
   } catch (e) {
     toast(e.message, true);
   } finally {

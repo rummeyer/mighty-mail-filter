@@ -16,6 +16,7 @@ import (
 	"net/smtp"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -394,13 +395,26 @@ func Reviewable(cfg *config.Config) []config.Account {
 
 // SendReviews sends each mailbox its week up to until; it says to how many, and what failed.
 func (f *Filter) SendReviews(until time.Time) (int, error) {
+	return f.SendReviewsTo(until, "")
+}
+
+// SendReviewsTo sends the review as SendReviews does — to the mailbox of that name only, if one
+// is given.
+func (f *Filter) SendReviewsTo(until time.Time, only string) (int, error) {
 	cfg, err := f.Cfg.Read()
 	if err != nil {
 		return 0, err
 	}
 	sent := 0
 	var errs []error
-	for _, a := range Reviewable(cfg) {
+	to := Reviewable(cfg)
+	if only != "" {
+		to = slices.DeleteFunc(to, func(a config.Account) bool { return a.Name != only })
+		if len(to) == 0 {
+			return 0, fmt.Errorf("%s gets no weekly review", only)
+		}
+	}
+	for _, a := range to {
 		w := WeekOf(cfg, f.Store, f.History, a, until)
 		msg, err := w.message(cfg.Report.From, cfg.Report.Day(), time.Now())
 		if err == nil {
