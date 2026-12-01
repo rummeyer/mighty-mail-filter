@@ -58,6 +58,14 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   and again.
 - Each mail's Message-ID and size are read too.
 
+### Changed
+
+- **The code in packages** under `internal/`: `store`, `config`, `mailbox`, `ai`,
+  `filter`, `web` — each using only those before it; the page's files in
+  `internal/web/static/`.
+- *Gelernt* is the second tab, beside *KI*; *Sortieren & Verbrauch* is
+  *Verarbeitung*.
+
 ### Fixed
 
 - A mail read in the mail program after it was fetched counted as unread for

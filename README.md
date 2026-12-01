@@ -105,12 +105,12 @@ Along the top: when mail was processed last and next, and **▶ Process** to run
 
 | Tab | What it does |
 |-----|--------------|
-| **AI** | *Sorting & spending*: how many mails are read and sorted (of the mailbox picked, or all), the month's spending of the budget, how many mails are not sorted yet, and *Sort* with what it will about cost — while it sorts, a progress bar and *■ Stop* — each mail looked at once: spam or not and why, its kind, a coupon and until when, a parcel and how far it got. *Chat*: a question in plain words; the AI narrows it down — mailboxes, folders, dates, sender, kind — then reads the mail left a batch at a time, the matches showing as found, each with why; asked to delete or mark, they come ticked. The same field takes questions about the filter itself — *Why do mails from shop.example end up in spam?*, answered from its own rules, marks and verdicts, nothing changed — and changes in words: a rule (*always allow shop.example*, *remove the spam rule for …*) or a folder on the mail server (*move the folder "Old" into the inbox and delete it*), each shown as a proposal with what it touches and done only after *Do it* and *Sure?*; the inbox, trash and junk folder are never deleted, a folder with mail never as it is. Nothing happens before a button is pressed. |
+| **AI** | *Processing*: how many mails are read and sorted (of the mailbox picked, or all), the month's spending of the budget, how many mails are not sorted yet, and *Sort* with what it will about cost — while it sorts, a progress bar and *■ Stop* — each mail looked at once: spam or not and why, its kind, a coupon and until when, a parcel and how far it got. *Chat*: a question in plain words; the AI narrows it down — mailboxes, folders, dates, sender, kind — then reads the mail left a batch at a time, the matches showing as found, each with why; asked to delete or mark, they come ticked. The same field takes questions about the filter itself — *Why do mails from shop.example end up in spam?*, answered from its own rules, marks and verdicts, nothing changed — and changes in words: a rule (*always allow shop.example*, *remove the spam rule for …*) or a folder on the mail server (*move the folder "Old" into the inbox and delete it*), each shown as a proposal with what it touches and done only after *Do it* and *Sure?*; the inbox, trash and junk folder are never deleted, a folder with mail never as it is. Nothing happens before a button is pressed. |
+| **Learned** | *Senders*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten at a time; a click turns its ✗ or ✓ into a blinking ?, a second one forgets it, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Add a sender*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Always wanted* or *Always spam* — never one of your own domains, which need no rule. *Spam* and *Not spam*: example mails — the newest 40 of each, ten at a time — shown to the AI to judge similar ones from other senders the same way. |
 | **Spam** | *Inbox*: what the AI takes for spam still in the inbox — one decision for the list: the ticked to the junk folder, the unticked marked as not spam (*3 to the junk folder, 0 not spam*). *Spam*: the junk folder, newest first, what the AI takes for no spam ticked and marked *AI: not spam* — or, where a sender taught says otherwise than the AI, *AI: spam … — but the sender was taught as not spam*; *Taken for spam* and *Taken for no spam* pick; *To the inbox* brings the ticked back; *Delete* moves them to the trash, no unsubscribing. Learned is only what you tick or untick by hand; a tick here counts for every mail of the same domain. Both open at first. |
 | **Automails** | In all three lists a mail to be kept never comes ticked: a keep-word in its subject or text, *important* from the AI with why on hovering, or flagged ⚑. *Coupons*: coupons by expiry, those running out first — ticked when expired, or without a date once older than the months set; one still valid never. *Parcels*: parcel mails, ticked once older than the months set; proofs of posting never. *More automails*: newsletters, advertising, social networks, notifications, order steps — ticked once older than the months set; never a mail whose subject or text names an invoice, receipt, booking or licence (the words as set, any case), nor one the AI takes to be too important to delete (tagged *important*). *Delete* stays subscribed; *Unsubscribe & delete*, in every list as soon as a mail ticked can be left in one click, leaves the list. *Unsubscribed*: the lists left, the newest 200, and any that failed — *failed* with a short why, the whole message on a tap. |
 | **Clean up** | *Loudest senders*: who sends the most where mail arrived — a company with all its addresses, one at a mail provider by its address — with how many, unread, how big, the last; one button for all of a sender's mails: *Delete all*, or *Always spam* as a rule (no unsubscribing here: which lists it would leave cannot be seen from a sender's row). *Big mails*: the biggest, not those in the trash, and what all mail read takes together; ticked and deleted as elsewhere, or *Delete attachments*: each written anew without its attachments — a line in place of each, saying what it was — the one with them to the trash, so *Undo* in the history brings it back until the trash is emptied. Text, HTML and headers stay as they were; signed or encrypted mails, and flagged ones, are left alone. |
 | **History** | Every move of the last 60 days — on its own or at a press, how many, where to, why, the first few — each with *Undo*: the mails are found again where they went, by their Message-ID, and moved back; brought back, the filter does not take them away again. Nothing comes back from an emptied trash. Everyone sees it — one not an admin, of their mailbox. |
-| **Learned** | *Senders*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten at a time; a click turns its ✗ or ✓ into a blinking ?, a second one forgets it, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Add a sender*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Always wanted* or *Always spam* — never one of your own domains, which need no rule. *Spam* and *Not spam*: example mails — the newest 40 of each, ten at a time — shown to the AI to judge similar ones from other senders the same way. |
 | **Log** | What was done: mail read, sorted, moved, deleted, lists left, errors — the last 500 lines, kept in `mighty-mail-filter.log` through a restart; *Delete* at the bottom empties it. |
 | **Settings** | *Mailboxes*: one mailbox at a time, picked in a list, with *+ Add* and *Delete* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Connect* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Empty trash* with the trash's count — after *Sure?*, erased for good. *AI*: key, model, monthly budget, *Process new mails by AI*. *Processing*: the interval, *Process all mail* or *Days back*, *Move spam to the junk folder automatically*, *Unsubscribe newsletters marked as spam*. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Weekly review*: on or off, the address it comes from and its SMTP server, the day and hour, the page's address — the footer's link, and a button when set; *Preview* and *Send now*. *Users*: name, password, admin or not, and the mailbox of one who is not. Changes count after *Save*; leaving unsaved is warned about. |
 
@@ -276,28 +276,19 @@ report:                      # the weekly review, to each mailbox's own address
 
 ```
 mighty-mail-filter/
-├── web/                     # the page, embedded in the binary: German and English, light and dark
-├── main.go                  # start, the log, --set-password
-├── config.go                # config.yaml: mailboxes, key, model, schedule, automails
-├── store.go                 # the mail known and what was learned, on disk; rules
-├── mailbox.go               # IMAP: folders, reading, moving, moves by hand, the trash
-├── ai.go                    # Claude: sorting, narrowing a question down, matching
-├── meter.go                 # the AI's spending by the month, and the budget
-├── filter.go                # the schedule, what runs on its own, the search
-├── unsubscribe.go           # leaving mailing lists in one click (RFC 8058)
-├── phish.go                 # faked senders, from the provider's checks and the sender's name
-├── cleanup.go               # the Clean up tab: loudest senders, biggest mails
-├── history.go               # the moves of 60 days, and undoing them
-├── strip.go                 # attachments taken out, the mail written anew
-├── report.go                # the weekly review by mail
-├── quota.go                 # how full a mailbox is (IMAP QUOTA)
-├── users.go                 # users, admins, and who is held to which mailbox
-├── server.go                # the page's API, the mail view, the login
-├── password.go              # --set-password
-├── mighty-mail-filter.service   # systemd unit
-├── config.yaml.example
-└── go.mod
+├── main.go                  # start: the settings, the log, the schedule, the page
+├── password.go              # --set-password, asked on the terminal
+└── internal/
+    ├── store/               # the mail known and what was learned, on disk: rules, faked senders, the history
+    ├── config/              # config.yaml: mailboxes, AI, schedule, automails, weekly review, users
+    ├── mailbox/             # IMAP: reading, moving, the trash, quota, attachments taken out, one-click unsubscribe
+    ├── ai/                  # the model: sorting, narrowing a question down, matching, explaining; the budget
+    ├── filter/              # the work: the schedule, what runs on its own, actions, undo, search, the weekly review
+    └── web/                 # the page and its API: login and users, lists, settings, the mail view, the log
+        └── static/          # the page itself, embedded: German and English, light and dark
 ```
+
+Each package uses only those above it in this list — `store` none, `web` all but `main`.
 
 The tests need no mailbox and no key — IMAP runs in memory, the AI is a fake server: `go test ./...`
 
