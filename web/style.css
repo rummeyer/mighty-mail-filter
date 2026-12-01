@@ -395,6 +395,7 @@ ul.rows li .note { color: var(--muted); font-size: 12px; }
 ul.rows li .note.sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
 ul.history li { align-items: center; }
+ul.history li .when { flex: none; width: 5.5em; } /* a time or a day: the text beside it in line either way */
 ul.history li.undone { opacity: .6; }
 @media (max-width: 640px) {
   ul.senders-loud li { flex-wrap: wrap; }

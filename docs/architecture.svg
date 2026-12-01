@@ -30,7 +30,7 @@
     <rect x="370" y="30" width="140" height="34" rx="17" fill="#fff" stroke="#1f2a44" filter="url(#lift)"/>
     <text x="440" y="52">every n minutes</text>
     <rect x="530" y="30" width="140" height="34" rx="17" fill="#fff" stroke="#1f2a44" filter="url(#lift)"/>
-    <text x="600" y="52">Jetzt verarbeiten</text>
+    <text x="600" y="52">Verarbeiten</text>
     <rect x="690" y="30" width="140" height="34" rx="17" fill="#fff" stroke="#1f2a44" filter="url(#lift)"/>
     <text x="760" y="52">Speichern</text>
   </g>
