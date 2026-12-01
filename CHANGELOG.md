@@ -10,6 +10,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 - The junk folder's picks are just *Spam* and *No spam*.
 
+### Fixed
+
+- An × removed at once — an example mail under *Learned* forgotten at a click.
+  It asks first now: a blinking ?, a second click does it.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

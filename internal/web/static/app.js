@@ -30,8 +30,22 @@ function button(text, className, onClick) {
   return b;
 }
 
+/** An × that removes — asked first: a blinking "?" for a moment, a second click does it. */
 function removeX(label, onClick) {
-  const b = button('×', 'link row-x', onClick);
+  let armed = null;
+  const b = button('×', 'link row-x', () => {
+    if (armed) {
+      clearTimeout(armed);
+      armed = null;
+      b.textContent = '×';
+      b.classList.remove('asking');
+      onClick(b);
+      return;
+    }
+    b.textContent = '?';
+    b.classList.add('asking');
+    armed = setTimeout(() => { armed = null; b.textContent = '×'; b.classList.remove('asking'); }, 4000);
+  });
   b.title = label;
   b.setAttribute('aria-label', label);
   return b;

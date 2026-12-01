@@ -420,3 +420,5 @@ ul.users li select.unused { visibility: hidden; } /* an admin's row keeps its co
 .login-form label[hidden] { display: none; }
 /* A sender asked about: its mark a blinking red "?", the rest as it was. */
 .senders button.sender.asking .mark { color: var(--bad); animation: blink 0.8s steps(1) infinite; }
+/* An × asked about: a blinking "?" in its place. */
+button.link.row-x.asking { animation: blink 0.8s steps(1) infinite; }
