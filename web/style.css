@@ -127,7 +127,11 @@ button, .button {
 }
 /* At least as wide as "Sicher?" (seven letters of the monospaced font, each with its spacing,
    plus padding and border): asking it, a button keeps its size. */
-button:not(.link) { min-width: calc(7ch + 14px + 34px); }
+button:not(.link):not(.sender) { min-width: calc(7ch + 14px + 34px); }
+/* A small one — a sender, a link — asks in red letters only, as small as it can. */
+.senders button.sender.armed, .senders button.sender.armed:not(:disabled):hover, button.link.armed, button.link.armed:not(:disabled):hover {
+  background: none; border-color: transparent; color: var(--bad); font-weight: 700; animation: none;
+}
 button:not(:disabled):hover { color: var(--headline); border-color: var(--headline); }
 button:active { transform: translate(2px, 2px); box-shadow: none; }
 button.strong { background: var(--headline); color: var(--panel); border-color: var(--headline); box-shadow: 2px 2px 0 var(--accent); }

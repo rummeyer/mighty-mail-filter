@@ -160,7 +160,8 @@ function sure(b) {
   b.label = [...b.childNodes];
   // Its size as it is, kept while it asks: "Sicher?" in place of a longer word, it does not shrink.
   b.wasWidth = b.style.width;
-  b.style.width = `${b.getBoundingClientRect().width}px`;
+  const small = b.classList.contains('link') || b.classList.contains('sender'); // as small as it can
+  if (!small) b.style.width = `${b.getBoundingClientRect().width}px`;
   b.classList.add('armed');
   b.textContent = T('Sicher?', 'Sure?');
   b.armed = setTimeout(disarm, 4000);
