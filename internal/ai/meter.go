@@ -22,15 +22,26 @@ var prices = map[string]price{
 	"claude-haiku-5-5":  {0.10, 0.50},
 	"claude-sonnet-5-5": {2, 10},
 	"claude-opus-5-5":   {4, 20},
+	// OpenAI, as listed in late 2026; a model behind OpenRouter says its own cost.
+	"gpt-5-mini":   {0.25, 2},
+	"gpt-5-nano":   {0.05, 0.40},
+	"gpt-4.1-mini": {0.40, 1.60},
+	"gpt-4o-mini":  {0.15, 0.60},
+	// Open models by Hugging Face's providers: about, on the high side.
+	"openai/gpt-oss": {0.50, 2},
 }
 
+// PriceOf is a model's price per million tokens, in and out: the longest name known that it
+// starts with — gpt-5-mini is not gpt-5 — else a price on the high side, so that the budget
+// holds rather than runs over.
 func PriceOf(model string) price {
+	best, found := "", price{8, 40}
 	for name, p := range prices {
-		if strings.HasPrefix(model, name) {
-			return p
+		if strings.HasPrefix(model, name) && len(name) > len(best) {
+			best, found = name, p
 		}
 	}
-	return price{8, 40}
+	return found
 }
 
 // cost is what an answer cost, in US dollars.
@@ -91,6 +102,25 @@ func (m *Meter) Add(model string, u anthropic.BetaUsage) {
 	defer m.mu.Unlock()
 	m.roll(time.Now())
 	m.Dollars += cost(model, u)
+	m.Requests++
+	store.WriteJSON(m.path, m)
+}
+
+// AddTokens adds an answer of another provider by its tokens at the model's price.
+func (m *Meter) AddTokens(model string, in, out int) {
+	p := PriceOf(model)
+	m.AddDollars((float64(in)*p.In + float64(out)*p.Out) / 1e6)
+}
+
+// AddDollars adds an answer's cost as the provider said it.
+func (m *Meter) AddDollars(d float64) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.roll(time.Now())
+	m.Dollars += d
 	m.Requests++
 	store.WriteJSON(m.path, m)
 }

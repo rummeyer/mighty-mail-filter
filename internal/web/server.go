@@ -714,26 +714,28 @@ func (s *server) rule(w http.ResponseWriter, r *http.Request) {
 
 // settingsOut are the settings as the page gets them: the secrets only as set or not.
 type settingsOut struct {
-	Listen      string       `json:"listen"`
-	Users       []userOut    `json:"users"`
-	HasKey      bool         `json:"hasKey"`
-	KeyFromEnv  bool         `json:"keyFromEnv"`
-	Model       string       `json:"model"`
-	Accounts    []accountOut `json:"accounts"`
-	Minutes     int          `json:"minutes"`
-	Days        int          `json:"days"`
-	AllMail     bool         `json:"allMail"`
-	SpamAuto    bool         `json:"spamAuto"`
-	CouponsAuto bool         `json:"couponsAuto"`
-	BulkAuto    bool         `json:"bulkAuto"`
-	BulkKinds   []string     `json:"bulkKinds"`
-	BulkChoices []string     `json:"bulkChoices"`
-	KeepWords   []string     `json:"keepWords"`
-	Unsubscribe bool         `json:"unsubscribe"`
-	Budget      float64      `json:"budget"`
-	AutoSort    bool         `json:"autoSort"`
-	Cleanup     int          `json:"cleanup"`
-	Report      reportOut    `json:"report"`
+	Listen      string                 `json:"listen"`
+	Users       []userOut              `json:"users"`
+	HasKey      bool                   `json:"hasKey"`
+	KeyFromEnv  bool                   `json:"keyFromEnv"`
+	Provider    string                 `json:"provider"`
+	Providers   map[string]providerOut `json:"providers"`
+	Model       string                 `json:"model"`
+	Accounts    []accountOut           `json:"accounts"`
+	Minutes     int                    `json:"minutes"`
+	Days        int                    `json:"days"`
+	AllMail     bool                   `json:"allMail"`
+	SpamAuto    bool                   `json:"spamAuto"`
+	CouponsAuto bool                   `json:"couponsAuto"`
+	BulkAuto    bool                   `json:"bulkAuto"`
+	BulkKinds   []string               `json:"bulkKinds"`
+	BulkChoices []string               `json:"bulkChoices"`
+	KeepWords   []string               `json:"keepWords"`
+	Unsubscribe bool                   `json:"unsubscribe"`
+	Budget      float64                `json:"budget"`
+	AutoSort    bool                   `json:"autoSort"`
+	Cleanup     int                    `json:"cleanup"`
+	Report      reportOut              `json:"report"`
 }
 
 // reportOut is the weekly review's settings as the page gets and sends them: its password only
@@ -772,7 +774,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	out := settingsOut{
 		Listen: cfg.Web.Listen, Users: usersOut(cfg), HasKey: cfg.ApiKey() != "",
-		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.ApiKey() != "", Model: cfg.Model(), Accounts: []accountOut{},
+		KeyFromEnv: providersOut(cfg)[cfg.Provider()].KeyFromEnv, Provider: cfg.Provider(), Providers: providersOut(cfg), Model: cfg.Model(), Accounts: []accountOut{},
 		Minutes: cfg.Minutes(), Days: cfg.Days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired, BulkAuto: cfg.Bulk.DeleteOld,
 		BulkKinds: cfg.BulkKinds(), BulkChoices: config.BulkChoices, KeepWords: cfg.KeepWords(),
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.Budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.CleanupMonths(),
@@ -787,7 +789,8 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 // settingsIn are the settings as the page sends them: a secret left empty stays as it was.
 type settingsIn struct {
-	Users       *[]userOut   `json:"users"` // not sent: as they are
+	Users       *[]userOut   `json:"users"`    // not sent: as they are
+	Provider    string       `json:"provider"` // empty: as it is
 	APIKey      string       `json:"apiKey"`
 	RemoveKey   bool         `json:"removeKey"`
 	Model       string       `json:"model"`
@@ -805,6 +808,26 @@ type settingsIn struct {
 	AutoSort    *bool        `json:"autoSort"`
 	Cleanup     *int         `json:"cleanup"`
 	Report      *reportOut   `json:"report"`
+}
+
+// providerOut is an AI provider as the settings page shows it: its name, models to choose from,
+// whether a key is kept for it — never the key — or comes from the environment.
+type providerOut struct {
+	config.ProviderInfo
+	HasKey     bool `json:"hasKey"`
+	KeyFromEnv bool `json:"keyFromEnv"`
+}
+
+func providersOut(cfg *config.Config) map[string]providerOut {
+	out := map[string]providerOut{}
+	for id, p := range config.Providers {
+		kept := cfg.Anthropic.Keys[id]
+		if id == config.Anthropic {
+			kept = cfg.Anthropic.APIKey
+		}
+		out[id] = providerOut{ProviderInfo: p, HasKey: cfg.KeyOf(id) != "", KeyFromEnv: kept == "" && cfg.KeyOf(id) != ""}
+	}
+	return out
 }
 
 // putSettings saves the settings sent, checked; passwords and the key only when given anew.
@@ -826,10 +849,20 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			}
 			users = ch
 		}
+		if in.Provider != "" {
+			if _, ok := config.Providers[in.Provider]; !ok {
+				return errors.New(say(r, "unbekannter KI-Provider", "unknown AI provider"))
+			}
+			cfg.Anthropic.Provider = in.Provider
+			if in.Provider == config.Anthropic {
+				cfg.Anthropic.Provider = ""
+			}
+		}
+		// The key given is the provider's chosen; each provider keeps its own.
 		if in.APIKey != "" {
-			cfg.Anthropic.APIKey = strings.TrimSpace(in.APIKey)
+			cfg.SetKey(cfg.Provider(), strings.TrimSpace(in.APIKey))
 		} else if in.RemoveKey {
-			cfg.Anthropic.APIKey = ""
+			cfg.SetKey(cfg.Provider(), "")
 		}
 		if in.Budget != nil {
 			if *in.Budget < 0 || *in.Budget > 1000 {
@@ -902,7 +935,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				Password: password, Weekday: &day, Hour: &hour, Link: strings.TrimSpace(rp.Link)}
 		}
 		cfg.Anthropic.Model = strings.TrimSpace(in.Model)
-		if cfg.Anthropic.Model == config.DefaultModel {
+		if cfg.Anthropic.Model == config.Providers[cfg.Provider()].Model {
 			cfg.Anthropic.Model = ""
 		}
 		old := map[string]config.Account{}

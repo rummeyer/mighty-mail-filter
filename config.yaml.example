@@ -16,9 +16,15 @@ web:
 #     account: Arbeit
 
 anthropic:
-  # From console.anthropic.com — or leave it out and set ANTHROPIC_API_KEY.
+  # The AI provider: anthropic (default), openai, openrouter or huggingface.
+  # provider: anthropic
+  # Anthropic's key, from console.anthropic.com — or leave it out and set ANTHROPIC_API_KEY.
   api_key: ""
-  # claude-haiku-5-5 (default, enough to sort and search), claude-sonnet-5-5, claude-opus-5-5
+  # The other providers' keys — or OPENAI_API_KEY, OPENROUTER_API_KEY, HF_TOKEN.
+  # keys:
+  #   openai: ""
+  # claude-haiku-5-5 (default, enough to sort and search), claude-sonnet-5-5, claude-opus-5-5;
+  # empty with another provider: its default (gpt-5-mini, openai/gpt-5-mini, openai/gpt-oss-120b)
   model: claude-haiku-5-5
   budget: 5        # US dollars a month; past it the AI is not asked until next month
   auto_sort: false # sort new mail at every fetch; off: only when "Sortieren" is pressed

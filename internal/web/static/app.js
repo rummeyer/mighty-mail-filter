@@ -1189,15 +1189,7 @@ loaders.loud = async () => {
       const buttons = [];
       // No "Abmelden" here: which lists it would leave cannot be seen from a sender's row.
       buttons.push(sureButton(T('Alle löschen', 'Delete all'), '', clear));
-      if (s.taught !== 'spam' && me.admin) { // a rule is for every mailbox: an admin's to make
-        buttons.push(sureButton(T('Immer Spam', 'Always spam'), '', async () => {
-          try {
-            const res = await api('POST', '/api/learned/rule', { text: s.key, spam: true });
-            toast(T(`${s.key}: immer Spam — ${res.marked} Mail(s) markiert, sie kommen in den Spam-Ordner`, `${s.key}: always spam — ${res.marked} mail(s) marked, they go to the junk folder`));
-            loaders.loud();
-          } catch (e) { toast(e.message, true); }
-        }));
-      }
+      // No "Immer Spam" here either: a rule for a whole sender wants a look at its mails first.
       const taught = s.taught ? el('span', `tag ${s.taught === 'spam' ? 'spam' : 'coupon'}`, s.taught === 'spam' ? T('immer Spam', 'always spam') : T('immer erwünscht', 'always wanted')) : null;
       return el('li', 'sender-row', el('span', 'count-big', s.count.toLocaleString(LOCALE)),
         el('div', 'grow', el('div', 'who', who, taught ? ' ' : '', taught), el('div', 'note', facts)),
@@ -1286,7 +1278,6 @@ loaders.log = async () => {
     $('log').textContent = lines.join('\n') || T('(noch leer)', '(empty so far)');
     $('log').scrollTop = $('log').scrollHeight;
     $('clear-log').disabled = lines.length === 0;
-    $('log-note').textContent = lines.length ? T(`${lines.length} Zeilen, die letzten 500 bleiben`, `${lines.length} lines, the last 500 kept`) : '';
   } catch (e) { toast(e.message, true); }
 };
 // Empties the log, on disk too — after "Sicher?".
@@ -1459,13 +1450,14 @@ loaders.settings = async () => {
   // The one shown: the one picked before, else the one picked above the tabs, else the first.
   const cards = [...$('accounts').children];
   showAccount(cards.find((c) => c.value().was === shownAccount) || cards.find((c) => c.value().was === account()) || cards[0]);
-  $('api-key').value = '';
-  $('api-key').placeholder = settings.hasKey ? T('gespeichert', 'saved') : 'sk-ant-…';
-  $('key-note').textContent = settings.keyFromEnv ? T('Der Key kommt aus ANTHROPIC_API_KEY.', 'The key comes from ANTHROPIC_API_KEY.')
-    : settings.hasKey ? '' : T('Ohne Key liest das Programm nur die Mails — die KI fragt es erst mit einem.', 'Without a key the mail is only read — the AI is asked once there is one.');
-  const model = $('model');
-  if (![...model.options].some((o) => o.value === settings.model)) model.append(el('option', '', settings.model));
-  model.value = settings.model;
+  // The AI provider: each with its key kept apart, its models to choose from, any typed.
+  const provider = $('provider');
+  provider.replaceChildren(...Object.entries(settings.providers)
+    .sort(([a], [b]) => (a === 'anthropic' ? -1 : b === 'anthropic' ? 1 : a.localeCompare(b)))
+    .map(([id, p]) => { const o = el('option', '', p.name); o.value = id; return o; }));
+  provider.value = settings.provider;
+  $('model').value = settings.model;
+  showProvider(false);
   $('minutes').value = settings.minutes;
   $('days').value = settings.days;
   $('all-mail').checked = settings.allMail;
@@ -1514,6 +1506,19 @@ loaders.settings = async () => {
     ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach Name und Passwort.', 'The page answers the home network only and always asks for a name and password.')
     : T('Die Seite antwortet nur im Heimnetz, noch ohne Benutzer: sie fragt niemanden. Der erste Benutzer muss Admin sein.', 'The page answers the home network only, no users yet: it asks no one. The first user must be an admin.');
 };
+
+/** The provider picked: its key as kept or not, its models; switched, its own default model. */
+function showProvider(switched) {
+  const p = settings.providers[$('provider').value];
+  if (!p) return;
+  $('api-key').value = '';
+  $('api-key').placeholder = p.hasKey ? T('gespeichert', 'saved') : T('API-Key eintragen', 'enter the API key');
+  $('key-note').textContent = p.keyFromEnv ? T(`Der Key kommt aus ${p.env}.`, `The key comes from ${p.env}.`)
+    : p.hasKey ? '' : T('Ohne Key liest das Programm nur die Mails — die KI fragt es erst mit einem.', 'Without a key the mail is only read — the AI is asked once there is one.');
+  $('models').replaceChildren(...p.models.map((m) => { const o = el('option'); o.value = m; return o; }));
+  if (switched && !p.models.includes($('model').value)) $('model').value = p.model;
+}
+$('provider').addEventListener('change', () => showProvider(true));
 
 /**
  * A user's row: name, password (left empty: as it was), admin or not, and — for one not an
@@ -1652,7 +1657,8 @@ $('save-settings').addEventListener('click', async () => {
   const body = {
     users: [...$('users').children].map((li) => li.user()),
     apiKey: $('api-key').value.trim(),
-    model: $('model').value,
+    provider: $('provider').value,
+    model: $('model').value.trim(),
     accounts: [...$('accounts').children].map((card) => card.value()),
     minutes: Number($('minutes').value) || 0,
     days: Number($('days').value) || 0,

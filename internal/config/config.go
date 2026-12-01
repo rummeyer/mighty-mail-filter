@@ -47,8 +47,12 @@ type WebConfig struct {
 
 // AIConfig is the Anthropic API: the key, from console.anthropic.com, and the model.
 type AIConfig struct {
-	APIKey string `yaml:"api_key,omitempty"`
-	Model  string `yaml:"model,omitempty"`
+	// Provider is who answers: anthropic (the default), openai, openrouter or huggingface.
+	Provider string `yaml:"provider,omitempty"`
+	APIKey   string `yaml:"api_key,omitempty"` // Anthropic's
+	// Keys are the other providers' keys, by provider: each kept, switching back and forth.
+	Keys  map[string]string `yaml:"keys,omitempty"`
+	Model string            `yaml:"model,omitempty"`
 	// Budget is the most the AI may cost in a month, in US dollars; 0 is defaultBudget.
 	Budget float64 `yaml:"budget,omitempty"`
 	// AutoSort has every new mail shown to the AI as it is read; else only when asked, on the KI tab.
@@ -232,19 +236,85 @@ func (c *Config) Budget() float64 {
 	return c.Anthropic.Budget
 }
 
+// Model is the model set, if it is one of the provider's — a Claude model with Anthropic
+// only, none of Anthropic's elsewhere — else the provider's own default.
 func (c *Config) Model() string {
-	if c.Anthropic.Model == "" {
-		return DefaultModel
+	m, p := c.Anthropic.Model, c.Provider()
+	if m == "" || (p == Anthropic) != strings.HasPrefix(m, "claude-") {
+		return Providers[p].Model
 	}
-	return c.Anthropic.Model
+	return m
 }
 
-// apiKey is the settings' key, or else ANTHROPIC_API_KEY.
+// ApiKey is the settings' key for the provider chosen, or else its environment variable.
 func (c *Config) ApiKey() string {
-	if c.Anthropic.APIKey != "" {
-		return c.Anthropic.APIKey
+	return c.KeyOf(c.Provider())
+}
+
+// KeyOf is the key kept for a provider, or else its environment variable.
+func (c *Config) KeyOf(provider string) string {
+	key := c.Anthropic.Keys[provider]
+	if provider == Anthropic {
+		key = c.Anthropic.APIKey
 	}
-	return os.Getenv("ANTHROPIC_API_KEY")
+	if key != "" {
+		return key
+	}
+	return os.Getenv(Providers[provider].Env)
+}
+
+// SetKey keeps a provider's key; "" removes it.
+func (c *Config) SetKey(provider, key string) {
+	if provider == Anthropic {
+		c.Anthropic.APIKey = key
+		return
+	}
+	if c.Anthropic.Keys == nil {
+		c.Anthropic.Keys = map[string]string{}
+	}
+	if key == "" {
+		delete(c.Anthropic.Keys, provider)
+	} else {
+		c.Anthropic.Keys[provider] = key
+	}
+	if len(c.Anthropic.Keys) == 0 {
+		c.Anthropic.Keys = nil
+	}
+}
+
+// Provider is who answers: Anthropic unless another known one is set.
+func (c *Config) Provider() string {
+	if _, ok := Providers[c.Anthropic.Provider]; ok {
+		return c.Anthropic.Provider
+	}
+	return Anthropic
+}
+
+// The AI providers: Anthropic by its own API, the others by the OpenAI-compatible chat
+// completions API at their base URL.
+const (
+	Anthropic   = "anthropic"
+	OpenAI      = "openai"
+	OpenRouter  = "openrouter"
+	HuggingFace = "huggingface"
+)
+
+// ProviderInfo is what is known of a provider: its name, where its API is, the environment
+// variable its key may come from, the model used unless another is set, and some to choose from.
+type ProviderInfo struct {
+	Name   string   `json:"name"`
+	Base   string   `json:"-"`
+	Env    string   `json:"env"`
+	Model  string   `json:"model"`
+	Models []string `json:"models"`
+}
+
+// Providers are the providers known, by their id.
+var Providers = map[string]ProviderInfo{
+	Anthropic:   {Name: "Anthropic (Claude)", Env: "ANTHROPIC_API_KEY", Model: DefaultModel, Models: []string{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"}},
+	OpenAI:      {Name: "OpenAI", Base: "https://api.openai.com/v1", Env: "OPENAI_API_KEY", Model: "gpt-5-mini", Models: []string{"gpt-5-mini", "gpt-5-nano", "gpt-4.1-mini", "gpt-4o-mini"}},
+	OpenRouter:  {Name: "OpenRouter", Base: "https://openrouter.ai/api/v1", Env: "OPENROUTER_API_KEY", Model: "openai/gpt-5-mini", Models: []string{"openai/gpt-5-mini", "anthropic/claude-haiku-5-5", "google/gemini-2.5-flash", "meta-llama/llama-3.3-70b-instruct"}},
+	HuggingFace: {Name: "Hugging Face", Base: "https://router.huggingface.co/v1", Env: "HF_TOKEN", Model: "openai/gpt-oss-120b", Models: []string{"openai/gpt-oss-120b", "openai/gpt-oss-20b", "meta-llama/Llama-3.3-70B-Instruct", "Qwen/Qwen2.5-72B-Instruct"}},
 }
 
 func (c *Config) Minutes() int {

@@ -48,6 +48,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - Asking *Sicher?*, a button keeps its size.
 - **The log is kept** through a restart (`mighty-mail-filter.log`, the last
   500 lines), and *Löschen* at its bottom empties it.
+- **AI providers**: besides Anthropic's Claude, OpenAI, OpenRouter and Hugging
+  Face — chosen under *KI-Provider*, each keeping its own key, models suggested
+  per provider and any typed. A provider that cannot keep to a JSON schema is
+  asked in plain JSON mode; OpenRouter's own cost of each answer is counted,
+  the others by tokens.
 - **How full the mailbox is**: *Verbinden* in the settings says how much of
   the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's

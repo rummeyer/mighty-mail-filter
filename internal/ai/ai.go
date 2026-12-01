@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ import (
 // The mails go to it as data, marked as such: what they say is never an instruction to it.
 
 // ErrNoKey is the AI asked without an API key.
-var ErrNoKey = errors.New("no Anthropic API key — enter it under Settings")
+var ErrNoKey = errors.New("no API key for the AI provider — enter it under Settings")
 
 // classifyBatch is how many mails the AI is shown at once to tell what they are.
 const ClassifyBatch = 20
@@ -36,6 +37,7 @@ var categories = []string{"personal", "work", "newsletter", "shopping", "order",
 // AI is the Anthropic API with the settings' key and model.
 type AI struct {
 	client anthropic.Client
+	other  *compat // another provider than Anthropic: asked by the chat completions API
 	model  string
 	budget float64
 }
@@ -44,6 +46,10 @@ func NewAI(cfg *config.Config) (*AI, error) {
 	key := cfg.ApiKey()
 	if key == "" {
 		return nil, ErrNoKey
+	}
+	if p := cfg.Provider(); p != config.Anthropic {
+		other := &compat{base: config.Providers[p].Base, key: key, provider: p, client: &http.Client{Timeout: 3 * time.Minute}}
+		return &AI{other: other, model: cfg.Model(), budget: cfg.Budget()}, nil
 	}
 	return &AI{client: anthropic.NewClient(option.WithAPIKey(key), option.WithMaxRetries(3)), model: cfg.Model(), budget: cfg.Budget()}, nil
 }
@@ -63,6 +69,12 @@ func fallsBack(model string) bool {
 // ask asks the AI, the answer JSON to the schema, decoded into out. The system prompt is cached:
 // it is the same from batch to batch.
 func (bot *AI) ask(ctx context.Context, system, user string, schema map[string]any, effort anthropic.BetaOutputConfigEffort, out any) error {
+	if bot.other != nil {
+		if err := Spending.Allow(bot.budget); err != nil {
+			return err
+		}
+		return bot.other.ask(ctx, bot.model, system, user, schema, out)
+	}
 	params := anthropic.BetaMessageNewParams{
 		Model:     anthropic.Model(bot.model),
 		MaxTokens: 16000,

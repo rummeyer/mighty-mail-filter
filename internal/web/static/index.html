@@ -172,19 +172,16 @@
         <div id="account-bar" class="account-bar"></div>
         <div id="accounts"></div>
 
-        <h2><span lang="de">KI</span><span lang="en">AI</span></h2>
+        <h2><span lang="de">KI-Provider</span><span lang="en">AI provider</span></h2>
         <div class="grid">
-          <label><span lang="de">Anthropic API-Key</span><span lang="en">Anthropic API key</span><input type="password" id="api-key" autocomplete="off"></label>
-          <label><span lang="de">Modell</span><span lang="en">Model</span><select id="model">
-            <option value="claude-haiku-5-5">Claude Haiku 5.5 — 0,10 / 0,50 $</option>
-            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — 2 / 10 $</option>
-            <option value="claude-opus-5-5">Claude Opus 5.5 — 4 / 20 $</option>
-          </select></label>
+          <label><span lang="de">Provider</span><span lang="en">Provider</span><select id="provider"></select></label>
+          <label><span lang="de">API-Key</span><span lang="en">API key</span><input type="password" id="api-key" autocomplete="off"></label>
+          <label><span lang="de">Modell</span><span lang="en">Model</span><input id="model" list="models" autocomplete="off" spellcheck="false"><datalist id="models"></datalist></label>
           <label><span lang="de">Budget im Monat ($)</span><span lang="en">Budget a month ($)</span><input type="number" id="budget" min="0" max="1000" step="0.5"></label>
           <label class="check"><input type="checkbox" id="auto-sort"><span lang="de">Neue Mails durch KI verarbeiten</span><span lang="en">Process new mails by AI</span></label>
         </div>
         <p class="note" id="key-note"></p>
-        <p class="note"><span lang="de">Die Mails gehen dafür an die Anthropic API: Absender, Betreff und der Anfang des Textes. Preise je Million Tokens, Eingabe / Ausgabe. Haiku kostet ein Vierzigstel von Opus und reicht zum Sortieren und Suchen. Die KI wird nur auf dem Reiter KI gefragt; ist das Budget des Monats verbraucht, gar nicht mehr.</span><span lang="en">For this the mails go to the Anthropic API: sender, subject and the beginning of the text. Prices per million tokens, input / output. Haiku costs a fortieth of Opus and does for sorting and searching. The AI is only asked on the AI tab; once the month's budget is used up, not at all.</span></p>
+        <p class="note"><span lang="de">Die Mails gehen dafür an den gewählten Provider: Absender, Betreff und der Anfang des Textes. Jeder Provider behält seinen eigenen Key. Claude Haiku und GPT-5 mini kosten etwa einen Cent je hundert Mails; OpenRouter meldet die echten Kosten jeder Antwort, sonst wird nach Tokens gerechnet, bei unbekannten Modellen eher zu hoch. Ist das Budget des Monats verbraucht, wird die KI bis zum nächsten Monat nicht mehr gefragt.</span><span lang="en">For this the mails go to the provider chosen: sender, subject and the beginning of the text. Each provider keeps its own key. Claude Haiku and GPT-5 mini cost about a cent per hundred mails; OpenRouter says what each answer really cost, otherwise it is counted by tokens, on the high side for models not known. Once the month's budget is used up, the AI is not asked until the next month.</span></p>
 
         <h2><span lang="de">Verarbeitung</span><span lang="en">Processing</span></h2>
         <div class="grid">
