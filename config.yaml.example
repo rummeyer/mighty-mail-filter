@@ -2,8 +2,18 @@
 # the page never shows the passwords or the key again. Keep this file readable by you only.
 
 web:
-  # Where the page is served. It answers the home network only; with a password, always with a login.
+  # Where the page is served. It answers the home network only; with users, always with a login.
   listen: ":8596"
+
+# Who logs in, each with a password of their own (bcrypt, set on the page). Admins see everything;
+# anyone else only Spam, Automails and Aufräumen of their mailbox. None: no login at all.
+# users:
+#   - name: Erika Muster
+#     password: ""
+#     admin: true
+#   - name: J. Doe
+#     password: ""
+#     account: Arbeit
 
 anthropic:
   # From console.anthropic.com — or leave it out and set ANTHROPIC_API_KEY.
@@ -33,7 +43,7 @@ spam:
   auto_move: false      # what the AI alone takes for spam, at most two weeks old, to the junk folder
 
 lists:
-  stay_subscribed: false # true: deleting a newsletter or marking it as spam does not unsubscribe
+  stay_subscribed: false # true: marking a newsletter as spam does not unsubscribe ("Abmelden & löschen" always does)
 
 coupons:
   delete_expired: false # expired coupons, and old ones without a date, to the trash on their own

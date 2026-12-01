@@ -135,7 +135,7 @@ func TestDeleteUnsubscribes(t *testing.T) {
 	if l := st.Learned().Unsubscribed; len(l) != 1 || l[0].Addr != "news@acme.example" || l[0].Error != "" {
 		t.Errorf("noted: %+v", l)
 	}
-	// Staying subscribed: moved only.
+	// Staying subscribed: spam is moved only — a button "Abmelden" still leaves.
 	acc2 := imapServer(t, newsletter(srv.URL+"/u/3", "Week 3"))
 	cfg.change(func(c *Config) error { c.Accounts = []Account{acc2}; c.Lists.StaySubscribed = true; return nil })
 	syncAccount(acc2, st, time.Now().AddDate(-30, 0, 0))
@@ -143,8 +143,9 @@ func TestDeleteUnsubscribes(t *testing.T) {
 	for _, m := range st.All(func(m *Mail) bool { return m.Unsubscribe != "" }) {
 		more = append(more, m.ID)
 	}
-	if _, u, err := f.DeleteEach(more, true, nil); err != nil || u.Left != 0 || len(got()) != 1 {
-		t.Errorf("stay subscribed: %+v %v %q", u, err, got())
+	// (The memory server has no junk folder to move to: only the lists are looked at.)
+	if _, _, u, _ := f.MarkSpamEach(more, true, nil, nil); u.Left != 0 || len(got()) != 1 {
+		t.Errorf("stay subscribed: %+v %q", u, got())
 	}
 }
 

@@ -1,6 +1,6 @@
 'use strict';
 
-// The login: the password, where one is set. Without one, or logged in already, on to the page.
+// The login: who, and their password. Without users, or logged in already, on to the page.
 const $ = (id) => document.getElementById(id);
 const LANG = document.documentElement.dataset.lang === 'en' ? 'en' : 'de';
 if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
@@ -11,6 +11,13 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
     location.replace('/');
     return;
   }
+  // The users A–Z; the one who logged in here last picked.
+  const names = [...(session?.names || [])].sort((a, b) => a.localeCompare(b, LANG, { sensitivity: 'base' }));
+  let last = '';
+  try { last = localStorage.getItem('mmf-user') || ''; } catch { /* none kept */ }
+  $('name').replaceChildren(...names.map((n) => { const o = document.createElement('option'); o.value = o.textContent = n; return o; }));
+  if (names.includes(last)) $('name').value = last;
+  $('name-label').hidden = names.length < 2;
   $('password').focus();
 })();
 
@@ -20,9 +27,10 @@ $('login').addEventListener('submit', async (e) => {
   const res = await fetch('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Lang': LANG },
-    body: JSON.stringify({ password: $('password').value }),
+    body: JSON.stringify({ name: $('name').value, password: $('password').value }),
   });
   if (res.ok) {
+    try { localStorage.setItem('mmf-user', $('name').value); } catch { /* not kept then */ }
     location.replace('/');
     return;
   }

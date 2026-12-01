@@ -622,11 +622,10 @@ type Unsubscribed struct {
 }
 
 // unsubscribe leaves the lists the mails came by, where they offer it in one click — before
-// they are moved away, their headers read afresh where it is: each sender's list once. Not if the
-// settings say to stay subscribed.
+// they are moved away, their headers read afresh where it is: each sender's list once.
 func (f *Filter) unsubscribe(cfg *Config, mails []Mail) Unsubscribed {
 	var out Unsubscribed
-	if cfg.Lists.StaySubscribed || len(mails) == 0 {
+	if len(mails) == 0 {
 		return out
 	}
 	groups, places := byPlace(mails)
@@ -776,7 +775,11 @@ func (f *Filter) MarkSpamEach(ids []string, spam bool, learn []string, step func
 		return 0, 0, Unsubscribed{}, err
 	}
 	if spam {
-		u := f.unsubscribe(cfg, mails)
+		// Spam's lists left only if the settings say so; a button "Abmelden" always leaves them.
+		var u Unsubscribed
+		if !cfg.Lists.StaySubscribed {
+			u = f.unsubscribe(cfg, mails)
+		}
 		n, err := f.moveToEach(cfg, mails, true, whySpam, step)
 		f.log.Printf("%d mail(s) marked as spam, %d moved to the junk folder", len(mails), n)
 		return len(mails), 0, u, err

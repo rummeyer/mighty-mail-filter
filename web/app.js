@@ -251,11 +251,17 @@ foldGroups($('tab-spam'), { open: true }); // spam and not spam: open at first
 foldGroups($('tab-learned'), { open: true }); // short lists: open at first
 foldGroups($('tab-cleanup'));
 
+// Who is logged in: an admin sees everything; anyone else the Spam, Automails and Aufräumen tabs,
+// of the mailbox given them — no pick of it. Without users, everyone is an admin.
+let me = { admin: true, name: '', account: '' };
+const USER_TABS = ['spam', 'bulk', 'cleanup'];
+const mayTab = (name) => me.admin || USER_TABS.includes(name);
+
 function showTab() {
   // Coupons and parcels were tabs of their own: now in Automails.
   if (['#coupons', '#shipments'].includes(location.hash)) { history.replaceState(null, '', '#bulk'); }
-  const name = (location.hash || '#search').slice(1);
-  const known = document.getElementById(`tab-${name}`) ? name : 'search';
+  const name = (location.hash || (me.admin ? '#search' : '#spam')).slice(1);
+  const known = document.getElementById(`tab-${name}`) && mayTab(name) ? name : (me.admin ? 'search' : 'spam');
   for (const tab of document.querySelectorAll('.tab')) tab.hidden = tab.id !== `tab-${known}`;
   for (const a of document.querySelectorAll('.tabs a')) a.classList.toggle('on', a.getAttribute('href') === `#${known}`);
   loaders[known]?.();
@@ -267,7 +273,7 @@ function showTab() {
 let manyAccounts = false;
 function showPick() {
   const name = (location.hash || '#search').slice(1);
-  $('account-pick').hidden = !manyAccounts || !['search', 'spam', 'bulk', 'cleanup'].includes(name);
+  $('account-pick').hidden = !me.admin || !manyAccounts || !['search', 'spam', 'bulk', 'cleanup'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -647,7 +653,7 @@ class MailList {
       return b;
     });
     const count = el('span', 'note grow', T(`${n.toLocaleString(LOCALE)} von ${this.mails.size.toLocaleString(LOCALE)} ausgewählt`, `${n.toLocaleString(LOCALE)} of ${this.mails.size.toLocaleString(LOCALE)} selected`));
-    const buttons = this.buttons.map(({ label, className, run, decide }) => {
+    const buttons = this.buttons.map(({ label, className, run, decide, when }) => {
       const b = button(typeof label === 'function' ? label(n, this.mails.size - n) : label, className || '', async () => {
         const ids = this.ticked();
         const chosen = new Set(ids);
@@ -663,6 +669,8 @@ class MailList {
         }
       });
       b.disabled = decide ? this.mails.size === 0 : n === 0;
+      // when: shown only while what is ticked calls for it.
+      if (when) b.hidden = !when(this.ticked().map((id) => this.mails.get(id)).filter(Boolean));
       return b;
     });
     this.actions.replaceChildren(...picks, count, ...buttons);
@@ -705,7 +713,8 @@ async function markSpam(ids, list, spam) {
     + (res.back ? T(`, ${res.back} zurück im Posteingang`, `, ${res.back} back in the inbox`) : '')) + leftText(res.unsubscribed), !!res.unsubscribed?.failed);
 }
 
-const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: deleteMails };
+// Deleting never leaves a list: that is what "Abmelden & löschen" is for.
+const deleteButton = { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) };
 const spamButton = { label: T('Spam', 'Spam'), run: (ids, list) => markSpam(ids, list, true) };
 // Not spam: marked so, and off the list at once — done with, wherever it was.
 const hamButton = { label: T('Kein Spam', 'Not spam'), run: async (ids, list) => { await markSpam(ids, list, false); list.remove(ids); } };
@@ -966,9 +975,15 @@ loaders.spam = async () => {
 const clearButton = { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) };
 // What comes ticked, as the server says (m.tick), as a pick of its own.
 const ticked = (label) => ({ label, pick: (m) => !!m.tick });
-const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))] });
+// Unsubscribe & delete: there as soon as a mail ticked can be left in one click.
+const leaveButton = {
+  label: T('Abmelden & löschen', 'Unsubscribe & delete'),
+  run: (ids, list) => deleteMails(ids, list, false),
+  when: (mails) => mails.some((m) => m.unsubscribe),
+};
+const couponList = new MailList($('coupon-list'), $('coupon-actions'), [leaveButton, clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))] });
 
-const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton], { picks: [ticked(T('Erledigte', 'Done with'))] });
+const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [leaveButton, clearButton], { picks: [ticked(T('Erledigte', 'Done with'))] });
 loaders.shipments = async () => {
   try {
     const mails = mine((await api('GET', '/api/shipments')).mails);
@@ -979,10 +994,7 @@ loaders.shipments = async () => {
     }), T('Keine Sendungen gefunden.', 'No parcels found.'));
   } catch (e) { toast(e.message, true); }
 };
-const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
-  { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
-  clearButton,
-], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
+const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [leaveButton, clearButton], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
   await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),
@@ -1162,7 +1174,7 @@ loaders.loud = async () => {
       const buttons = [];
       if (s.unsubscribe) buttons.push(sureButton(T('Abmelden & alle löschen', 'Unsubscribe & delete all'), '', clear(true)));
       buttons.push(sureButton(T('Alle löschen', 'Delete all'), '', clear(false)));
-      if (s.taught !== 'spam') {
+      if (s.taught !== 'spam' && me.admin) { // a rule is for every mailbox: an admin's to make
         buttons.push(sureButton(T('Immer Spam', 'Always spam'), '', async () => {
           try {
             const res = await api('POST', '/api/learned/rule', { text: s.key, spam: true });
@@ -1472,13 +1484,52 @@ loaders.settings = async () => {
   $('report-note').textContent = to.length
     ? T(`Geht an jedes Postfach mit seiner eigenen Woche — ${to.join(' · ')}.`, `Goes to each mailbox with its own week — ${to.join(' · ')}.`)
     : T('Kein Postfach hat eine Mail-Adresse als Benutzer: der Rückblick geht an niemanden.', 'No mailbox has a mail address as its user: the review goes to no one.');
-  $('web-password').value = '';
-  $('access-note').textContent = settings.hasPassword
-    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach dem Passwort.', 'The page answers the home network only and always asks for the password.')
-    : T('Die Seite antwortet nur im Heimnetz, noch ohne Passwort. Ist eines gesetzt, fragt sie immer danach.', 'The page answers the home network only, no password yet. Once one is set, it always asks for it.');
-  $('password-de').textContent = settings.hasPassword ? 'Neues Passwort' : 'Passwort setzen';
-  $('password-en').textContent = settings.hasPassword ? 'New password' : 'Set password';
+  $('users').replaceChildren(...settings.users.map((u) => userRow(u)));
+  $('access-note').textContent = settings.users.length
+    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach Name und Passwort.', 'The page answers the home network only and always asks for a name and password.')
+    : T('Die Seite antwortet nur im Heimnetz, noch ohne Benutzer: sie fragt niemanden. Der erste Benutzer muss Admin sein.', 'The page answers the home network only, no users yet: it asks no one. The first user must be an admin.');
 };
+
+/**
+ * A user's row: name, password (left empty: as it was), admin or not, and — for one not an
+ * admin — the mailbox they work with, from the mailboxes as the cards have them now.
+ */
+function userRow(u = { name: '', was: '', admin: false, account: '', hasPassword: false }) {
+  const name = el('input', 'grow');
+  name.value = u.name;
+  name.placeholder = T('Name', 'Name');
+  name.setAttribute('aria-label', T('Name', 'Name'));
+  const pass = el('input');
+  pass.type = 'password';
+  pass.autocomplete = 'new-password';
+  pass.placeholder = u.hasPassword ? T('Passwort gespeichert', 'password saved') : T('Passwort', 'Password');
+  pass.setAttribute('aria-label', T('Passwort', 'Password'));
+  const adminBox = el('input');
+  adminBox.type = 'checkbox';
+  adminBox.checked = u.admin;
+  const admin = el('label', 'check', adminBox, 'Admin');
+  const mailbox = el('select');
+  mailbox.setAttribute('aria-label', T('Postfach', 'Mailbox'));
+  const names = [...$('accounts').children].map((c) => c.value().name).filter(Boolean)
+    .sort((x, y) => x.localeCompare(y, LOCALE, { sensitivity: 'base' }));
+  const none = el('option', '', T('— Postfach —', '— mailbox —'));
+  none.value = '';
+  mailbox.replaceChildren(none, ...names.map((n) => { const o = el('option', '', n); o.value = n; return o; }));
+  mailbox.value = names.includes(u.account) ? u.account : '';
+  const showMailbox = () => { mailbox.hidden = adminBox.checked; };
+  adminBox.addEventListener('change', showMailbox);
+  showMailbox();
+  const li = el('li', 'user-row', name, pass, admin, mailbox,
+    removeX(T('Benutzer entfernen', 'Remove user'), () => { li.remove(); unsaved(); }));
+  li.value = () => ({ name: name.value.trim(), was: u.was || '', admin: adminBox.checked, account: adminBox.checked ? '' : mailbox.value, password: pass.value });
+  return li;
+}
+$('user-add').addEventListener('click', () => {
+  const row = userRow({ name: '', was: '', admin: $('users').children.length === 0, account: '', hasPassword: false });
+  $('users').append(row);
+  unsaved();
+  row.querySelector('input').focus();
+});
 
 $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mail').checked; $('days-label').classList.toggle('off', $('all-mail').checked); });
 // ── The mailboxes: one at a time, picked in a list, as in the settings of Appliance Monitor ──
@@ -1573,7 +1624,7 @@ $('report-test').addEventListener('click', async () => {
 $('save-settings').addEventListener('click', async () => {
   if (!sure($('save-settings'))) return;
   const body = {
-    password: $('web-password').value,
+    users: [...$('users').children].map((li) => li.value()),
     apiKey: $('api-key').value.trim(),
     model: $('model').value,
     accounts: [...$('accounts').children].map((card) => card.value()),
@@ -1681,17 +1732,29 @@ async function refreshStatus() {
   } catch { /* the next try */ }
 }
 
-// Logout only where there is a login.
-const showLogout = () => api('GET', '/api/session').then((s) => { $('logout').hidden = !s.set; }).catch(() => {});
-showLogout();
+// Logout only where there is a login; beside it, who is logged in. The tabs one may not use,
+// gone.
+async function showLogout() {
+  try {
+    const s = await api('GET', '/api/session');
+    $('logout').hidden = !s.set;
+    if (s.user) me = s.user;
+    $('who').textContent = s.set && me.name ? me.name : '';
+    for (const a of document.querySelectorAll('.tabs a')) a.hidden = !mayTab(a.getAttribute('href').slice(1));
+  } catch { /* as it was */ }
+}
 $('logout').addEventListener('click', async () => {
   await api('POST', '/api/logout');
   location.href = '/login';
 });
 
-showTab();
-refreshStatus();
-refreshCounts();
+(async () => {
+  await showLogout();
+  showTab();
+  refreshStatus();
+  refreshCounts();
+  loadAccounts();
+})();
 // Reloaded in the middle of a long action: its dialog again, then the lists as they are now.
 api('GET', '/api/work').then((w) => {
   if (!w.active) return;
@@ -1709,6 +1772,17 @@ function account() { return $('account-filter').value; }
 function mine(mails) { return account() ? mails.filter((m) => m.account === account()) : mails; }
 
 async function loadAccounts() {
+  // One not an admin: their mailbox, fixed — the lists ask for it, the server holds them to it.
+  if (!me.admin) {
+    const select = $('account-filter');
+    const o = el('option', '', me.account);
+    o.value = me.account;
+    select.replaceChildren(o);
+    select.value = me.account;
+    manyAccounts = false;
+    showPick();
+    return;
+  }
   try {
     const { accounts } = await api('GET', '/api/settings');
     const select = $('account-filter');
@@ -1737,4 +1811,3 @@ $('account-filter').addEventListener('change', () => {
   reloadForAccount();
   refreshStatus(); // the status line's count is the mailbox picked
 });
-loadAccounts();

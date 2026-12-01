@@ -17,6 +17,7 @@
       <span id="status" class="status">…</span>
       <button type="button" id="sync-now" class="link run-button"><svg class="run-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg><span lang="de">Verarbeiten</span><span lang="en">Process</span></button>
       <button type="button" id="stop-run" class="link run-button" hidden><svg class="run-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="currentColor"/></svg><span lang="de">Anhalten</span><span lang="en">Stop</span></button>
+      <span id="who" class="who"></span>
       <button type="button" id="logout" class="link" hidden><span lang="de">Abmelden</span><span lang="en">Logout</span></button>
       <span class="lang-switch"><a href="?lang=de" hreflang="de" data-lang-link="de">DE</a><span class="sep">|</span><a href="?lang=en" hreflang="en" data-lang-link="en">EN</a></span>
       <button class="theme-switch" id="theme" type="button">
@@ -184,7 +185,7 @@
           <label class="check"><input type="checkbox" id="all-mail"><span lang="de">Alle Mails verarbeiten</span><span lang="en">Process all mail</span></label>
           <label id="days-label"><span lang="de">Tage zurück</span><span lang="en">Days back</span><input type="number" id="days" min="1" max="36500"></label>
           <label class="check"><input type="checkbox" id="spam-auto"><span lang="de">Spam automatisch in Spam-Ordner verschieben</span><span lang="en">Move spam to the junk folder automatically</span></label>
-          <label class="check" title="Löschen oder als Spam markieren meldet den Newsletter auch ab — wo er Abmelden mit einem Klick anbietet. Aus: nur löschen, angemeldet bleiben."><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter beim Löschen abmelden</span><span lang="en">Unsubscribe newsletters when deleting</span></label>
+          <label class="check" title="Als Spam markieren meldet den Newsletter auch ab — wo er Abmelden mit einem Klick anbietet. Die Knöpfe „Abmelden &amp; löschen“ melden immer ab, „Löschen“ nie."><input type="checkbox" id="unsubscribe"><span lang="de">Newsletter bei Spam abmelden</span><span lang="en">Unsubscribe newsletters marked as spam</span></label>
         </div>
 
         <h2><span lang="de">Automails</span><span lang="en">Automails</span></h2>
@@ -218,10 +219,10 @@
           <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>
 
-        <h2><span lang="de">Zugang</span><span lang="en">Access</span></h2>
-        <div class="grid">
-          <label id="password-label"><span lang="de" id="password-de">Passwort setzen</span><span lang="en" id="password-en">Set password</span><input type="password" id="web-password" autocomplete="new-password" minlength="10"></label>
-        </div>
+        <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>
+        <p class="muted"><span lang="de">Jeder meldet sich mit Namen und eigenem Passwort an. Admins sehen alles; alle anderen nur Spam, Automails und Aufräumen ihres Postfachs.</span><span lang="en">Everyone logs in with a name and a password of their own. Admins see everything; everyone else only Spam, Automails and Clean up of their mailbox.</span></p>
+        <ul id="users" class="rows users"></ul>
+        <div class="actions"><button type="button" id="user-add"><span lang="de">+ Hinzufügen</span><span lang="en">+ Add</span></button></div>
         <p class="note" id="access-note"></p>
 
         <div class="savebar"><span class="note" id="save-note"></span><button type="button" id="discard-settings" hidden><span lang="de">Verwerfen</span><span lang="en">Discard</span></button><button type="button" id="save-settings" class="strong"><span lang="de">Speichern</span><span lang="en">Save</span></button></div>

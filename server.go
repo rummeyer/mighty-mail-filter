@@ -44,7 +44,7 @@ type server struct {
 	mu sync.Mutex
 	// sessions are the logins, by their token's SHA-256: until when. Kept on disk too, so that a
 	// restart logs nobody out; the file holds no token that would let one in.
-	sessions map[string]time.Time
+	sessions map[string]session
 	failures map[string]*failure
 }
 
@@ -54,10 +54,10 @@ type failure struct {
 }
 
 func newServer(cfg *configFile, store *Store, filter *Filter, logs *ringLog) *server {
-	s := &server{cfg: cfg, store: store, filter: filter, logs: logs, sessions: map[string]time.Time{}, failures: map[string]*failure{}}
-	readJSON(s.sessionsPath(), &s.sessions)
+	s := &server{cfg: cfg, store: store, filter: filter, logs: logs, failures: map[string]*failure{}}
+	s.sessions = readSessions(s.sessionsPath())
 	if s.sessions == nil {
-		s.sessions = map[string]time.Time{}
+		s.sessions = map[string]session{}
 	}
 	return s
 }
@@ -74,8 +74,8 @@ func tokenKey(token string) string {
 // saveSessions writes the logins still running; s.mu held.
 func (s *server) saveSessions() {
 	now := time.Now()
-	for k, until := range s.sessions {
-		if now.After(until) {
+	for k, ses := range s.sessions {
+		if now.After(ses.Until) {
 			delete(s.sessions, k)
 		}
 	}
@@ -97,16 +97,19 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
+	// Everyone logged in: the Spam, Automails and Aufräumen tabs, of their mailbox. The rest:
+	// admins only.
 	api := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.guard(h)) }
+	admin := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.guard(s.adminOnly(h))) }
 	api("GET /api/status", s.status)
 	api("POST /api/sync", s.sync)
 	api("POST /api/stop", func(w http.ResponseWriter, r *http.Request) { reply(w, map[string]bool{"stopped": s.filter.Stop()}) })
-	api("POST /api/query", s.query)
+	admin("POST /api/query", s.query)
 	api("POST /api/mails/delete", s.deleteMails)
 	api("POST /api/mails/strip", s.stripMails)
 	api("POST /api/mails/spam", s.markSpam)
 	api("GET /api/work", func(w http.ResponseWriter, r *http.Request) { reply(w, s.filter.Work()) })
-	api("POST /api/assist/do", s.doProposal)
+	admin("POST /api/assist/do", s.doProposal)
 	api("GET /api/spam", s.spamList)
 	api("GET /api/coupons", s.couponList)
 	api("GET /api/shipments", s.shipmentList)
@@ -116,21 +119,21 @@ func (s *server) routes() http.Handler {
 	api("GET /api/big", s.bigList)
 	api("GET /api/history", s.historyList)
 	api("POST /api/history/undo", s.undo)
-	api("GET /api/report/preview", s.reportPreview)
-	api("POST /api/report/test", s.reportTest)
-	api("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
+	admin("GET /api/report/preview", s.reportPreview)
+	admin("POST /api/report/test", s.reportTest)
+	admin("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
 	})
 	api("GET /api/learned", s.learned)
-	api("POST /api/learned/forget", s.forget)
-	api("POST /api/learned/rule", s.rule)
-	api("GET /api/settings", s.getSettings)
-	api("PUT /api/settings", s.putSettings)
-	api("POST /api/accounts/folders", s.folders)
-	api("POST /api/accounts/empty-trash", s.emptyTrash)
-	api("POST /api/accounts/trash", s.trashCount)
-	api("GET /api/log", s.logLines)
+	admin("POST /api/learned/forget", s.forget)
+	admin("POST /api/learned/rule", s.rule)
+	admin("GET /api/settings", s.getSettings)
+	admin("PUT /api/settings", s.putSettings)
+	admin("POST /api/accounts/folders", s.folders)
+	admin("POST /api/accounts/empty-trash", s.emptyTrash)
+	admin("POST /api/accounts/trash", s.trashCount)
+	admin("GET /api/log", s.logLines)
 	api("GET /api/mails/view", s.viewMail)
 	return secure(homeOnly(mux))
 }
@@ -186,35 +189,14 @@ func atHome(ip net.IP) bool {
 	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
-// allowed says whether the request gets in, at home already: without a password set, yes;
-// with one, once logged in.
+// allowed says whether the request gets in, at home already: without users, yes; with them,
+// once logged in as one.
 func (s *server) allowed(r *http.Request) (bool, error) {
-	cfg, err := s.cfg.read()
-	if err != nil {
+	if _, err := s.cfg.read(); err != nil {
 		return false, err
 	}
-	if cfg.Web.Password == "" {
-		return true, nil
-	}
-	return s.loggedIn(r), nil
-}
-
-// loggedIn says whether the request carries a login still valid.
-func (s *server) loggedIn(r *http.Request) bool {
-	c, err := r.Cookie(sessionCookie)
-	if err != nil {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key := tokenKey(c.Value)
-	until, ok := s.sessions[key]
-	if ok && time.Now().After(until) {
-		delete(s.sessions, key)
-		s.saveSessions()
-		return false
-	}
-	return ok
+	_, ok := s.who(r)
+	return ok, nil
 }
 
 // guard lets a call through with a login, or without one when no password is set.
@@ -251,14 +233,23 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
-// session says whether a login is needed, and whether there is one.
+// session says whether a login is needed, who can log in, and who is: an admin or not, and
+// the mailbox one not an admin is held to.
 func (s *server) session(w http.ResponseWriter, r *http.Request) {
 	cfg, ok := s.config(w)
 	if !ok {
 		return
 	}
-	allowed, _ := s.allowed(r)
-	reply(w, map[string]any{"set": cfg.Web.Password != "", "allowed": allowed})
+	names := []string{}
+	for _, u := range cfg.Users {
+		names = append(names, u.Name)
+	}
+	out := map[string]any{"set": len(cfg.Users) > 0, "allowed": false, "names": names}
+	if u, ok := s.who(r); ok {
+		out["allowed"] = true
+		out["user"] = map[string]any{"name": u.Name, "admin": u.Admin, "account": u.Account}
+	}
+	reply(w, out)
 }
 
 // locked is how long an address waits after wrong passwords: 15 min after five, doubling.
@@ -292,6 +283,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
+		Name     string `json:"name"`
 		Password string `json:"password"`
 	}
 	if !read(w, r, &in) {
@@ -301,11 +293,20 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if cfg.Web.Password == "" {
+	if len(cfg.Users) == 0 {
 		reply(w, map[string]bool{"ok": true})
 		return
 	}
-	if bcrypt.CompareHashAndPassword([]byte(cfg.Web.Password), []byte(in.Password)) != nil {
+	// No name given (a page of before) and only one user: that one.
+	if in.Name == "" && len(cfg.Users) == 1 {
+		in.Name = cfg.Users[0].Name
+	}
+	u, known := cfg.user(in.Name)
+	hash := u.Password
+	if !known {
+		hash = dummyHash() // as long as for a name known: a wrong name is not told by the time
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !known {
 		s.failed(ip)
 		s.filter.log.Printf("login failed from %s", ip)
 		fail(w, http.StatusUnauthorized, errors.New(say(r, "Passwort falsch", "wrong password")))
@@ -314,21 +315,22 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	delete(s.failures, ip)
 	s.mu.Unlock()
-	if err := s.startSession(w, r); err != nil {
+	if err := s.startSession(w, r, u.Name); err != nil {
 		fail(w, http.StatusInternalServerError, err)
 		return
 	}
 	reply(w, map[string]bool{"ok": true})
 }
 
-// startSession logs the asker in: after the password, or after setting it on the page.
-func (s *server) startSession(w http.ResponseWriter, r *http.Request) error {
+// startSession logs the asker in as the user: after the password, or after setting up the
+// users on the page.
+func (s *server) startSession(w http.ResponseWriter, r *http.Request, user string) error {
 	token, err := newToken()
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	s.sessions[tokenKey(token)] = time.Now().Add(sessionFor)
+	s.sessions[tokenKey(token)] = session{User: user, Until: time.Now().Add(sessionFor)}
 	s.saveSessions()
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
@@ -357,7 +359,17 @@ func newToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-func (s *server) status(w http.ResponseWriter, r *http.Request) { reply(w, s.filter.Status()) }
+// status is how the filter stands: for one not an admin, the counts of their mailbox only.
+func (s *server) status(w http.ResponseWriter, r *http.Request) {
+	st := s.filter.Status()
+	if held := s.scope(r); held != "" {
+		n := st.ByAccount[held]
+		st.Mails, st.Classified, st.Accounts = n[0], n[1], 1
+		st.ByAccount = map[string][2]int{held: n}
+		st.Error = ""
+	}
+	reply(w, st)
+}
 
 func (s *server) sync(w http.ResponseWriter, r *http.Request) {
 	s.filter.Wake()
@@ -407,6 +419,7 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
+	in.IDs = s.owned(r, in.IDs) // of one not an admin: of their mailbox only
 	label := say(r, "Mails in den Papierkorb", "Mails to the trash")
 	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
 		n, u, err := s.filter.DeleteEach(in.IDs, !in.KeepLists, step)
@@ -420,6 +433,7 @@ func (s *server) stripMails(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
+	in.IDs = s.owned(r, in.IDs) // of one not an admin: of their mailbox only
 	s.startWork(w, r, say(r, "Anhänge löschen", "Deleting attachments"), len(in.IDs), func(step func(int)) (any, error) {
 		return s.filter.StripEach(in.IDs, step)
 	})
@@ -431,6 +445,7 @@ func (s *server) markSpam(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
+	in.IDs = s.owned(r, in.IDs) // of one not an admin: of their mailbox only
 	// Not spam: back to the inbox only those in the junk folder; the others stay where they are.
 	label := say(r, "Als kein Spam markieren", "Marking as not spam")
 	if !in.Spam && s.anyInJunk(in.IDs) {
@@ -520,7 +535,7 @@ func (s *server) spamList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	reply(w, map[string]any{"mails": brief(nonNil(s.store.All(func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) })))})
+	reply(w, map[string]any{"mails": brief(nonNil(s.store.All(s.sees(r, func(m *Mail) bool { return m.IsSpam() && !inJunk(cfg, m) }))))})
 }
 
 // inJunkFolder says by its name whether a mail is in its account's junk folder (not the trash).
@@ -536,7 +551,7 @@ func (s *server) junkList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := brief(s.store.All(func(m *Mail) bool { return inJunkFolder(cfg, m) }))
+	mails := brief(s.store.All(s.sees(r, func(m *Mail) bool { return inJunkFolder(cfg, m) })))
 	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
 	reply(w, map[string]any{"mails": nonNil(mails)})
 }
@@ -547,7 +562,7 @@ func (s *server) couponList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all := s.store.All(func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) })
+	all := s.store.All(s.sees(r, func(m *Mail) bool { return m.Coupon && !m.IsSpam() && !inJunk(cfg, m) }))
 	kept := keptOf(cfg, all) // with the text's beginning, before brief drops it
 	mails := brief(all)
 	slices.SortStableFunc(mails, func(a, b Mail) int {
@@ -592,7 +607,7 @@ func (s *server) bulkList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := brief(s.store.All(func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) }))
+	mails := brief(s.store.All(s.sees(r, func(m *Mail) bool { return cfg.isBulk(m) && !inJunk(cfg, m) })))
 	slices.SortStableFunc(mails, func(a, b Mail) int { return b.Date.Compare(a.Date) })
 	type bulk struct {
 		Mail
@@ -614,7 +629,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all := s.store.All(func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) })
+	all := s.store.All(s.sees(r, func(m *Mail) bool { return m.Shipment != "" && !m.IsSpam() && !inJunk(cfg, m) }))
 	kept := keptOf(cfg, all) // with the text's beginning, before brief drops it
 	mails := brief(all)
 	arrived := arrivals(mails)
@@ -634,6 +649,22 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 // learned is what was taught: senders and rules, example mails, lists left, own domains.
 func (s *server) learned(w http.ResponseWriter, r *http.Request) {
 	l := s.store.Learned()
+	// One not an admin: only the lists left by senders of their mailbox — nothing taught, no
+	// examples, which are everyone's.
+	if held := s.scope(r); held != "" {
+		from := map[string]bool{}
+		for _, m := range s.store.All(func(m *Mail) bool { return m.Account == held }) {
+			from[strings.ToLower(m.FromAddr)] = true
+		}
+		var left []Left
+		for _, u := range l.Unsubscribed {
+			if from[strings.ToLower(u.Addr)] {
+				left = append(left, u)
+			}
+		}
+		reply(w, map[string]any{"unsubscribed": nonNilLeft(left), "spam": []Example{}, "ham": []Example{}, "senders": map[string]string{}})
+		return
+	}
 	if l.Spam == nil {
 		l.Spam = []Example{}
 	}
@@ -684,7 +715,7 @@ func (s *server) rule(w http.ResponseWriter, r *http.Request) {
 // settingsOut are the settings as the page gets them: the secrets only as set or not.
 type settingsOut struct {
 	Listen      string       `json:"listen"`
-	HasPassword bool         `json:"hasPassword"`
+	Users       []userOut    `json:"users"`
 	HasKey      bool         `json:"hasKey"`
 	KeyFromEnv  bool         `json:"keyFromEnv"`
 	Model       string       `json:"model"`
@@ -740,7 +771,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := settingsOut{
-		Listen: cfg.Web.Listen, HasPassword: cfg.Web.Password != "", HasKey: cfg.apiKey() != "",
+		Listen: cfg.Web.Listen, Users: usersOut(cfg), HasKey: cfg.apiKey() != "",
 		KeyFromEnv: cfg.Anthropic.APIKey == "" && cfg.apiKey() != "", Model: cfg.model(), Accounts: []accountOut{},
 		Minutes: cfg.minutes(), Days: cfg.days(), AllMail: cfg.Scan.All, SpamAuto: cfg.Spam.AutoMove, CouponsAuto: cfg.Coupons.DeleteExpired, BulkAuto: cfg.Bulk.DeleteOld,
 		BulkKinds: cfg.bulkKinds(), BulkChoices: bulkChoices, KeepWords: cfg.keepWords(),
@@ -756,7 +787,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 // settingsIn are the settings as the page sends them: a secret left empty stays as it was.
 type settingsIn struct {
-	Password    string       `json:"password"`
+	Users       *[]userOut   `json:"users"` // not sent: as they are
 	APIKey      string       `json:"apiKey"`
 	RemoveKey   bool         `json:"removeKey"`
 	Model       string       `json:"model"`
@@ -783,17 +814,17 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var renamed [][2]string
+	var users usersChange
+	hadUsers := false
 	err := s.cfg.changeThen(func(cfg *Config) error {
 		renamed = nil
-		if in.Password != "" {
-			if len(in.Password) < 10 {
-				return errors.New(say(r, "das Passwort braucht mindestens 10 Zeichen", "the password needs at least 10 characters"))
-			}
-			hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+		hadUsers = len(cfg.Users) > 0
+		if in.Users != nil {
+			ch, err := setUsers(r, cfg, *in.Users)
 			if err != nil {
 				return err
 			}
-			cfg.Web.Password = string(hash)
+			users = ch
 		}
 		if in.APIKey != "" {
 			cfg.Anthropic.APIKey = strings.TrimSpace(in.APIKey)
@@ -912,6 +943,17 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if in.Unsubscribe != nil {
 			cfg.Lists.StaySubscribed = !*in.Unsubscribe
 		}
+		// A mailbox renamed: those held to it follow.
+		for _, rn := range renamed {
+			for i := range cfg.Users {
+				if cfg.Users[i].Account == rn[0] {
+					cfg.Users[i].Account = rn[1]
+				}
+			}
+		}
+		if err := cfg.checkUsers(); err != nil {
+			return errors.New(say(r, usersErrorDE(err), err.Error()))
+		}
 		return nil
 	}, func() {
 		for _, r := range renamed {
@@ -923,17 +965,39 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
-	if in.Password != "" {
-		// Whoever set it stays logged in; everyone else is asked for it from now on, logged in
-		// with the old one or not.
-		s.mu.Lock()
-		s.sessions = map[string]time.Time{}
-		s.mu.Unlock()
-		if err := s.startSession(w, r); err != nil {
-			fail(w, http.StatusInternalServerError, err)
-			return
+	if in.Users != nil {
+		// The asker's own login stays — unless their own password changed: then a new one, and
+		// every other login of theirs ends.
+		var keep string
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			keep = tokenKey(c.Value)
 		}
-		s.filter.log.Printf("page password set from %s", clientIP(r))
+		asker, _ := s.sessionUser(r)
+		if users.ended[asker] {
+			keep = ""
+		}
+		s.applyUsers(users, keep)
+		if cfg, err := s.cfg.read(); err == nil && asker != "" && users.ended[asker] {
+			if _, still := cfg.user(asker); still {
+				if err := s.startSession(w, r, asker); err != nil {
+					fail(w, http.StatusInternalServerError, err)
+					return
+				}
+			}
+		}
+		// The first users set up: who did it is logged in, as the first admin.
+		if cfg, err := s.cfg.read(); err == nil && !hadUsers && len(cfg.Users) > 0 {
+			for _, u := range cfg.Users {
+				if u.Admin {
+					if err := s.startSession(w, r, u.Name); err != nil {
+						fail(w, http.StatusInternalServerError, err)
+						return
+					}
+					break
+				}
+			}
+			s.filter.log.Printf("users set up from %s", clientIP(r))
+		}
 	}
 	s.filter.log.Println("settings saved")
 	s.filter.Wake()
@@ -966,6 +1030,13 @@ func (s *server) folders(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) logLines(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"lines": s.logs.Lines()})
+}
+
+func nonNilLeft(l []Left) []Left {
+	if l == nil {
+		return []Left{}
+	}
+	return l
 }
 
 func nonNil(m []Mail) []Mail {
@@ -1096,6 +1167,9 @@ func (s *server) viewMail(w http.ResponseWriter, r *http.Request) {
 		page(status, `<p style="font:14px/1.5 sans-serif;color:#666;padding:12px">`+html.EscapeString(text)+`</p>`)
 	}
 	m, ok := s.store.Get(r.URL.Query().Get("id"))
+	if held := s.scope(r); held != "" && m.Account != held {
+		ok = false
+	}
 	if !ok {
 		note(http.StatusNotFound, say(r, "Diese Mail ist nicht mehr da.", "This mail is gone."))
 		return

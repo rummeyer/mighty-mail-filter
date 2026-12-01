@@ -79,36 +79,43 @@ func TestPasswordLogin(t *testing.T) {
 	s := testServer(t)
 	h := s.routes()
 	home := "10.0.1.2:1000"
-	// No password set: at home, straight in.
+	// No users: at home, straight in.
 	if w := do(h, "GET", "/api/status", "", home); w.Code != 200 {
-		t.Errorf("without a password: %d", w.Code)
+		t.Errorf("without users: %d", w.Code)
 	}
 	if err := setPassword(s.cfg, "short"); err == nil {
 		t.Error("short password taken")
 	}
-	if w := do(h, "PUT", "/api/settings", `{"password":"short"}`, home); w.Code != 400 {
+	short := `{"users":[{"name":"Admin","admin":true,"password":"short"}]}`
+	if w := do(h, "PUT", "/api/settings", short, home); w.Code != 400 {
 		t.Errorf("short password: %d", w.Code)
 	}
-	// Set on the page: whoever set it stays in, everyone else is asked.
-	w := do(h, "PUT", "/api/settings", `{"password":"a long enough secret"}`, home)
+	if w := do(h, "PUT", "/api/settings", `{"users":[{"name":"Admin","password":"a long enough secret"}]}`, home); w.Code != 400 {
+		t.Errorf("no admin: %d", w.Code)
+	}
+	// Set up on the page: whoever did it is in, as the admin; everyone else is asked.
+	w := do(h, "PUT", "/api/settings", `{"users":[{"name":"Admin","admin":true,"password":"a long enough secret"}]}`, home)
 	if w.Code != 200 || len(w.Result().Cookies()) == 0 {
-		t.Fatalf("set password: %d %s", w.Code, w.Body)
+		t.Fatalf("set up: %d %s", w.Code, w.Body)
 	}
 	if w := do(h, "GET", "/api/status", "", home, w.Result().Cookies()[0]); w.Code != 200 {
-		t.Errorf("who set it: %d", w.Code)
+		t.Errorf("who set it up: %d", w.Code)
 	}
 	if w := do(h, "GET", "/api/status", "", home); w.Code != 401 {
-		t.Errorf("with a password, at home too: %d", w.Code)
+		t.Errorf("with users, at home too: %d", w.Code)
 	}
 	for i := 0; i < 5; i++ {
-		if w := do(h, "POST", "/api/login", `{"password":"wrong"}`, "192.168.5.9:1"); w.Code != 401 {
+		if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"wrong"}`, "192.168.5.9:1"); w.Code != 401 {
 			t.Errorf("wrong password: %d", w.Code)
 		}
 	}
-	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.9:1"); w.Code != 429 {
+	if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"a long enough secret"}`, "192.168.5.9:1"); w.Code != 429 {
 		t.Errorf("locked after five: %d", w.Code)
 	}
-	w = do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "192.168.5.10:1")
+	if w := do(h, "POST", "/api/login", `{"name":"Nobody","password":"a long enough secret"}`, "192.168.5.11:1"); w.Code != 401 {
+		t.Errorf("unknown name: %d", w.Code)
+	}
+	w = do(h, "POST", "/api/login", `{"name":"Admin","password":"a long enough secret"}`, "192.168.5.10:1")
 	if w.Code != 200 {
 		t.Fatalf("login: %d", w.Code)
 	}
@@ -119,18 +126,96 @@ func TestPasswordLogin(t *testing.T) {
 	if w := do(h, "GET", "/api/status", "", "192.168.5.10:1", cookie); w.Code != 200 {
 		t.Errorf("logged in: %d", w.Code)
 	}
-	if w := do(h, "PUT", "/api/settings", `{"password":"short"}`, "192.168.5.10:1", cookie); w.Code != 400 {
-		t.Errorf("short password: %d", w.Code)
-	}
-	if w := do(h, "PUT", "/api/settings", `{"removePassword":true}`, "192.168.5.10:1", cookie); w.Code != 200 {
+	// Settings saved without the users: they stay.
+	if w := do(h, "PUT", "/api/settings", `{}`, "192.168.5.10:1", cookie); w.Code != 200 {
 		t.Errorf("settings: %d", w.Code)
 	}
-	if cfg, _ := s.cfg.read(); cfg.Web.Password == "" {
-		t.Error("the page removed the password")
+	if cfg, _ := s.cfg.read(); len(cfg.Users) != 1 {
+		t.Error("the users went")
 	}
-	// Even with a password, from outside there is no login at all.
+	// Even with users, from outside there is no login at all.
 	if w := do(h, "POST", "/api/login", `{"password":"a long enough secret"}`, "203.0.113.10:1"); w.Code != 403 {
 		t.Errorf("login from outside: %d", w.Code)
+	}
+}
+
+// The one page password of before is an admin's, and its logins hold.
+func TestLegacyPassword(t *testing.T) {
+	s := testServer(t)
+	os.WriteFile(s.cfg.path, []byte("web:\n  password: x\n"), 0o600)
+	cfg, _ := s.cfg.read()
+	if len(cfg.Users) != 1 || cfg.Users[0].Name != legacyAdmin || !cfg.Users[0].Admin || cfg.Users[0].Password != "x" || cfg.Web.Password != "" {
+		t.Errorf("%+v %+v", cfg.Users, cfg.Web)
+	}
+	os.WriteFile(s.sessionsPath(), []byte(`{"abc":"2999-01-01T00:00:00Z"}`), 0o600)
+	if got := readSessions(s.sessionsPath()); got["abc"].User != legacyAdmin {
+		t.Errorf("%+v", got)
+	}
+}
+
+// One not an admin sees the Spam, Automails and Aufräumen tabs of their mailbox only.
+func TestUserHeldToMailbox(t *testing.T) {
+	s := testServer(t)
+	h := s.routes()
+	home := "127.0.0.1:1"
+	s.cfg.change(func(c *Config) error {
+		c.Accounts = []Account{{Name: "Erika", Host: "h", User: "erika@example.com"}, {Name: "Max", Host: "h", User: "max@example.com"}}
+		return nil
+	})
+	s.store.Add([]*Mail{
+		{ID: "e", Account: "Erika", Folder: "INBOX", FromAddr: "a@spam.example", Subject: "E", Classified: true, Spam: true},
+		{ID: "m", Account: "Max", Folder: "INBOX", FromAddr: "b@spam.example", Subject: "M", Classified: true, Spam: true},
+	})
+	if w := do(h, "PUT", "/api/settings", `{"accounts":[{"name":"Erika","was":"Erika","host":"h","user":"erika@example.com"},{"name":"Max","was":"Max","host":"h","user":"max@example.com"}],"users":[{"name":"Admin","admin":true,"password":"`+testPassword+`"},{"name":"Erika","account":"Lost","password":"`+testPassword+`"}]}`, home); w.Code != 400 {
+		t.Errorf("a mailbox that is not there: %d", w.Code)
+	}
+	w := do(h, "PUT", "/api/settings", `{"accounts":[{"name":"Erika","was":"Erika","host":"h","user":"erika@example.com"},{"name":"Max","was":"Max","host":"h","user":"max@example.com"}],"users":[{"name":"Admin","admin":true,"password":"`+testPassword+`"},{"name":"Erika","account":"Erika","password":"`+testPassword+`"}]}`, home)
+	if w.Code != 200 {
+		t.Fatalf("set up: %d %s", w.Code, w.Body)
+	}
+	w = do(h, "POST", "/api/login", `{"name":"Erika","password":"`+testPassword+`"}`, home)
+	if w.Code != 200 {
+		t.Fatalf("login: %d", w.Code)
+	}
+	erika := w.Result().Cookies()[0]
+	w = do(h, "GET", "/api/spam?account=Max", "", home, erika)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"e"`) || strings.Contains(w.Body.String(), `"id":"m"`) {
+		t.Errorf("spam: %d %s", w.Code, w.Body)
+	}
+	for _, path := range []string{"/api/settings", "/api/log", "/api/report/preview"} {
+		if w := do(h, "GET", path, "", home, erika); w.Code != 403 {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
+	if w := do(h, "POST", "/api/learned/rule", `{"text":"x.example","spam":true}`, home, erika); w.Code != 403 {
+		t.Errorf("rule: %d", w.Code)
+	}
+	if w := do(h, "GET", "/api/mails/view?id=m", "", home, erika); w.Code == 200 {
+		t.Errorf("another's mail opened: %d", w.Code)
+	}
+	if got := s.owned(httptest.NewRequest("GET", "/", nil), []string{"e", "m"}); len(got) != 0 {
+		t.Errorf("without a login, with users: %v", got)
+	}
+	var ses struct {
+		User struct {
+			Name    string `json:"name"`
+			Admin   bool   `json:"admin"`
+			Account string `json:"account"`
+		} `json:"user"`
+		Names []string `json:"names"`
+	}
+	json.Unmarshal(do(h, "GET", "/api/session", "", home, erika).Body.Bytes(), &ses)
+	if ses.User.Name != "Erika" || ses.User.Admin || ses.User.Account != "Erika" || len(ses.Names) != 2 {
+		t.Errorf("session: %+v", ses)
+	}
+	// The mailbox renamed: she goes along.
+	admin := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`"}`, home).Result().Cookies()[0]
+	w = do(h, "PUT", "/api/settings", `{"accounts":[{"name":"Erika M.","was":"Erika","host":"h","user":"erika@example.com"},{"name":"Max","was":"Max","host":"h","user":"max@example.com"}]}`, home, admin)
+	if w.Code != 200 {
+		t.Fatalf("rename: %d %s", w.Code, w.Body)
+	}
+	if cfg, _ := s.cfg.read(); cfg.Users[1].Account != "Erika M." {
+		t.Errorf("held to %q", cfg.Users[1].Account)
 	}
 }
 
@@ -216,7 +301,7 @@ func TestLoginKept(t *testing.T) {
 		t.Error("the token itself kept on disk")
 	}
 	h := again.routes()
-	w := do(h, "PUT", "/api/settings", `{"password":"another long secret"}`, "127.0.0.1:2", cookie)
+	w := do(h, "PUT", "/api/settings", `{"users":[{"name":"Admin","was":"Admin","admin":true,"password":"another long secret"}]}`, "127.0.0.1:2", cookie)
 	if w.Code != 200 {
 		t.Fatalf("new password: %d", w.Code)
 	}

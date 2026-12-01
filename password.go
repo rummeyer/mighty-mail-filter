@@ -42,8 +42,15 @@ func setPassword(cfg *configFile, password string) error {
 	if err != nil {
 		return err
 	}
+	// The first admin's password; without users, an admin of that name is made.
 	return cfg.change(func(c *Config) error {
-		c.Web.Password = string(hash)
+		for i := range c.Users {
+			if c.Users[i].Admin {
+				c.Users[i].Password = string(hash)
+				return nil
+			}
+		}
+		c.Users = append(c.Users, User{Name: legacyAdmin, Password: string(hash), Admin: true})
 		return nil
 	})
 }

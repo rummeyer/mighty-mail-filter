@@ -23,6 +23,7 @@ const defaultModel = "claude-haiku-5-5"
 // Config is config.yaml.
 type Config struct {
 	Web       WebConfig     `yaml:"web"`
+	Users     []User        `yaml:"users,omitempty"`
 	Anthropic AIConfig      `yaml:"anthropic"`
 	Accounts  []Account     `yaml:"accounts"`
 	Scan      ScanConfig    `yaml:"scan"`
@@ -37,7 +38,8 @@ type Config struct {
 // WebConfig is where the page is served, and its password's bcrypt hash: without one, the page
 // answers the home network only.
 type WebConfig struct {
-	Listen   string `yaml:"listen"`
+	Listen string `yaml:"listen"`
+	// Password is the one page password of before users: read, and made an admin's.
 	Password string `yaml:"password,omitempty"`
 }
 
@@ -317,6 +319,7 @@ func readConfig(path string) (*Config, error) {
 	if cfg.Web.Listen == "" {
 		cfg.Web.Listen = ":8596"
 	}
+	cfg.moveLegacyPassword()
 	return &cfg, nil
 }
 

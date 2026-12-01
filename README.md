@@ -59,7 +59,7 @@ mighty-mail-filter [--config path]
 # The page and the schedule (web.listen, default :8596)
 mighty-mail-filter --config config.yaml
 
-# Set the page's password anew, asked for on the terminal — a forgotten one
+# Set the first admin's password anew, asked for on the terminal — a forgotten one
 mighty-mail-filter --config config.yaml --set-password
 
 # Show version
@@ -101,7 +101,7 @@ Along the top: when mail was processed last and next, and **▶ Verarbeiten** to
 | **Aufräumen** | *Lauteste Absender*: who sends the most where mail arrived — a company with all its addresses, one at a mail provider by its address — with how many, unread, how big, the last; one button for all of a sender's mails: *Abmelden & alle löschen*, *Alle löschen*, or *Immer Spam* as a rule. *Große Mails*: the biggest, not those in the trash, and what all mail read takes together; ticked and deleted as elsewhere, or *Anhänge löschen*: each written anew without its attachments — a line in place of each, saying what it was — the one with them to the trash, so *Rückgängig* in the history brings it back until the trash is emptied. Text, HTML and headers stay as they were; signed or encrypted mails, and flagged ones, are left alone. *Verlauf*: every move of the last 60 days — on its own or at a press, how many, where to, why, the first few — each with *Rückgängig*: the mails are found again where they went, by their Message-ID, and moved back; brought back, the filter does not take them away again. Nothing comes back from an emptied trash. |
 | **Gelernt** | *Absender*: the senders taught, spam ✗ and not spam ✓, each A–Z, ten at a time; a click forgets one, and the marks it made. These are rules and need no AI. Beneath, your own domains, from the mailboxes: wanted when signed by them. *Absender hinzufügen*: an address, a domain (its subdomains, never look-alikes) or a name in the sender's name, *Immer erwünscht* or *Immer Spam* — never one of your own domains, which need no rule. *Spam* and *Kein Spam*: example mails — the newest 40 of each, ten at a time — shown to the AI to judge similar ones from other senders the same way. |
 | **Protokoll** | What was done: mail read, sorted, moved, deleted, lists left, errors. |
-| **Einstellungen** | *Postfächer*: one mailbox at a time, picked in a list, with *+ Hinzufügen* and *Löschen* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Verbinden* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Papierkorb leeren* with the trash's count — after *Sicher?*, erased for good. *KI*: key, model, monthly budget, whether new mail is sorted on its own. *Verarbeitung*: the interval, *Alle Mails verarbeiten* or *Tage zurück*, spam moved on its own, newsletters left when deleted. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Zugang*: the password. Changes count after *Speichern*; leaving unsaved is warned about. |
+| **Einstellungen** | *Postfächer*: one mailbox at a time, picked in a list, with *+ Hinzufügen* and *Löschen* beside it — server, user, password, folders, trash and junk folder, and whether it gets the weekly review (open once a sender address for the review is entered, and the user is an address); *Verbinden* checks the login, lists the folders with how many mails each holds, says how full the mailbox is where the server tells it, and then shows *Papierkorb leeren* with the trash's count — after *Sicher?*, erased for good. *KI*: key, model, monthly budget, whether new mail is sorted on its own. *Verarbeitung*: the interval, *Alle Mails verarbeiten* or *Tage zurück*, spam moved on its own, newsletters left when marked as spam. *Automails*: coupons and old automails deleted on their own, after how many months, which kinds count, and the words that keep a mail. *Benutzer*: name, password, admin or not, and the mailbox of one who is not. Changes count after *Speichern*; leaving unsaved is warned about. |
 
 ### Running it as a service
 
@@ -119,7 +119,7 @@ The page holds the keys to your mailboxes, so it answers **the home network only
 
 ### Logging in
 
-Without a password the page lets you straight in. Set one under *Einstellungen › Zugang* and it always asks for it from then on — changed there, not removed; a new one ends every other login. A login is kept 30 days per browser, its hash on disk (`mighty-mail-filter-sessions.json`), so a restart logs no one out. Five failed tries lock the address out for 15 minutes, doubling. Forgotten? On the machine: `--set-password`.
+Without users the page lets you straight in. Add them under *Einstellungen › Benutzer* — a name and a password of their own each — and it always asks for both from then on; the first must be an admin. **Admins** see and do everything. **Everyone else** sees only *Spam*, *Automails* and *Aufräumen*, of the one mailbox picked for them in their row: no mailbox pick, no rules for every mailbox, no settings — the server holds them to it, whatever a page asks for. A new password ends that user's other logins; a user removed is logged out. A login is kept 30 days per browser, its hash on disk (`mighty-mail-filter-sessions.json`), so a restart logs no one out. Five failed tries lock the address out for 15 minutes, doubling. Forgotten? On the machine: `--set-password` sets the first admin's. The one page password of before becomes an admin named *Admin*, its logins kept.
 
 ## What happens on its own
 
@@ -184,7 +184,14 @@ It holds the mailbox passwords and the key: readable by its owner only; the page
 ```yaml
 web:
   listen: ":8596"            # where the page is served — the home network only
-  password: ""               # bcrypt hash, set on the page or with --set-password
+
+users:                       # who logs in; none: no login, the home network only
+  - name: Erika Muster
+    password: ""             # bcrypt hash, set on the page (or --set-password, the first admin)
+    admin: true              # sees and does everything
+  - name: J. Doe
+    password: ""
+    account: Arbeit          # not an admin: Spam, Automails, Aufräumen of this mailbox only
 
 anthropic:
   api_key: ""                # or ANTHROPIC_API_KEY
@@ -211,7 +218,7 @@ spam:
   auto_move: false           # what the AI alone takes for spam, at most two weeks old
 
 lists:
-  stay_subscribed: false     # true: deleting never unsubscribes
+  stay_subscribed: false     # true: spam never unsubscribes; "Abmelden" buttons always do
 
 coupons:
   delete_expired: false      # expired coupons, and old ones without a date

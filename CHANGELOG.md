@@ -8,6 +8,15 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Users**: each logs in with a name and a password of their own — the login
+  page asks who. Admins see and do everything; anyone else only *Spam*,
+  *Automails* and *Aufräumen*, of the mailbox picked for them, held to it by the
+  server. The one page password of before becomes an admin named *Admin*, its
+  logins kept.
+- **Abmelden & löschen** in every Automails list, as soon as a mail ticked can
+  be left in one click. *Löschen* never leaves a list, in the search neither;
+  the setting is now *Newsletter bei Spam abmelden* and is about spam only.
+
 - **Faked senders found without the AI**: each mail's headers are read for what
   the receiving provider found — SPF, DKIM, DMARC — and what the sender's name
   claims. A failed DMARC check, a name naming another company's domain

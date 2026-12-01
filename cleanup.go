@@ -118,9 +118,13 @@ func biggest(cfg *Config, mails []Mail, n int) []Mail {
 	return out
 }
 
-// ofAccount are the mails of the mailbox the page picked (?account=), or all.
-func ofAccount(r *http.Request, mails []Mail) []Mail {
+// ofAccount are the mails of the mailbox the page picked (?account=), or all — of one not an
+// admin, those of the mailbox given them, whatever the page picked.
+func (s *server) ofAccount(r *http.Request, mails []Mail) []Mail {
 	name := r.URL.Query().Get("account")
+	if held := s.scope(r); held != "" {
+		name = held
+	}
 	if name == "" {
 		return mails
 	}
@@ -133,7 +137,7 @@ func (s *server) senderList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := ofAccount(r, s.store.All(func(*Mail) bool { return true }))
+	mails := s.ofAccount(r, s.store.All(func(*Mail) bool { return true }))
 	reply(w, map[string]any{"senders": loudest(cfg, mails, s.store.Learned().Senders, maxSenders)})
 }
 
@@ -143,7 +147,7 @@ func (s *server) bigList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mails := ofAccount(r, s.store.All(func(*Mail) bool { return true }))
+	mails := s.ofAccount(r, s.store.All(func(*Mail) bool { return true }))
 	var total int64
 	for _, m := range mails {
 		total += int64(m.Size)
@@ -161,6 +165,9 @@ type MoveOut struct {
 // historyList is the moves of the history, the latest first, of the mailbox picked or all.
 func (s *server) historyList(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("account")
+	if held := s.scope(r); held != "" {
+		name = held
+	}
 	out := []MoveOut{}
 	for _, mv := range s.filter.history.Since(time.Now().AddDate(0, 0, -historyDays)) {
 		if name != "" && mv.Account != name {
@@ -184,6 +191,9 @@ func (s *server) undo(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(in.ID, 10, 64)
 	mv, ok := s.filter.history.Get(id)
+	if held := s.scope(r); held != "" && mv.Account != held {
+		ok = false
+	}
 	if err != nil || !ok {
 		fail(w, http.StatusNotFound, errors.New(say(r, "Diese Aktion gibt es nicht mehr", "This action is gone")))
 		return
