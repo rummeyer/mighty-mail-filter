@@ -172,6 +172,26 @@
         <div id="account-bar" class="account-bar"></div>
         <div id="accounts"></div>
 
+        <h2><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h2>
+        <p class="muted"><span lang="de">Jedes Postfach bekommt einmal die Woche eine Mail mit seiner Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender. Sie kommt von einer eigenen Adresse über deren SMTP-Server.</span><span lang="en">Each mailbox gets a mail once a week with its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders. It comes from an address of its own, by its SMTP server.</span></p>
+        <div class="grid">
+          <label class="check wide"><input type="checkbox" id="report-on"><span lang="de">Wochenrückblick schicken</span><span lang="en">Send the weekly review</span></label>
+          <label><span lang="de">Absender-Adresse</span><span lang="en">Sender address</span><input type="email" id="report-from" autocomplete="off" placeholder="filter@example.com"></label>
+          <label><span lang="de">SMTP-Server</span><span lang="en">SMTP server</span><input type="text" id="report-host" autocomplete="off" placeholder="smtp.example.com"></label>
+          <label><span lang="de">Port (465 TLS, 587 STARTTLS)</span><span lang="en">Port (465 TLS, 587 STARTTLS)</span><input type="number" id="report-port" min="1" max="65535"></label>
+          <label><span lang="de">Benutzer (leer: die Adresse)</span><span lang="en">User (empty: the address)</span><input type="text" id="report-user" autocomplete="off"></label>
+          <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="report-password" autocomplete="new-password"></label>
+          <label><span lang="de">Wochentag</span><span lang="en">Day</span><select id="report-day"></select></label>
+          <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="report-hour" min="0" max="23"></label>
+          <label class="wide"><span lang="de">Adresse der Seite (für den Knopf in der Mail, optional)</span><span lang="en">The page's address (for the button in the mail, optional)</span><input type="url" id="report-link" autocomplete="off" placeholder="http://raspberrypi.local:8596"></label>
+        </div>
+        <p class="note" id="report-note"></p>
+        <div class="actions">
+          <select id="report-account" aria-label="Postfach" data-en-aria-label="Mailbox"></select>
+          <button type="button" id="report-preview"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
+          <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
+        </div>
+
         <h2><span lang="de">KI-Provider</span><span lang="en">AI provider</span></h2>
         <div class="grid">
           <label><span lang="de">Provider</span><span lang="en">Provider</span><select id="provider"></select></label>
@@ -202,26 +222,6 @@
             <div id="bulk-kinds" class="kinds"></div>
           </fieldset>
           <label class="wide"><span lang="de">Nie löschen, wenn Betreff oder Text enthält</span><span lang="en">Never delete if the subject or text has</span><textarea id="keep-words" rows="5"></textarea></label>
-        </div>
-
-        <h2><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h2>
-        <p class="muted"><span lang="de">Jedes Postfach bekommt einmal die Woche eine Mail mit seiner Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender. Sie kommt von einer eigenen Adresse über deren SMTP-Server.</span><span lang="en">Each mailbox gets a mail once a week with its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders. It comes from an address of its own, by its SMTP server.</span></p>
-        <div class="grid">
-          <label class="check wide"><input type="checkbox" id="report-on"><span lang="de">Wochenrückblick schicken</span><span lang="en">Send the weekly review</span></label>
-          <label><span lang="de">Absender-Adresse</span><span lang="en">Sender address</span><input type="email" id="report-from" autocomplete="off" placeholder="filter@example.com"></label>
-          <label><span lang="de">SMTP-Server</span><span lang="en">SMTP server</span><input type="text" id="report-host" autocomplete="off" placeholder="smtp.example.com"></label>
-          <label><span lang="de">Port (465 TLS, 587 STARTTLS)</span><span lang="en">Port (465 TLS, 587 STARTTLS)</span><input type="number" id="report-port" min="1" max="65535"></label>
-          <label><span lang="de">Benutzer (leer: die Adresse)</span><span lang="en">User (empty: the address)</span><input type="text" id="report-user" autocomplete="off"></label>
-          <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="report-password" autocomplete="new-password"></label>
-          <label><span lang="de">Wochentag</span><span lang="en">Day</span><select id="report-day"></select></label>
-          <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="report-hour" min="0" max="23"></label>
-          <label class="wide"><span lang="de">Adresse der Seite (für den Knopf in der Mail, optional)</span><span lang="en">The page's address (for the button in the mail, optional)</span><input type="url" id="report-link" autocomplete="off" placeholder="http://raspberrypi.local:8596"></label>
-        </div>
-        <p class="note" id="report-note"></p>
-        <div class="actions">
-          <select id="report-account" aria-label="Postfach" data-en-aria-label="Mailbox"></select>
-          <button type="button" id="report-preview"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
-          <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>
 
         <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>
