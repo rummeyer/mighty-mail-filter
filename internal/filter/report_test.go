@@ -186,3 +186,16 @@ func TestHomeLink(t *testing.T) {
 		t.Errorf("own: %q", got)
 	}
 }
+
+// The subject, the page and the text say the same span.
+func TestReviewSpanAlike(t *testing.T) {
+	w := Week{Account: "Privat", From: time.Date(2026, 11, 24, 8, 0, 0, 0, time.Local), Until: time.Date(2026, 12, 1, 8, 0, 0, 0, time.Local)}
+	const span = "24.11.2026 – 01.12.2026"
+	page, err := w.Html(time.Monday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(w.subject(), span) || !strings.Contains(page, span) || !strings.Contains(w.text(), span) {
+		t.Errorf("subject %q", w.subject())
+	}
+}

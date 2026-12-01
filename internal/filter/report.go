@@ -145,7 +145,7 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fbfbfa;border:1px solid #dedddb;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;color:#2e2e2e;font-size:13px;line-height:1.55;">
 <tr><td align="center" style="padding:26px 28px 6px;text-align:center;"><img src="cid:logo" width="290" align="center" alt="mighty-mail-filter" style="display:inline-block;margin:0 auto;width:290px;max-width:100%;height:auto;border:0;"></td></tr>
 <tr><td style="padding:4px 28px 0;text-align:center;color:#6e6e6e;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Wochenrückblick · {{.Account}}</td></tr>
-<tr><td style="padding:2px 28px 18px;text-align:center;color:#6e6e6e;">{{day .From}} – {{day .Until}}</td></tr>
+<tr><td style="padding:2px 28px 18px;text-align:center;color:#6e6e6e;">{{.Span}}</td></tr>
 
 <tr><td style="padding:0 20px;">
 <table role="presentation" width="100%" cellspacing="8" cellpadding="0"><tr>
@@ -211,7 +211,7 @@ func (w Week) Html(day time.Weekday) (string, error) {
 // text is the review as plain text, for mail programs that show no HTML.
 func (w Week) text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Wochenrückblick %s, %s – %s\n\n", w.Account, w.From.Local().Format("02.01.2006"), w.Until.Local().Format("02.01.2006"))
+	fmt.Fprintf(&b, "Wochenrückblick %s, %s\n\n", w.Account, w.Span())
 	fmt.Fprintf(&b, "Neu angekommen: %s\nIn den Spam-Ordner: %s (%s von selbst)\nIn den Papierkorb: %s (%s von selbst)\n", thousands(w.Arrived), thousands(w.ToJunk), thousands(w.ToJunkBy), thousands(w.ToTrash), thousands(w.ToTrashBy))
 	if w.ToInbox > 0 {
 		fmt.Fprintf(&b, "Zurück in den Posteingang: %s\n", thousands(w.ToInbox))
@@ -263,7 +263,13 @@ func thousands(n int) string {
 
 // subject is the review's subject line.
 func (w Week) subject() string {
-	return fmt.Sprintf("Wochenrückblick %s – %s · %s", w.From.Local().Format("02.01."), w.Until.Local().AddDate(0, 0, -1).Format("02.01.2006"), w.Account)
+	return fmt.Sprintf("Wochenrückblick %s · %s", w.Span(), w.Account)
+}
+
+// Span is the week as said in the subject and the mail alike: from its first day to the day it
+// ends — sent at eight on a Monday, it holds that Monday's early mail too.
+func (w Week) Span() string {
+	return w.From.Local().Format("02.01.2006") + " – " + w.Until.Local().Format("02.01.2006")
 }
 
 // message is the review as a mail: HTML with the logo in it, and plain text beside.

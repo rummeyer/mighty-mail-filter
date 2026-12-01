@@ -12,6 +12,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The weekly review's subject ended its week a day before the mail did: both
+  say the same span now, to the day it was sent.
 - An × removed at once — an example mail under *Learned* forgotten at a click.
   It asks first now: a blinking ?, a second click does it.
 
