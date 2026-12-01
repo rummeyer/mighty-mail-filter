@@ -27,8 +27,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   without its attachments — a line in place of each, saying what it was — and
   the one with them goes to the trash, to be brought back from the history
   until the trash is emptied. Text, HTML and headers stay byte for byte; signed
-  or encrypted mails and flagged ones are left as they are. Each list of the tab
-  shows ten, ten more at a press.
+  or encrypted mails and flagged ones are left as they are.
+- **Every list shows ten**, ten more at each *weitere anzeigen* — mails,
+  senders taught, examples, the lists left, the history.
 - **How full the mailbox is**: *Verbinden* in the settings says how much of
   the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's

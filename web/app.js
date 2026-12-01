@@ -665,7 +665,7 @@ class MailList {
     if (PIN_BARS) requestAnimationFrame(pinBars);
   }
 }
-MailList.PAGE = 40; // rows shown at a time
+MailList.PAGE = 10; // rows shown at a time, ten more at each press
 
 /** What leaving the lists came to, for the notice: "" if nothing was tried. */
 function leftText(u) {
@@ -960,9 +960,9 @@ loaders.spam = async () => {
 const clearButton = { label: T('Löschen', 'Delete'), className: 'danger', run: (ids, list) => deleteMails(ids, list, true) };
 // What comes ticked, as the server says (m.tick), as a pick of its own.
 const ticked = (label) => ({ label, pick: (m) => !!m.tick });
-const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))], page: 20 });
+const couponList = new MailList($('coupon-list'), $('coupon-actions'), [clearButton], { picks: [ticked(T('Abgelaufene & alte', 'Expired & old'))] });
 
-const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton], { picks: [ticked(T('Erledigte', 'Done with'))], page: 20 });
+const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [clearButton], { picks: [ticked(T('Erledigte', 'Done with'))] });
 loaders.shipments = async () => {
   try {
     const mails = mine((await api('GET', '/api/shipments')).mails);
@@ -976,7 +976,7 @@ loaders.shipments = async () => {
 const bulkList = new MailList($('bulk-list'), $('bulk-actions'), [
   { label: T('Abmelden & löschen', 'Unsubscribe & delete'), run: (ids, list) => deleteMails(ids, list, false) },
   clearButton,
-], { byDomain: true, picks: [ticked(T('Alte', 'Old'))], page: 20 });
+], { byDomain: true, picks: [ticked(T('Alte', 'Old'))] });
 // Automails: coupons, parcels and the rest, three lists on one tab.
 loaders.bulk = async () => {
   await Promise.all([loaders.coupons(), loaders.shipments(), loaders.more(),
@@ -1041,12 +1041,13 @@ loaders.learned = async () => {
         .sort((a, b) => a.replace(/^@/, '').localeCompare(b.replace(/^@/, ''), LOCALE, { sensitivity: 'base' }));
       if (list.length === 0) return null;
       // The comma is part of its sender: a line never starts with one, nor is it left behind. The
-      // first ten only, as in the other lists; the rest behind "alle zeigen".
+      // first ten only, as in the other lists; ten more at each "weitere zeigen".
       const p = el('p', 'senders');
       const show = (n) => {
         const shown = list.slice(0, n);
         const chips = shown.flatMap((a, i) => [chip([a, kind], i < shown.length - 1), ' ']);
-        const more = n < list.length ? button(T(`… alle zeigen (${list.length})`, `… show all (${list.length})`), 'link more', () => show(list.length)) : null;
+        const left = list.length - n;
+        const more = left > 0 ? button(T(`… weitere ${Math.min(left, SHORT)} zeigen — noch ${left}`, `… show ${Math.min(left, SHORT)} more — ${left} left`), 'link more', () => show(n + SHORT)) : null;
         p.replaceChildren(el('strong', '', `${title} (${list.length}): `), ...chips, ...(more ? [more] : []));
       };
       show(SHORT);
@@ -1106,16 +1107,9 @@ function showLeft(l) {
   if (left.length === 0) $('left').append(el('li', 'empty', T('Noch nichts: Newsletter löschen oder als Spam markieren meldet sie ab, wo sie es mit einem Klick erlauben.', 'Nothing yet: deleting a newsletter or marking it as spam unsubscribes from it, where it allows that in one click.')));
 }
 
-/** A list of the latest ten, the rest behind "mehr zeigen" — the newest first already; kept are only the latest so many, so not all there ever were. */
+/** A list of the latest, ten at a time — the newest first already; kept are only the latest so many, so not all there ever were. */
 const SHORT = 10;
-function shortList(ul, items) {
-  ul.replaceChildren(...items.slice(0, SHORT));
-  if (items.length <= SHORT) return;
-  const more = button(T(`mehr zeigen (${items.length})`, `show more (${items.length})`), 'link more', () => {
-    ul.replaceChildren(...items);
-  });
-  ul.append(el('li', 'more-row', more));
-}
+function shortList(ul, items) { pagedList(ul, items); }
 
 // ── Aufräumen: the loudest senders, the biggest mails, the history ──
 
@@ -1197,7 +1191,7 @@ const stripButton = {
     } catch (e) { toast(e.message, true); }
   },
 };
-const bigList = new MailList($('big-list'), $('big-actions'), [stripButton, clearButton], { page: STEP });
+const bigList = new MailList($('big-list'), $('big-actions'), [stripButton, clearButton]);
 loaders.big = async () => {
   try {
     const { mails, total } = await api('GET', `/api/big${picked()}`);
