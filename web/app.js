@@ -254,7 +254,7 @@ foldGroups($('tab-cleanup'));
 // Who is logged in: an admin sees everything; anyone else the Spam, Automails and Aufräumen tabs,
 // of the mailbox given them — no pick of it. Without users, everyone is an admin.
 let me = { admin: true, name: '', account: '' };
-const USER_TABS = ['spam', 'bulk', 'cleanup'];
+const USER_TABS = ['spam', 'bulk', 'cleanup', 'history'];
 const mayTab = (name) => me.admin || USER_TABS.includes(name);
 
 function showTab() {
@@ -273,7 +273,7 @@ function showTab() {
 let manyAccounts = false;
 function showPick() {
   const name = (location.hash || '#search').slice(1);
-  $('account-pick').hidden = !me.admin || !manyAccounts || !['search', 'spam', 'bulk', 'cleanup'].includes(name);
+  $('account-pick').hidden = !me.admin || !manyAccounts || !['search', 'spam', 'bulk', 'cleanup', 'history'].includes(name);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -1152,7 +1152,7 @@ function pagedList(ul, items, shown = STEP) {
 const picked = () => (account() ? `?account=${encodeURIComponent(account())}` : '');
 
 loaders.cleanup = async () => {
-  await Promise.all([loaders.loud(), loaders.big(), loaders.history()]);
+  await Promise.all([loaders.loud(), loaders.big()]);
 };
 
 loaders.loud = async () => {
@@ -1802,7 +1802,7 @@ async function loadAccounts() {
 function reloadForAccount() {
   refreshCounts();
   const name = (location.hash || '#search').slice(1);
-  if (['spam', 'bulk', 'cleanup'].includes(name)) loaders[name]();
+  if (['spam', 'bulk', 'cleanup', 'history'].includes(name)) loaders[name]();
 }
 
 $('account-filter').addEventListener('change', () => {
