@@ -1521,9 +1521,6 @@ loaders.settings = async () => {
   $('report-account').disabled = $('report-preview').disabled = $('report-test').disabled = gets.length === 0;
   reportNote();
   $('users').replaceChildren(...settings.users.map((u) => userRow(u)));
-  $('access-note').textContent = settings.users.length
-    ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach Name und Passwort.', 'The page answers the home network only and always asks for a name and password.')
-    : T('Die Seite antwortet nur im Heimnetz, noch ohne Benutzer: sie fragt niemanden. Der erste Benutzer muss Admin sein.', 'The page answers the home network only, no users yet: it asks no one. The first user must be an admin.');
 };
 
 /** The provider picked: its key as kept or not, its models; switched, its own default model. */
