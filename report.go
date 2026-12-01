@@ -157,20 +157,6 @@ func week(cfg *Config, st *Store, h *History, acc Account, until time.Time) Week
 //go:embed web/mail-logo.png
 var mailLogo []byte
 
-// plain is a text with an invisible break after each dot and at-sign within it, so a mail
-// program does not make a link of "shop.example" — least of all of a faked sender's.
-func plain(s string) string {
-	var b strings.Builder
-	r := []rune(s)
-	for i, c := range r {
-		b.WriteRune(c)
-		if (c == '.' || c == '@') && i+1 < len(r) && r[i+1] != ' ' {
-			b.WriteRune('\u200b')
-		}
-	}
-	return b.String()
-}
-
 // reportPage is the review's HTML: the page's look — greys, one panel, dotted rules, one
 // monospaced font — in tables and inline styles, as mail programs want them.
 var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
@@ -182,18 +168,17 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 	},
 	"money": func(f float64) string { return strings.Replace(fmt.Sprintf("%.2f", f), ".", ",", 1) },
 	"phish": phishWords,
-	"plain": plain,
 	"tile": func(label string, n int, note, color string) tileOf {
 		return tileOf{label, n, note, template.CSS(color)}
 	},
 }).Parse(`<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta name="color-scheme" content="light"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no"><meta name="x-apple-disable-message-reformatting"><title>Wochenrückblick</title></head>
+<meta name="color-scheme" content="light"><title>Wochenrückblick</title></head>
 <body style="margin:0;padding:0;background:#ececeb;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ececeb;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fbfbfa;border:1px solid #dedddb;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;color:#2e2e2e;font-size:13px;line-height:1.55;">
 <tr><td align="center" style="padding:26px 28px 6px;text-align:center;"><img src="cid:logo" width="290" align="center" alt="mighty-mail-filter" style="display:inline-block;margin:0 auto;width:290px;max-width:100%;height:auto;border:0;"></td></tr>
-<tr><td style="padding:4px 28px 0;text-align:center;color:#6e6e6e;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Wochenrückblick · {{plain .Account}}</td></tr>
+<tr><td style="padding:4px 28px 0;text-align:center;color:#6e6e6e;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Wochenrückblick · {{.Account}}</td></tr>
 <tr><td style="padding:2px 28px 18px;text-align:center;color:#6e6e6e;">{{day .From}} – {{day .Until}}</td></tr>
 
 <tr><td style="padding:0 20px;">
@@ -211,20 +196,20 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 
 {{if .Phish}}<tr><td style="padding:18px 28px 0;">
 <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a3432f;border-bottom:1px dotted #c2c2c2;padding-bottom:4px;margin-bottom:6px;">Gefälschte Absender</div>
-{{range .Phish}}<div style="padding:5px 0;border-bottom:1px dotted #c2c2c2;"><b>{{plain .From}}</b> <span style="color:#6e6e6e;">&lt;{{plain .FromAddr}}&gt;</span><br>{{plain .Subject}}<br><span style="color:#a3432f;font-size:12px;">{{phish .Phish}}</span></div>{{end}}
+{{range .Phish}}<div style="padding:5px 0;border-bottom:1px dotted #c2c2c2;"><b>{{.From}}</b> <span style="color:#6e6e6e;">&lt;{{.FromAddr}}&gt;</span><br>{{.Subject}}<br><span style="color:#a3432f;font-size:12px;">{{phish .Phish}}</span></div>{{end}}
 </td></tr>{{end}}
 
 {{if .Senders}}<tr><td style="padding:18px 28px 0;">
 <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6e6e6e;border-bottom:1px dotted #c2c2c2;padding-bottom:4px;margin-bottom:6px;">Die lautesten Absender der Woche</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-{{range .Senders}}<tr><td style="padding:4px 10px 4px 0;border-bottom:1px dotted #c2c2c2;text-align:right;width:3em;font-weight:bold;">{{num .Count}}</td><td style="padding:4px 0;border-bottom:1px dotted #c2c2c2;">{{plain .Name}} <span style="color:#6e6e6e;">{{plain .Key}}</span></td></tr>{{end}}
+{{range .Senders}}<tr><td style="padding:4px 10px 4px 0;border-bottom:1px dotted #c2c2c2;text-align:right;width:3em;font-weight:bold;">{{num .Count}}</td><td style="padding:4px 0;border-bottom:1px dotted #c2c2c2;">{{.Name}} <span style="color:#6e6e6e;">{{.Key}}</span></td></tr>{{end}}
 </table>
 </td></tr>{{end}}
 
 {{if .Big}}<tr><td style="padding:18px 28px 0;">
 <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6e6e6e;border-bottom:1px dotted #c2c2c2;padding-bottom:4px;margin-bottom:6px;">Die größten neuen Mails</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-{{range .Big}}<tr><td style="padding:4px 10px 4px 0;border-bottom:1px dotted #c2c2c2;text-align:right;white-space:nowrap;width:5em;">{{size .Size}}</td><td style="padding:4px 0;border-bottom:1px dotted #c2c2c2;">{{plain .From}} · {{plain .Subject}}</td></tr>{{end}}
+{{range .Big}}<tr><td style="padding:4px 10px 4px 0;border-bottom:1px dotted #c2c2c2;text-align:right;white-space:nowrap;width:5em;">{{size .Size}}</td><td style="padding:4px 0;border-bottom:1px dotted #c2c2c2;">{{.From}} · {{.Subject}}</td></tr>{{end}}
 </table>
 </td></tr>{{end}}
 

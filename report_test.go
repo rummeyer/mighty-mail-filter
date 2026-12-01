@@ -87,7 +87,7 @@ func TestReviewMessage(t *testing.T) {
 	inner := multipart.NewReader(related, rp["boundary"])
 	html, _ := inner.NextPart()
 	page, _ := io.ReadAll(html)
-	for _, want := range []string{"cid:logo", "1.234", "Konto &lt;gesperrt&gt;", "DMARC-Prüfung", "@\u200bshop.\u200bexample", "12,3 MB", "http://pi.local:8596", "Montag"} {
+	for _, want := range []string{"cid:logo", "1.234", "Konto &lt;gesperrt&gt;", "DMARC-Prüfung", "@shop.example", "12,3 MB", "http://pi.local:8596", "Montag"} {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -172,9 +172,3 @@ func TestReviewTicked(t *testing.T) {
 	}
 }
 
-// Names and addresses in the review are no links: broken invisibly after each dot.
-func TestPlainNoLinks(t *testing.T) {
-	if got := plain("Shop.example <a@b.example>. Ende"); got != "Shop.​example <a@​b.​example>. Ende" {
-		t.Errorf("%q", got)
-	}
-}
