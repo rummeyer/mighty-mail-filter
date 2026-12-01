@@ -6,13 +6,16 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- The settings' section for the AI is called *KI* again; the provider is chosen in it.
+## [1.3.1] - 2026-12-01
 
 ### Changed
 
-- In the settings the users come right after the weekly review.
+- In the settings the users come right after the weekly review, and the
+  section for the AI is called *KI* again — the provider is chosen in it. No
+  note beneath the users any more.
+- The handbook shows each picture beside what it explains: the tabs one by
+  one, the settings' parts, the login with its 2FA step, and the weekly review
+  mail itself.
 
 ## [1.3.0] - 2026-12-01
 

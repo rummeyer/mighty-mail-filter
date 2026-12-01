@@ -440,7 +440,7 @@ func (f *ConfigFile) ChangeThen(fn func(*Config) error, then func()) error {
 	return nil
 }
 
-const Version = "1.3.0"
+const Version = "1.3.1"
 
 // What the AI costs, counted: each answer's tokens at its model's price, by the month, kept
 // beside the settings. Past the month's budget the AI is not asked any more until the next month
