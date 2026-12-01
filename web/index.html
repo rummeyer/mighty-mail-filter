@@ -169,7 +169,7 @@
             <option value="claude-opus-5-5">Claude Opus 5.5 — 4 / 20 $</option>
           </select></label>
           <label><span lang="de">Budget im Monat ($)</span><span lang="en">Budget a month ($)</span><input type="number" id="budget" min="0" max="1000" step="0.5"></label>
-          <label class="check"><input type="checkbox" id="auto-sort"><span lang="de">Neue Mails von selbst von der KI sortieren lassen (kostet bei jedem Abruf)</span><span lang="en">Have new mails sorted by the AI on their own (costs on every fetch)</span></label>
+          <label class="check"><input type="checkbox" id="auto-sort"><span lang="de">Neue Mails durch KI erkennen</span><span lang="en">Recognise new mails by AI</span></label>
         </div>
         <p class="note" id="key-note"></p>
         <p class="note"><span lang="de">Die Mails gehen dafür an die Anthropic API: Absender, Betreff und der Anfang des Textes. Preise je Million Tokens, Eingabe / Ausgabe. Haiku kostet ein Vierzigstel von Opus und reicht zum Sortieren und Suchen. Die KI wird nur auf dem Reiter KI gefragt; ist das Budget des Monats verbraucht, gar nicht mehr.</span><span lang="en">For this the mails go to the Anthropic API: sender, subject and the beginning of the text. Prices per million tokens, input / output. Haiku costs a fortieth of Opus and does for sorting and searching. The AI is only asked on the AI tab; once the month's budget is used up, not at all.</span></p>
@@ -189,7 +189,7 @@
           <!-- One field for both: old automails deleted after it, and parcels, coupons and automails ticked from it on. -->
           <label class="check inline"><input type="checkbox" id="bulk-auto"><span lang="de">Alte Automails löschen nach</span><span lang="en">Delete old automails after</span> <input type="number" id="cleanup" min="1" max="120" title="Ab da auch angehakt: Sendungen, Gutscheine, Automails"> <span lang="de">Monaten</span><span lang="en">months</span></label>
           <fieldset class="wide">
-            <legend><span lang="de">Automail-Arten</span><span lang="en">Automail kinds</span></legend>
+            <legend><span lang="de">Arten</span><span lang="en">Kinds</span></legend>
             <div id="bulk-kinds" class="kinds"></div>
           </fieldset>
           <label class="wide"><span lang="de">Nie löschen, wenn Betreff oder Text enthält</span><span lang="en">Never delete if the subject or text has</span><textarea id="keep-words" rows="5"></textarea></label>
