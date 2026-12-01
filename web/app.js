@@ -1181,7 +1181,23 @@ loaders.loud = async () => {
   } catch (e) { toast(e.message, true); }
 };
 
-const bigList = new MailList($('big-list'), $('big-actions'), [clearButton], { page: STEP });
+/** Takes the attachments out of the mails ticked: each kept without them, the old one in the trash. */
+const stripButton = {
+  label: T('Anhänge löschen', 'Delete attachments'),
+  className: 'danger',
+  run: async (ids) => {
+    try {
+      const res = await act(() => runWork('/api/mails/strip', { ids }));
+      const notes = [];
+      if (res.none) notes.push(T(`${res.none} ohne Anhänge`, `${res.none} without attachments`));
+      if (res.signed) notes.push(T(`${res.signed} signiert oder verschlüsselt, nicht angefasst`, `${res.signed} signed or encrypted, left as they are`));
+      if (res.flagged) notes.push(T(`${res.flagged} markiert ⚑, nicht angefasst`, `${res.flagged} flagged ⚑, left as they are`));
+      toast(T(`Anhänge aus ${res.done} Mail(s) gelöscht — ${size(res.freed)} frei, sobald der Papierkorb geleert ist`,
+        `Attachments deleted from ${res.done} mail(s) — ${size(res.freed)} freed once the trash is emptied`) + (notes.length ? ` (${notes.join(', ')})` : ''));
+    } catch (e) { toast(e.message, true); }
+  },
+};
+const bigList = new MailList($('big-list'), $('big-actions'), [stripButton, clearButton], { page: STEP });
 loaders.big = async () => {
   try {
     const { mails, total } = await api('GET', `/api/big${picked()}`);
@@ -1201,6 +1217,7 @@ function whyText(why) {
     delete: T('gelöscht', 'deleted'),
     spam: T('als Spam markiert', 'marked as spam'),
     ham: T('als kein Spam markiert', 'marked as not spam'),
+    attachments: T('Anhänge gelöscht — das Original', 'attachments deleted — the original'),
   }[why] || why;
 }
 

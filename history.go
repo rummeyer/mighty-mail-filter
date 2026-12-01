@@ -37,6 +37,8 @@ const (
 	whyDelete = "delete" // deleted
 	whySpam   = "spam"   // marked as spam
 	whyHam    = "ham"    // marked as not spam, out of the junk folder
+	// attachments removed: the old mail to the trash, written anew without them
+	whyAttachments = "attachments"
 )
 
 // byItself says whether a move was the filter's own, not someone's at a press.
@@ -207,6 +209,20 @@ func (f *Filter) Undo(id int64, step func(int)) (back, notFound int, err error) 
 		return 0, 0, err
 	}
 	defer c.Logout()
+	// Attachments removed: the copies without them go when the mails with them come back.
+	var copies []uint32
+	if mv.Why == whyAttachments {
+		if _, err := c.Select(mv.From, false); err != nil {
+			return 0, 0, err
+		}
+		copies, _, _, err = findMoved(func(sc *imap.SearchCriteria) ([]uint32, error) {
+			sc.Header.Add(strippedHeader, "")
+			return c.UidSearch(sc)
+		}, mv.Mails)
+		if err != nil {
+			return 0, 0, err
+		}
+	}
 	if _, err := c.Select(mv.To, false); err != nil {
 		return 0, 0, err
 	}
@@ -217,6 +233,14 @@ func (f *Filter) Undo(id int64, step func(int)) (back, notFound int, err error) 
 	if len(uids) > 0 {
 		if err := moveSelected(c, uids, mv.From); err != nil {
 			return 0, notFound, err
+		}
+	}
+	if len(copies) > 0 && len(uids) > 0 {
+		if _, err := c.Select(mv.From, false); err != nil {
+			return len(found), notFound, err
+		}
+		if err := moveSelected(c, copies, mv.To); err != nil {
+			return len(found), notFound, err
 		}
 	}
 	if step != nil {

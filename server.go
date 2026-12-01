@@ -102,6 +102,7 @@ func (s *server) routes() http.Handler {
 	api("POST /api/sync", s.sync)
 	api("POST /api/query", s.query)
 	api("POST /api/mails/delete", s.deleteMails)
+	api("POST /api/mails/strip", s.stripMails)
 	api("POST /api/mails/spam", s.markSpam)
 	api("GET /api/work", func(w http.ResponseWriter, r *http.Request) { reply(w, s.filter.Work()) })
 	api("POST /api/assist/do", s.doProposal)
@@ -409,6 +410,17 @@ func (s *server) deleteMails(w http.ResponseWriter, r *http.Request) {
 	s.startWork(w, r, label, len(in.IDs), func(step func(int)) (any, error) {
 		n, u, err := s.filter.DeleteEach(in.IDs, !in.KeepLists, step)
 		return map[string]any{"moved": n, "unsubscribed": u}, err
+	})
+}
+
+// stripMails takes the attachments out of mails as a long action of its own.
+func (s *server) stripMails(w http.ResponseWriter, r *http.Request) {
+	var in idsIn
+	if !read(w, r, &in) {
+		return
+	}
+	s.startWork(w, r, say(r, "Anhänge löschen", "Deleting attachments"), len(in.IDs), func(step func(int)) (any, error) {
+		return s.filter.StripEach(in.IDs, step)
 	})
 }
 

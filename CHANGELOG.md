@@ -23,6 +23,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   delete, always spam); the *biggest mails*; and the *history*: every move of
   the last 60 days, on its own or at a press, each to be undone — found again
   by its Message-ID and moved back, and not taken away again.
+- **Anhänge löschen** among the biggest mails: each mail ticked is written anew
+  without its attachments — a line in place of each, saying what it was — and
+  the one with them goes to the trash, to be brought back from the history
+  until the trash is emptied. Text, HTML and headers stay byte for byte; signed
+  or encrypted mails and flagged ones are left as they are. Each list of the tab
+  shows ten, ten more at a press.
 - **The weekly review**: each mailbox a mail of its own week, in the page's
   look — what came, what went where, faked senders, the loudest senders, the
   biggest mails, the AI's spending — from an address of its own by SMTP (TLS or
@@ -30,6 +36,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   settings. Tried once a week only, so a refused password is not tried again
   and again.
 - Each mail's Message-ID and size are read too.
+
+### Fixed
+
+- A mail read in the mail program after it was fetched counted as unread for
+  ever: read or unread is now taken from the server at every run.
 
 ## [1.1.0] - 2026-11-29
 
