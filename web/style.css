@@ -125,6 +125,9 @@ button, .button {
   color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
   padding: 10px 16px; cursor: pointer; box-shadow: 2px 2px 0 var(--rule);
 }
+/* At least as wide as "Sicher?" (seven letters of the monospaced font, each with its spacing,
+   plus padding and border): asking it, a button keeps its size. */
+button:not(.link) { min-width: calc(7ch + 14px + 34px); }
 button:not(:disabled):hover { color: var(--headline); border-color: var(--headline); }
 button:active { transform: translate(2px, 2px); box-shadow: none; }
 button.strong { background: var(--headline); color: var(--panel); border-color: var(--headline); box-shadow: 2px 2px 0 var(--accent); }
@@ -395,3 +398,11 @@ ul.history li.undone { opacity: .6; }
 }
 /* The weekly review's tick in the cell beside the password, level with the fields. */
 .grid label.check.review { grid-column: auto; align-self: end; min-height: 34px; }
+
+/* Verarbeiten and Anhalten: an icon and a word, on one line. */
+.run-button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.run-button[hidden] { display: none; }
+.run-icon { flex: none; }
+.sort-run { display: flex; flex: 1 0 100%; align-items: center; gap: 12px; }
+.sort-run[hidden] { display: none; }
+.sort-run .progress { flex: 1; margin-top: 0; }

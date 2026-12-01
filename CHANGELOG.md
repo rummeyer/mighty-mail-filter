@@ -34,6 +34,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   *+ Hinzufügen* and *Löschen* beside it, as in Appliance Monitor's settings.
 - **The weekly review ticked per mailbox**: each mailbox says whether it gets
   it — open only once a sender address for the review is entered.
+- **▶ Verarbeiten / ■ Anhalten**: a run under way, or the AI sorting on the KI
+  tab, can be stopped — between mailboxes, before the AI's next portion.
+- Asking *Sicher?*, a button keeps its size.
 - **How full the mailbox is**: *Verbinden* in the settings says how much of
   the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's

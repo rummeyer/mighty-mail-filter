@@ -30,6 +30,7 @@ type Filter struct {
 
 	mu      sync.Mutex
 	running bool
+	stop    context.CancelFunc // stops the run under way
 	last    time.Time
 	lastErr string
 	wake    chan struct{}
@@ -202,17 +203,38 @@ func (f *Filter) Run(ctx context.Context) {
 		return
 	}
 	f.running = true
+	runCtx, cancel := context.WithCancel(ctx)
+	f.stop = cancel
 	f.mu.Unlock()
-	err := f.run(ctx)
+	err := f.run(runCtx)
+	cancel()
 	f.mu.Lock()
 	f.running = false
+	f.stop = nil
 	f.last = time.Now()
 	f.lastErr = ""
+	if errors.Is(err, context.Canceled) && ctx.Err() == nil {
+		f.log.Printf("stopped")
+		err = nil
+	}
 	if err != nil {
 		f.lastErr = err.Error()
 		f.log.Printf("ERROR: %v", err)
 	}
 	f.mu.Unlock()
+}
+
+// Stop stops the run under way, if one is: between mailboxes, and before the next portion
+// shown to the AI. What is done stays done.
+func (f *Filter) Stop() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sortOnce = false // a sorting asked for and not begun yet: not begun
+	if f.stop == nil {
+		return false
+	}
+	f.stop()
+	return true
 }
 
 // run is one round: the mailboxes read, the folders no longer read forgotten, the own domains
@@ -227,6 +249,9 @@ func (f *Filter) run(ctx context.Context) error {
 	read := map[string]bool{}
 	var errs []error
 	for _, a := range cfg.Accounts {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		for _, folder := range a.folders() {
 			read[folderKey(a.Name, folder)] = true
 		}
@@ -263,7 +288,7 @@ func (f *Filter) run(ctx context.Context) error {
 	f.mu.Lock()
 	sort := cfg.Anthropic.AutoSort || f.sortOnce
 	f.mu.Unlock()
-	if sort {
+	if sort && ctx.Err() == nil {
 		err := f.classify(ctx, cfg)
 		f.mu.Lock()
 		f.sortOnce = false
@@ -271,6 +296,9 @@ func (f *Filter) run(ctx context.Context) error {
 		if err != nil && !errors.Is(err, ErrNoKey) {
 			errs = append(errs, err)
 		}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	if err := f.autoActions(cfg); err != nil {
 		errs = append(errs, err)

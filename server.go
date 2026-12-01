@@ -100,6 +100,7 @@ func (s *server) routes() http.Handler {
 	api := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.guard(h)) }
 	api("GET /api/status", s.status)
 	api("POST /api/sync", s.sync)
+	api("POST /api/stop", func(w http.ResponseWriter, r *http.Request) { reply(w, map[string]bool{"stopped": s.filter.Stop()}) })
 	api("POST /api/query", s.query)
 	api("POST /api/mails/delete", s.deleteMails)
 	api("POST /api/mails/strip", s.stripMails)

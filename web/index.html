@@ -15,7 +15,8 @@
   <main>
     <div class="switch-row">
       <span id="status" class="status">…</span>
-      <button type="button" id="sync-now" class="link"><span lang="de">Jetzt verarbeiten</span><span lang="en">Process now</span></button>
+      <button type="button" id="sync-now" class="link run-button"><svg class="run-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg><span lang="de">Verarbeiten</span><span lang="en">Process</span></button>
+      <button type="button" id="stop-run" class="link run-button" hidden><svg class="run-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="currentColor"/></svg><span lang="de">Anhalten</span><span lang="en">Stop</span></button>
       <button type="button" id="logout" class="link" hidden><span lang="de">Abmelden</span><span lang="en">Logout</span></button>
       <span class="lang-switch"><a href="?lang=de" hreflang="de" data-lang-link="de">DE</a><span class="sep">|</span><a href="?lang=en" hreflang="en" data-lang-link="en">EN</a></span>
       <button class="theme-switch" id="theme" type="button">
@@ -52,7 +53,10 @@
         <span class="note grow" id="ai-spent"></span>
         <span class="note" id="ai-unsorted"></span>
         <button type="button" id="sort-now" hidden><span lang="de">Sortieren</span><span lang="en">Sort</span></button>
-        <div id="sort-progress" class="progress wide" hidden><div></div></div>
+        <div id="sort-run" class="sort-run" hidden>
+          <div id="sort-progress" class="progress"><div></div></div>
+          <button type="button" id="sort-stop" class="run-button"><svg class="run-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="currentColor"/></svg><span lang="de">Anhalten</span><span lang="en">Stop</span></button>
+        </div>
       </div>
       <h2><span lang="de">Chat</span><span lang="en">Chat</span></h2>
       <form id="ask-form" class="composer">

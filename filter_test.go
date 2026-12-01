@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log"
 	"path/filepath"
@@ -211,5 +213,27 @@ func TestLearnByHandOnly(t *testing.T) {
 	}
 	if m, _ := st.Get("c"); m.Marked != "spam" {
 		t.Errorf("spam not marked: %+v", m)
+	}
+}
+
+// Stopped, a run ends between mailboxes: none read after, nothing done on its own, no error kept.
+func TestStopARun(t *testing.T) {
+	acc := imapServer(t, couponMail)
+	acc.Folders = []string{"INBOX"}
+	dir := t.TempDir()
+	cfg := &configFile{path: filepath.Join(dir, "config.yaml")}
+	cfg.change(func(c *Config) error { c.Accounts = []Account{acc}; return nil })
+	st, _ := openStore(dir)
+	f := &Filter{cfg: cfg, store: st, log: log.New(io.Discard, "", 0), wake: make(chan struct{}, 1)}
+	if f.Stop() {
+		t.Error("stopped with nothing under way")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := f.run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("run: %v", err)
+	}
+	if n := len(st.All(func(*Mail) bool { return true })); n != 0 {
+		t.Errorf("%d mails read after the stop", n)
 	}
 }
