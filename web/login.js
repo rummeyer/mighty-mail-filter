@@ -17,7 +17,7 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
   try { last = localStorage.getItem('mmf-user') || ''; } catch { /* none kept */ }
   $('name').replaceChildren(...names.map((n) => { const o = document.createElement('option'); o.value = o.textContent = n; return o; }));
   if (names.includes(last)) $('name').value = last;
-  $('name-label').hidden = names.length < 2;
+  $('name-label').hidden = names.length === 0;
   $('password').focus();
 })();
 
