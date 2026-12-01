@@ -418,3 +418,5 @@ ul.users li select.unused { visibility: hidden; } /* an admin's row keeps its co
 @media (max-width: 640px) { ul.users li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } ul.users li select.unused { display: none; } }
 .who { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .login-form label[hidden] { display: none; }
+/* A sender asked about: its mark a blinking red "?", the rest as it was. */
+.senders button.sender.asking .mark { color: var(--bad); animation: blink 0.8s steps(1) infinite; }

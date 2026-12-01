@@ -1049,10 +1049,24 @@ loaders.learned = async () => {
     // address, a red ✗ for spam, a green ✓ for not spam. A click forgets it — after "Sicher?", as
     // everywhere.
     const chip = ([addr, kind], comma) => {
-      const b = el('button', `sender ${kind === 'spam' ? 'is-spam' : 'is-ham'}`, addr, el('span', 'mark', kind === 'spam' ? '✗' : '✓'), comma ? el('span', 'comma', ',') : null);
+      const sign = kind === 'spam' ? '✗' : '✓';
+      const mark = el('span', 'mark', sign);
+      const b = el('button', `sender ${kind === 'spam' ? 'is-spam' : 'is-ham'}`, addr, mark, comma ? el('span', 'comma', ',') : null);
       b.type = 'button';
       b.title = `${kind === 'spam' ? 'Spam' : T('kein Spam', 'not spam')} — ${T('klicken zum Vergessen', 'click to forget')}`;
-      b.addEventListener('click', () => { if (sure(b)) forget({ sender: addr }); });
+      // Asked in place: its ✗ or ✓ a blinking "?" for a moment; a second click forgets it.
+      let armed = null;
+      b.addEventListener('click', () => {
+        if (armed) {
+          clearTimeout(armed);
+          armed = null;
+          forget({ sender: addr });
+          return;
+        }
+        mark.textContent = '?';
+        b.classList.add('asking');
+        armed = setTimeout(() => { armed = null; mark.textContent = sign; b.classList.remove('asking'); }, 4000);
+      });
       return b;
     };
     const group = (kind, title) => {
