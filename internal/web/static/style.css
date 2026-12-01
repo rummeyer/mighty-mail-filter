@@ -435,7 +435,7 @@ button.link.row-x.asking { font-size: 16px; font-weight: 700; animation: blink 0
 .login-code { font-family: var(--mono); font-size: 1.4em; letter-spacing: 4px; text-align: center; }
 .login-back { font-size: .85em; color: var(--muted); }
 /* A user's 2FA: a slim button in the row, and beneath it, while set up, the QR code. */
-ul.users li button.slim { padding: 6px 8px; font-size: 10px; min-width: 0; white-space: nowrap; }
+button.slim { padding: 6px 10px; font-size: 10px; min-width: 0; white-space: nowrap; } /* a small button: in a row, above a mail */
 ul.users li .totp-setup { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; padding: 8px 0 4px; }
 ul.users li .totp-setup[hidden] { display: none; }
 .totp-qr { width: 180px; height: 180px; image-rendering: pixelated; border: 1px solid var(--rule); background: #fff; }

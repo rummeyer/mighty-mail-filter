@@ -604,7 +604,7 @@ class MailList {
       // Pictures from the internet only when asked: loading them tells the sender the mail was
       // opened. Scripts and forms stay out either way.
       const note = el('span', 'grow', T('Bilder aus dem Internet werden nicht geladen.', 'Pictures from the internet are not loaded.'));
-      const images = button(T('Bilder laden', 'Load pictures'), 'link', () => {
+      const images = button(T('Bilder laden', 'Load pictures'), 'slim', () => {
         view.src = `/api/mails/view?id=${encodeURIComponent(m.id)}&lang=${LANG}&images=1`;
         note.textContent = T('Bilder aus dem Internet geladen.', 'Pictures from the internet loaded.');
         images.remove();

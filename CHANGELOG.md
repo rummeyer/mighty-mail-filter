@@ -6,6 +6,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- *Load pictures* above an opened mail is a button, not a link.
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed
