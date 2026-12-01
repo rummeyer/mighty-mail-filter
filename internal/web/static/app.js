@@ -1514,15 +1514,12 @@ loaders.settings = async () => {
   // The mailboxes that get it: an address as their user, and ticked for it.
   const gets = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a.review !== false)
     .sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
-  const to = gets.map((a) => `${a.name}: ${a.user}`);
   // The preview's own pick of a mailbox — not the one above the tabs.
   const shown = $('report-account').value;
   $('report-account').replaceChildren(...gets.map((a) => { const o = el('option', '', a.name); o.value = a.name; return o; }));
   if (gets.some((a) => a.name === shown)) $('report-account').value = shown;
   $('report-account').disabled = $('report-preview').disabled = $('report-test').disabled = gets.length === 0;
-  $('report-note').textContent = to.length
-    ? T(`Geht an jedes Postfach mit seiner eigenen Woche — ${to.join(' · ')}.`, `Goes to each mailbox with its own week — ${to.join(' · ')}.`)
-    : T('Kein Postfach hat eine Mail-Adresse als Benutzer: der Rückblick geht an niemanden.', 'No mailbox has a mail address as its user: the review goes to no one.');
+  reportNote();
   $('users').replaceChildren(...settings.users.map((u) => userRow(u)));
   $('access-note').textContent = settings.users.length
     ? T('Die Seite antwortet nur im Heimnetz und fragt immer nach Name und Passwort.', 'The page answers the home network only and always asks for a name and password.')
@@ -1589,6 +1586,17 @@ $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mai
 
 let shownCard = null;
 let shownAccount = ''; // its name as saved, to show it again once the settings are read anew
+
+/** Who gets the review on its own: the addresses of the mailboxes ticked, as the cards are now. */
+function reportNote() {
+  const to = [...$('accounts').children].map((c) => c.value())
+    .filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a.review !== false).map((a) => a.user);
+  $('report-note').textContent = to.length
+    ? T(`Automatischer Versand an: ${to.join(', ')}`, `Sent on its own to: ${to.join(', ')}`)
+    : T('Automatischer Versand an: niemanden — kein Postfach mit Haken und Mail-Adresse.', 'Sent on its own to: no one — no mailbox ticked with a mail address.');
+}
+$('accounts').addEventListener('input', () => reportNote());
+$('accounts').addEventListener('change', () => reportNote());
 
 /**
  * The weekly review's tick of each mailbox: open only once a sender address for the review is
