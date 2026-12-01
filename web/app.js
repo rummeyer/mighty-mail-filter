@@ -1322,7 +1322,11 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
           : f.junk && !said('spam') && !said('junk') ? T(' · Spam-Ordner', ' · junk folder') : '';
         return el('label', 'check', box, f.name + count + kind);
       }));
-      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}.`);
+      // How full the mailbox is, where the server says it.
+      const q = res.quota;
+      const full = q ? Math.round((q.used / q.limit) * 100) : 0;
+      const quota = q ? T(` Belegt: ${size(q.used)} von ${size(q.limit)} (${full} %).`, ` In use: ${size(q.used)} of ${size(q.limit)} (${full} %).`) : '';
+      status.textContent = T(`Verbunden — Papierkorb: ${res.trash || '?'}, Spam: ${res.junk || '?'}.`, `Connected — trash: ${res.trash || '?'}, junk: ${res.junk || '?'}.`) + quota;
       // Connecting changes nothing: unsaved only once a folder is ticked or unticked (its change
       // bubbles to the settings form like any other).
       showEmpty();

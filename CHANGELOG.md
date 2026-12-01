@@ -29,6 +29,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   until the trash is emptied. Text, HTML and headers stay byte for byte; signed
   or encrypted mails and flagged ones are left as they are. Each list of the tab
   shows ten, ten more at a press.
+- **How full the mailbox is**: *Verbinden* in the settings says how much of
+  the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's
   look — what came, what went where, faked senders, the loudest senders, the
   biggest mails, the AI's spending — from an address of its own by SMTP (TLS or

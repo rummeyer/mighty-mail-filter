@@ -599,14 +599,24 @@ func accountFoldersCounted(a Account) (folders []FolderInfo, trash, junk string,
 // foldersOf lists an account's folders over one login, counted if asked, and finds its trash
 // and junk folder among them.
 func foldersOf(a Account, counted bool) (folders []FolderInfo, trash, junk string, err error) {
+	folders, trash, junk, _, err = foldersAndQuota(a, counted)
+	return
+}
+
+// foldersAndQuota are the folders as foldersOf says, and how full the mailbox is, if the server
+// says it.
+func foldersAndQuota(a Account, counted bool) (folders []FolderInfo, trash, junk string, quota *Quota, err error) {
 	c, err := dial(a)
 	if err != nil {
-		return nil, "", "", err
+		return nil, "", "", nil, err
 	}
 	defer c.Logout()
 	folders, err = listFolders(c)
 	if err != nil {
-		return nil, "", "", err
+		return nil, "", "", nil, err
+	}
+	if counted {
+		quota = quotaOf(c)
 	}
 	for i := range folders {
 		if !counted {
@@ -619,7 +629,7 @@ func foldersOf(a Account, counted bool) (folders []FolderInfo, trash, junk strin
 	}
 	trash, _ = special(a, folders, false)
 	junk, _ = special(a, folders, true)
-	return folders, trash, junk, nil
+	return folders, trash, junk, quota, nil
 }
 
 // emptyFolder erases every mail in a folder for good — the trash, when someone asks for it: each

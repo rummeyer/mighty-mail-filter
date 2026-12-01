@@ -919,12 +919,12 @@ func (s *server) folders(w http.ResponseWriter, r *http.Request) {
 		saved, _ := cfg.account(in.Was)
 		a.Password = saved.Password
 	}
-	folders, trash, junk, err := accountFoldersCounted(a)
+	folders, trash, junk, quota, err := foldersAndQuota(a, true)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return
 	}
-	reply(w, map[string]any{"folders": folders, "trash": trash, "junk": junk})
+	reply(w, map[string]any{"folders": folders, "trash": trash, "junk": junk, "quota": quota})
 }
 
 func (s *server) logLines(w http.ResponseWriter, r *http.Request) {
