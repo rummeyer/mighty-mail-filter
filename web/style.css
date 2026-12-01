@@ -393,3 +393,5 @@ ul.history li.undone { opacity: .6; }
   ul.senders-loud li { flex-wrap: wrap; }
   .row-actions { width: 100%; justify-content: flex-start; }
 }
+/* The weekly review's tick in the cell beside the password, level with the fields. */
+.grid label.check.review { grid-column: auto; align-self: end; min-height: 34px; }

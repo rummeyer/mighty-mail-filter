@@ -1287,7 +1287,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   const reviewBox = el('input', 'review-box');
   reviewBox.type = 'checkbox';
   reviewBox.checked = a.review !== false;
-  const review = el('label', 'check span review', reviewBox, T('Wochenrückblick senden', 'Send weekly review'));
+  const review = el('label', 'check review', reviewBox, T('Wochenrückblick senden', 'Send weekly review'));
   user.input.addEventListener('input', reviewAllowed);
   const picks = el('div', 'folder-picks span');
   const status = el('p', 'note span');
