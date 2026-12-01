@@ -1699,13 +1699,13 @@ async function refreshStatus() {
       if (st.next && !st.next.startsWith('0001')) text += T(`, nächster ${when(st.next)}`, `, next ${when(st.next)}`);
     }
     else text = T('Noch nicht abgerufen', 'Not fetched yet');
+    s.textContent = text; // short, on one line: the counts are on the KI tab
     // The mailbox picked: its mails; else all of them, saying so when there are several.
     const picked = account() && st.byAccount ? st.byAccount[account()] : null;
     const [n, sorted] = picked || [st.mails, st.classified];
-    const where = picked ? '' : st.accounts > 1 ? T(` in ${st.accounts} Postfächern`, ` in ${st.accounts} mailboxes`) : '';
-    text += T(` · ${n.toLocaleString(LOCALE)} Mails${where}, ${sorted.toLocaleString(LOCALE)} sortiert`, ` · ${n.toLocaleString(LOCALE)} mails${where}, ${sorted.toLocaleString(LOCALE)} sorted`);
-    if (!st.ai) text += T(' · KI ohne Key', ' · AI without key');
-    s.textContent = text;
+    const where = picked ? T(` in ${account()}`, ` in ${account()}`) : st.accounts > 1 ? T(` in ${st.accounts} Postfächern`, ` in ${st.accounts} mailboxes`) : '';
+    $('ai-mails').textContent = T(`${n.toLocaleString(LOCALE)} Mails${where}, ${sorted.toLocaleString(LOCALE)} sortiert`, `${n.toLocaleString(LOCALE)} mails${where}, ${sorted.toLocaleString(LOCALE)} sorted`)
+      + (st.ai ? '' : T(' · KI ohne Key', ' · AI without key'));
     s.title = st.error || '';
     // The AI's month, on its tab: spent, and what is left to sort.
     const dollars = (n) => `${n.toFixed(2).replace('.', T(',', '.'))} $`;

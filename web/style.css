@@ -74,7 +74,7 @@ main {
   display: flex; align-items: center; justify-content: flex-end; gap: 16px;
   font-size: 11px; letter-spacing: 2px; color: var(--muted); margin: -16px 0 24px; text-transform: uppercase;
 }
-.switch-row .status { margin-right: auto; }
+.switch-row .status { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .status.busy { color: var(--headline); }
 .status.busy::before { content: '■ '; animation: blink 1s steps(1) infinite; }
 .status.failed { color: var(--bad); }
