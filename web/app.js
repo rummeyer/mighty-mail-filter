@@ -1396,7 +1396,8 @@ loaders.settings = async () => {
   try {
     settings = await api('GET', '/api/settings');
   } catch (e) { toast(e.message, true); return; }
-  $('accounts').replaceChildren(...settings.accounts.map((a) => accountCard(a)));
+  const byName = [...settings.accounts].sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
+  $('accounts').replaceChildren(...byName.map((a) => accountCard(a)));
   // The one shown: the one picked before, else the one picked above the tabs, else the first.
   const cards = [...$('accounts').children];
   showAccount(cards.find((c) => c.value().was === shownAccount) || cards.find((c) => c.value().was === account()) || cards[0]);
@@ -1476,8 +1477,13 @@ function accountBar() {
   const cards = [...$('accounts').children];
   const list = el('select');
   list.setAttribute('aria-label', T('Postfach', 'Mailbox'));
-  for (const [i, c] of cards.entries()) {
-    const o = el('option', '', c.value().name || T('(ohne Namen)', '(no name)'));
+  // A–Z by name; one without a name yet last.
+  const nameOf = (c) => c.value().name;
+  const order = [...cards.keys()].sort((x, y) => (!nameOf(cards[x]) - !nameOf(cards[y]))
+    || nameOf(cards[x]).localeCompare(nameOf(cards[y]), LOCALE, { sensitivity: 'base' }));
+  for (const i of order) {
+    const c = cards[i];
+    const o = el('option', '', nameOf(c) || T('(ohne Namen)', '(no name)'));
     o.value = String(i);
     o.selected = c === shownCard;
     list.append(o);
@@ -1666,7 +1672,8 @@ async function loadAccounts() {
     let saved = '';
     try { saved = localStorage.getItem('mmf-account') || ''; } catch { /* none kept */ }
     select.querySelector('[data-all]').textContent = T('Alle', 'All');
-    select.replaceChildren(select.querySelector('[data-all]'), ...accounts.map((a) => el('option', '', a.name)));
+    const names = accounts.map((a) => a.name).sort((x, y) => x.localeCompare(y, LOCALE, { sensitivity: 'base' }));
+    select.replaceChildren(select.querySelector('[data-all]'), ...names.map((n) => el('option', '', n)));
     for (const o of select.options) if (!o.hasAttribute('data-all')) o.value = o.textContent;
     select.value = accounts.some((a) => a.name === saved) ? saved : '';
     manyAccounts = accounts.length > 1;
