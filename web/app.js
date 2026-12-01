@@ -1126,6 +1126,17 @@ function size(bytes) {
   return `${Math.max(1, Math.round(bytes / 1e3)).toLocaleString(LOCALE)} KB`;
 }
 
+/** A list shown ten at a time, ten more behind each "weitere anzeigen". */
+const STEP = 10;
+function pagedList(ul, items, shown = STEP) {
+  ul.replaceChildren(...items.slice(0, shown));
+  const left = items.length - shown;
+  if (left <= 0) return;
+  const n = Math.min(left, STEP);
+  ul.append(el('li', 'more-row', button(T(`weitere ${n} anzeigen — noch ${left}`, `show ${n} more — ${left} left`), 'link more',
+    () => pagedList(ul, items, shown + STEP))));
+}
+
 const picked = () => (account() ? `?account=${encodeURIComponent(account())}` : '');
 
 loaders.cleanup = async () => {
@@ -1165,12 +1176,12 @@ loaders.loud = async () => {
         el('div', 'grow', el('div', 'who', who, taught ? ' ' : '', taught), el('div', 'note', facts)),
         el('div', 'row-actions', ...buttons));
     });
-    $('loud').replaceChildren(...rows);
+    pagedList($('loud'), rows);
     if (rows.length === 0) $('loud').append(el('li', 'empty', T('Noch keine Mails gelesen.', 'No mail read yet.')));
   } catch (e) { toast(e.message, true); }
 };
 
-const bigList = new MailList($('big-list'), $('big-actions'), [clearButton], { page: 20 });
+const bigList = new MailList($('big-list'), $('big-actions'), [clearButton], { page: STEP });
 loaders.big = async () => {
   try {
     const { mails, total } = await api('GET', `/api/big${picked()}`);
@@ -1217,7 +1228,7 @@ loaders.history = async () => {
       return el('li', mv.undone ? 'undone' : '', el('span', 'when', when(mv.at)),
         el('div', 'grow', el('div', 'who', what), el('div', 'note', how), el('div', 'note sample', sample)), side);
     });
-    shortList($('history'), rows);
+    pagedList($('history'), rows);
     if (rows.length === 0) $('history').append(el('li', 'empty', T('Noch nichts verschoben.', 'Nothing moved yet.')));
   } catch (e) { toast(e.message, true); }
 };

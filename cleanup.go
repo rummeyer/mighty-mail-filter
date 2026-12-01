@@ -13,13 +13,10 @@ import (
 // to be undone.
 
 // maxSenders is how many senders the list of the loudest shows.
-const maxSenders = 10
+const maxSenders = 100
 
 // maxBig is how many of the biggest mails are listed.
-const maxBig = 10
-
-// maxMoves is how many of the latest moves the history lists.
-const maxMoves = 10
+const maxBig = 200
 
 // Sender is one sender's mail where it arrived — not in the junk folder or the trash — counted:
 // a company by its registered domain, else (an address at a mail provider) by the address.
@@ -168,9 +165,6 @@ func (s *server) historyList(w http.ResponseWriter, r *http.Request) {
 	for _, mv := range s.filter.history.Since(time.Now().AddDate(0, 0, -historyDays)) {
 		if name != "" && mv.Account != name {
 			continue
-		}
-		if len(out) == maxMoves {
-			break
 		}
 		o := MoveOut{Move: mv, Count: len(mv.Mails)}
 		o.Sample = mv.Mails[:min(3, len(mv.Mails))]
