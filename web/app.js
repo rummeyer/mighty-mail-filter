@@ -1614,7 +1614,7 @@ async function loadAccounts() {
 function reloadForAccount() {
   refreshCounts();
   const name = (location.hash || '#search').slice(1);
-  if (['spam', 'bulk'].includes(name)) loaders[name]();
+  if (['spam', 'bulk', 'cleanup'].includes(name)) loaders[name]();
 }
 
 $('account-filter').addEventListener('change', () => {
