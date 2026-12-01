@@ -32,6 +32,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   senders taught, examples, the lists left, the history.
 - **The mailboxes in the settings one at a time**: picked in a list, with
   *+ Hinzufügen* and *Löschen* beside it, as in Appliance Monitor's settings.
+- **The weekly review ticked per mailbox**: each mailbox says whether it gets
+  it — open only once a sender address for the review is entered.
 - **How full the mailbox is**: *Verbinden* in the settings says how much of
   the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
 - **The weekly review**: each mailbox a mail of its own week, in the page's

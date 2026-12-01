@@ -62,7 +62,12 @@ type Account struct {
 	// Trash and Junk: where deleted mail and spam go; found by the server's own marks if empty.
 	Trash string `yaml:"trash,omitempty"`
 	Junk  string `yaml:"junk,omitempty"`
+	// Review: whether the mailbox gets the weekly review; not set, it does.
+	Review *bool `yaml:"review,omitempty"`
 }
+
+// reviewed says whether the mailbox gets the weekly review.
+func (a Account) reviewed() bool { return a.Review == nil || *a.Review }
 
 // ScanConfig is how often the mailboxes are read, and how many days back.
 type ScanConfig struct {

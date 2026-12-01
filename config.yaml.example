@@ -21,6 +21,7 @@ accounts:
     password: ""                # an app password where the provider asks for one
     folders: [INBOX, Junk]      # read the junk folder too, to find mail filed there wrongly
     # trash: "Deleted Messages" # found on its own, else set here
+    # review: false             # no weekly review for this mailbox (ticked by default)
     # junk: "Junk"
 
 scan:

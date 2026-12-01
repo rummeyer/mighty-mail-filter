@@ -1283,6 +1283,12 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   const trash = field(T('Papierkorb', 'Trash'), a.trash, 'text', { placeholder: T('automatisch', 'automatic') });
   const junk = field(T('Spam-Ordner', 'Junk folder'), a.junk, 'text', { placeholder: T('automatisch', 'automatic') });
   folders.label.classList.add('span');
+  // The weekly review to this mailbox's address: only once a sender address for it is set.
+  const reviewBox = el('input', 'review-box');
+  reviewBox.type = 'checkbox';
+  reviewBox.checked = a.review !== false;
+  const review = el('label', 'check span review', reviewBox, T('Wochenrückblick an diese Adresse schicken', 'Send the weekly review to this address'));
+  user.input.addEventListener('input', reviewAllowed);
   const picks = el('div', 'folder-picks span');
   const status = el('p', 'note span');
   const card = el('div', 'account');
@@ -1290,7 +1296,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     name: name.input.value.trim(), was: a.was || '', host: host.input.value.trim(), port: Number(port.input.value) || 993,
     user: user.input.value.trim(), password: pass.input.value,
     folders: folders.input.value.split(',').map((f) => f.trim()).filter(Boolean),
-    trash: trash.input.value.trim(), junk: junk.input.value.trim(),
+    trash: trash.input.value.trim(), junk: junk.input.value.trim(), review: reviewBox.checked,
   });
   card.value = value;
   // Only checks the login and lists the folders: mail is read once the settings are saved.
@@ -1366,7 +1372,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       .catch(() => { /* the folder may not be there; then no button */ });
   };
   const buttons = el('div', 'card-actions span', load, empty);
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, picks, status, buttons);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, folders.label, trash.label, junk.label, review, picks, status, buttons);
   card.append(grid);
   // The bar's list follows the name as it is typed.
   name.input.addEventListener('input', () => accountBar());
@@ -1437,6 +1443,7 @@ loaders.settings = async () => {
   const rp = settings.report;
   $('report-on').checked = rp.enabled;
   $('report-from').value = rp.from;
+  reviewAllowed();
   $('report-host').value = rp.host;
   $('report-port').value = rp.port;
   $('report-user').value = rp.user;
@@ -1463,6 +1470,25 @@ $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mai
 
 let shownCard = null;
 let shownAccount = ''; // its name as saved, to show it again once the settings are read anew
+
+/**
+ * The weekly review's tick of each mailbox: open only once a sender address for the review is
+ * entered, and for a mailbox whose user is an address to send to.
+ */
+function reviewAllowed() {
+  const from = $('report-from').value.trim();
+  for (const card of $('accounts').children) {
+    const box = card.querySelector('.review-box');
+    if (!box) continue;
+    const to = card.value().user;
+    const why = !from ? T('Erst unter „Wochenrückblick“ eine Absender-Adresse eintragen', 'First enter a sender address under "Weekly review"')
+      : !to.includes('@') ? T('Der Benutzer ist keine Mail-Adresse — dorthin kann nichts geschickt werden', 'The user is no mail address — nothing can be sent there') : '';
+    box.disabled = !!why;
+    box.closest('label').classList.toggle('off', !!why);
+    box.closest('label').title = why;
+  }
+}
+$('report-from').addEventListener('input', reviewAllowed);
 
 /** Shows one mailbox's card, the others hidden but kept: saving takes them all. */
 function showAccount(card) {
@@ -1494,6 +1520,7 @@ function accountBar() {
     $('accounts').append(card);
     unsaved();
     showAccount(card);
+    reviewAllowed();
     card.querySelector('input')?.focus();
   });
   const remove = button(T('Löschen', 'Delete'), 'danger', (b) => {

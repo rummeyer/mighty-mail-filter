@@ -157,3 +157,17 @@ func TestThousandsAndSizes(t *testing.T) {
 		t.Error(thousands(1234567), sizeText(12_300_000), sizeText(400))
 	}
 }
+
+// A mailbox unticked for the review gets none; one not set, as before, gets it.
+func TestReviewTicked(t *testing.T) {
+	no := false
+	cfg := &Config{Accounts: []Account{
+		{Name: "A", User: "a@example.com"},
+		{Name: "B", User: "b@example.com", Review: &no},
+		{Name: "C", User: "not-an-address"},
+	}}
+	got := reviewable(cfg)
+	if len(got) != 1 || got[0].Name != "A" {
+		t.Errorf("%+v", got)
+	}
+}

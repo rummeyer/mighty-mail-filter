@@ -424,7 +424,7 @@ func sendMail(r ReportConfig, to string, msg []byte) error {
 func reviewable(cfg *Config) []Account {
 	var out []Account
 	for _, a := range cfg.Accounts {
-		if _, err := mail.ParseAddress(a.User); err == nil {
+		if _, err := mail.ParseAddress(a.User); err == nil && a.reviewed() {
 			out = append(out, a)
 		}
 	}
@@ -453,7 +453,7 @@ func (f *Filter) SendReviews(until time.Time) (int, error) {
 		f.log.Printf("%s: weekly review sent", a.Name)
 	}
 	if len(reviewable(cfg)) == 0 {
-		errs = append(errs, errors.New("no mailbox with an address to send to"))
+		errs = append(errs, errors.New("no mailbox with an address to send to, and the review ticked"))
 	}
 	return sent, errors.Join(errs...)
 }

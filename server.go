@@ -730,6 +730,7 @@ type accountOut struct {
 	Folders     []string `json:"folders"`
 	Trash       string   `json:"trash"`
 	Junk        string   `json:"junk"`
+	Review      *bool    `json:"review,omitempty"` // gets the weekly review; not sent: as it was
 }
 
 func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -747,7 +748,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.weekday()), Hour: cfg.Report.hour(), Link: cfg.Report.Link},
 	}
 	for _, a := range cfg.Accounts {
-		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk})
+		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.port(), User: a.User, HasPassword: a.Password != "", Folders: a.folders(), Trash: a.Trash, Junk: a.Junk, Review: new(a.reviewed())})
 	}
 	reply(w, out)
 }
@@ -887,6 +888,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			}
 			if acc.Password == "" {
 				acc.Password = old[a.Was].Password
+			}
+			switch {
+			case a.Review == nil:
+				acc.Review = old[a.Was].Review
+			case !*a.Review:
+				acc.Review = new(false)
 			}
 			cfg.Accounts = append(cfg.Accounts, acc)
 		}
