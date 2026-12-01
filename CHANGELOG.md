@@ -6,78 +6,72 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
 ### Added
 
-- **Users**: each logs in with a name and a password of their own — the login
-  page asks who. Admins see and do everything; anyone else only *Spam*,
-  *Automails* and *Aufräumen*, of the mailbox picked for them, held to it by the
-  server. The one page password of before becomes an admin named *Admin*, its
-  logins kept.
-- **Abmelden & löschen** in every Automails list, as soon as a mail ticked can
-  be left in one click. *Löschen* never leaves a list, in the search neither;
-  the setting is now *Newsletter bei Spam abmelden* and is about spam only.
-
-- **Faked senders found without the AI**: each mail's headers are read for what
-  the receiving provider found — SPF, DKIM, DMARC — and what the sender's name
-  claims. A failed DMARC check, a name naming another company's domain
-  (*paypal.de* before an address elsewhere), or a name taught as always wanted
-  coming unsigned from another domain: tagged *gefälscht?* with why, and listed
-  as spam until sorted. "Always wanted" never holds for such a mail — a fake
-  invoice of one's hosting provider is not let in by its name.
-- **The AI is shown the checks** and has the last word: a mail sorted before
-  its headers were read, found suspicious, is sorted again at the next
-  *Sortieren*.
-- **Aufräumen**, a tab of its own: the *loudest senders* — a company with all
-  its addresses — with one button for all their mails (delete, always
-  spam); the *biggest mails*; and the *history*: every move of
-  the last 60 days, on its own or at a press, each to be undone — found again
-  by its Message-ID and moved back, and not taken away again.
-- **Anhänge löschen** among the biggest mails: each mail ticked is written anew
-  without its attachments — a line in place of each, saying what it was — and
-  the one with them goes to the trash, to be brought back from the history
-  until the trash is emptied. Text, HTML and headers stay byte for byte; signed
-  or encrypted mails and flagged ones are left as they are.
-- **Every list shows ten**, ten more at each *weitere anzeigen* — mails,
-  senders taught, examples, the lists left, the history.
-- **The mailboxes in the settings one at a time**: picked in a list, with
-  *+ Hinzufügen* and *Löschen* beside it, as in Appliance Monitor's settings.
-- **The weekly review ticked per mailbox**: each mailbox says whether it gets
-  it — open only once a sender address for the review is entered.
-- **▶ Verarbeiten / ■ Anhalten**: a run under way, or the AI sorting on the KI
-  tab, can be stopped — between mailboxes, before the AI's next portion.
-- Asking *Sicher?*, a button keeps its size.
-- **The log is kept** through a restart (`mighty-mail-filter.log`, the last
-  500 lines), and *Löschen* at its bottom empties it.
+- **Faked senders, found without the AI**: each mail's headers are read for
+  what the receiving provider found — SPF, DKIM, DMARC — and what the sender's
+  name claims. A failed DMARC check, or a mail not truly from its domain that
+  names a sender taught as wanted: tagged *faked?* with why and listed as spam.
+  "Always wanted" never holds for it. The AI is shown the checks when it sorts
+  and has the last word.
 - **AI providers**: besides Anthropic's Claude, OpenAI, OpenRouter and Hugging
-  Face — chosen under *KI-Provider*, each keeping its own key, models suggested
+  Face — chosen under *AI provider*, each keeping its own key, models suggested
   per provider and any typed. A provider that cannot keep to a JSON schema is
   asked in plain JSON mode; OpenRouter's own cost of each answer is counted,
   the others by tokens.
-- **How full the mailbox is**: *Verbinden* in the settings says how much of
-  the mailbox is used, of how much — where the server tells it (IMAP QUOTA).
-- **The weekly review**: each mailbox a mail of its own week, in the page's
-  look — what came, what went where, faked senders, the loudest senders, the
-  biggest mails, the AI's spending — from an address of its own by SMTP (TLS or
-  STARTTLS only), at the day and hour set; *Vorschau* and *Jetzt senden* in the
-  settings. Tried once a week only, so a refused password is not tried again
-  and again.
-- Each mail's Message-ID and size are read too.
+- **Users**: each logs in with a name and a password of their own. Admins see
+  and do everything; anyone else only *Spam*, *Automails*, *Clean up* and
+  *History*, of the mailbox picked for them — held to it by the server. The one
+  page password of before becomes an admin named *Admin*, its logins kept.
+- **Clean up**, a tab of its own: the *loudest senders* — a company with all
+  its addresses — each with *Delete all*; the *biggest mails*, to delete, or to
+  keep without their attachments (*Delete attachments*: written anew, a line in
+  place of each attachment, the original in the trash). Signed, encrypted and
+  flagged mails are left alone.
+- **History**, a tab of its own: every move of the last 60 days — on its own or
+  at a press, and why: a rule, a faked sender, the AI — each with *Undo*, found
+  again by its Message-ID and moved back, and not taken away again.
+- **The weekly review**: each mailbox ticked for it gets a mail of its own week
+  in the page's look — what came, what went where, faked senders, the loudest
+  senders, the biggest mails, the AI's spending — from an address of its own by
+  SMTP (TLS or STARTTLS only), at the day and hour set; *Preview* and
+  *Send now* in the settings, a link to the page in its footer.
+- **Unsubscribe & delete** in every Automails list, as soon as a mail ticked
+  can be left in one click.
+- **▶ Process / ■ Stop**: a run under way, or the AI sorting, can be stopped
+  between mailboxes and before the AI's next portion.
+- **How full a mailbox is**: *Connect* in the settings says so, where the
+  server tells it (IMAP QUOTA).
+- **The log is kept** through a restart (`mighty-mail-filter.log`, the last 500
+  lines), with *Delete* at its bottom.
 
 ### Changed
 
-- **The code in packages** under `internal/`: `store`, `config`, `mailbox`, `ai`,
-  `filter`, `web` — each using only those before it; the page's files in
-  `internal/web/static/`.
-- *Gelernt* is the second tab, beside *KI*; *Sortieren & Verbrauch* is
-  *Verarbeitung*.
+- **Every list shows ten**, ten more at each *show more*.
+- **The settings**: the mailboxes one at a time, picked in a list A–Z with
+  *+ Add* and *Delete*; the users likewise, a row each; *AI provider* instead of
+  *AI*; the weekly review ticked per mailbox.
+- **Deleting never unsubscribes**, in the search neither — *Unsubscribe &
+  delete* always does; the setting is now *Unsubscribe newsletters marked as
+  spam* and is about spam only.
+- *Learned* is the second tab; the AI tab's *Sorting & spending* is
+  *Processing*, and carries the counts the status line had — which now stays
+  on one line.
+- Asking *Sure?*, a button keeps its size; a sender under *Learned* asks with a
+  blinking ? in place of its mark.
+- **The code in packages** under `internal/` — `store`, `config`, `mailbox`,
+  `ai`, `filter`, `web` — each using only those before it.
+- The handbook in English throughout, with screenshots of today's page.
 
 ### Fixed
 
 - A mail read in the mail program after it was fetched counted as unread for
   ever: read or unread is now taken from the server at every run.
-- A mailbox renamed in the settings lost what was known of its mails: all
-  read again as new, and shown to the AI again. Its mails, their sorting and
-  its history now go along with the name.
+- A mailbox renamed in the settings lost what was known of its mails — all read
+  again as new, and shown to the AI again. Its mails, their sorting and its
+  history now go along with the name.
 
 ## [1.1.0] - 2026-11-29
 
