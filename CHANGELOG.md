@@ -6,6 +6,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
 ### Changed
 
 - The login lists no users, at home neither: the email is typed — as in feed-my-accounting.
