@@ -75,7 +75,10 @@ func TestShipmentsAuto(t *testing.T) {
 		keepAll, deleteOld bool
 		want               string
 	}{{false, true, `"auto":true`}, {false, false, `"auto":false`}, {true, true, `"auto":false`}} {
-		s.cfg.Change(func(cfg *config.Config) error { cfg.Parcels.KeepAll, cfg.Bulk.DeleteOld = c.keepAll, c.deleteOld; return nil })
+		s.cfg.Change(func(cfg *config.Config) error {
+			cfg.Parcels.KeepAll, cfg.Bulk.DeleteOld = c.keepAll, c.deleteOld
+			return nil
+		})
 		if w := do(h, "GET", "/api/shipments", "", "192.168.1.20:1", cookie); !strings.Contains(w.Body.String(), c.want) {
 			t.Errorf("keep all %v, delete old %v: %s", c.keepAll, c.deleteOld, w.Body)
 		}
