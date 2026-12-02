@@ -6,9 +6,19 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- *Große Mails*: a paperclip beside a mail with files attached, with how many when
+  more than one — counted from its MIME structure, not the pictures of an HTML mail;
+  read once for the mails already kept.
+
 ### Changed
 
 - *Load pictures* above an opened mail is a button, not a link.
+
+### Fixed
+
+- *Papierkorb leeren* sets the number beside the trash folder in the list above to 0.
 
 ## [1.3.1] - 2026-12-01
 

@@ -1235,7 +1235,8 @@ loaders.big = async () => {
   try {
     const { mails, total } = await api('GET', `/api/big${picked()}`);
     $('big-total').textContent = T(`Alle gelesenen Mails zusammen: ${size(total)}.`, `All mail read together: ${size(total)}.`);
-    bigList.fill(mails.map((m) => ({ m, why: `${size(m.size)} · ${m.folder}` })), T('Noch keine Größen gelesen — sie kommen mit dem nächsten Abruf.', 'No sizes read yet — they come with the next fetch.'));
+    // A paperclip for a mail with files attached — what Anhänge entfernen would take out.
+    bigList.fill(mails.map((m) => ({ m, why: `${m.attachments ? `📎${m.attachments > 1 ? ` ${m.attachments}` : ''} · ` : ''}${size(m.size)} · ${m.folder}` })), T('Noch keine Größen gelesen — sie kommen mit dem nächsten Abruf.', 'No sizes read yet — they come with the next fetch.'));
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1356,6 +1357,8 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     trash: trash.input.value.trim(), junk: junk.input.value.trim(), review: reviewBox.checked,
   });
   card.value = value;
+  // The folders listed, by name: how to set the number shown beside one.
+  const recount = new Map();
   // Only checks the login and lists the folders: mail is read once the settings are saved.
   const load = button(T('Verbinden', 'Connect'), '', async (b) => {
     b.disabled = true;
@@ -1364,6 +1367,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     try {
       const res = await api('POST', '/api/accounts/folders', value());
       const chosen = new Set(value().folders);
+      recount.clear();
       picks.replaceChildren(...res.folders.map((f) => {
         const box = el('input');
         box.type = 'checkbox';
@@ -1373,13 +1377,16 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
           if (box.checked) now.add(f.name); else now.delete(f.name);
           folders.input.value = [...now].join(', ');
         });
-        // Each folder with how many mails it holds, as the server counts them.
-        const count = f.count >= 0 ? ` (${f.count.toLocaleString(LOCALE)})` : '';
+        // Each folder with how many mails it holds, as the server counts them — the trash's set
+        // anew once it is emptied below.
+        const counted = (n) => n >= 0 ? ` (${n.toLocaleString(LOCALE)})` : '';
         // What it is used as, unless its name says so already ("Spam" is the junk folder).
         const said = (w) => f.name.toLowerCase().includes(w);
         const kind = f.trash && !said('papierkorb') && !said('trash') ? T(' · Papierkorb', ' · trash')
           : f.junk && !said('spam') && !said('junk') ? T(' · Spam-Ordner', ' · junk folder') : '';
-        return el('label', 'check', box, f.name + count + kind);
+        const text = el('span', '', f.name + counted(f.count) + kind);
+        recount.set(f.name, (n) => { text.textContent = f.name + counted(n) + kind; });
+        return el('label', 'check', box, text);
       }));
       // How full the mailbox is, where the server says it.
       const q = res.quota;
@@ -1408,6 +1415,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       const res = await api('POST', '/api/accounts/empty-trash', { account: a.was || a.name });
       status.textContent = T(`Papierkorb „${res.folder}“ geleert: ${res.erased} Mail(s) endgültig gelöscht.`, `Trash "${res.folder}" emptied: ${res.erased} mail(s) erased for good.`);
       b.textContent = emptyLabel(0);
+      recount.get(res.folder)?.(0);
     } catch (e) {
       status.textContent = e.message;
       status.classList.add('error');

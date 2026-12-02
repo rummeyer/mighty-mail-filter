@@ -66,6 +66,10 @@ type Mail struct {
 	SPF         string `json:"spf,omitempty"`
 	DMARC       string `json:"dmarc,omitempty"`
 	HeadChecked bool   `json:"headChecked,omitempty"`
+	// Attachments is how many files it has attached — not the pictures of an HTML mail —
+	// read from its MIME structure; PartsChecked once read for it.
+	Attachments  int  `json:"attachments,omitempty"`
+	PartsChecked bool `json:"partsChecked,omitempty"`
 	// Phish says why the mail looks faked — its sender not who it claims to be — or "": spam
 	// then, whatever the AI or a sender taught as wanted says, unless someone said otherwise.
 	// "dmarc|domain", "named|domain named|domain", "name|name taught|domain".

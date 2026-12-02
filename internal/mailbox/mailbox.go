@@ -253,7 +253,56 @@ func syncFolder(c *client.Client, a config.Account, folder string, st *store.Sto
 			return gone, got, err
 		}
 	}
+	// Mails read before their attachments were counted: their structure read once, a few hundred
+	// at a time.
+	var uncounted []uint32
+	for _, m := range st.All(func(m *store.Mail) bool { return m.Account == a.Name && m.Folder == folder && !m.PartsChecked }) {
+		uncounted = append(uncounted, m.UID)
+	}
+	for start := 0; start < len(uncounted); start += 500 {
+		chunk := uncounted[start:min(start+500, len(uncounted))]
+		set := new(imap.SeqSet)
+		set.AddNum(chunk...)
+		ch := make(chan *imap.Message, len(chunk))
+		if err := c.UidFetch(set, []imap.FetchItem{imap.FetchUid, imap.FetchBodyStructure}, ch); err != nil {
+			return gone, got, err
+		}
+		for msg := range ch {
+			if msg.BodyStructure == nil {
+				continue
+			}
+			n := AttachmentsIn(msg.BodyStructure)
+			st.Update(store.MailID(a.Name, folder, status.UidValidity, msg.Uid), func(m *store.Mail) {
+				m.Attachments, m.PartsChecked = n, true
+			})
+		}
+		if err := st.SaveSoon(); err != nil {
+			return gone, got, err
+		}
+	}
 	return gone, got, nil
+}
+
+// AttachmentsIn counts the files attached to a mail, by its structure: a part to be saved
+// (Content-Disposition: attachment), or one with a file name that is not text and not a picture
+// of an HTML mail — those have a Content-ID, which the HTML shows them by. Inline too: Apple
+// Mail sends a PDF or a photo so.
+func AttachmentsIn(bs *imap.BodyStructure) int {
+	n := 0
+	bs.Walk(func(path []int, part *imap.BodyStructure) bool {
+		mime := strings.ToLower(part.MIMEType)
+		if mime == "multipart" {
+			return true
+		}
+		disp := strings.ToLower(part.Disposition)
+		named := part.DispositionParams["filename"] != "" || part.Params["name"] != ""
+		if disp == "attachment" || (named && mime != "text" && part.Id == "") {
+			n++
+			return false // a mail attached counts once, not with its own parts
+		}
+		return true
+	})
+	return n
 }
 
 // textPart is the part of a mail its text is read from: the first plain text, else HTML.
@@ -336,6 +385,7 @@ func fetchMails(c *client.Client, account, folder string, validity uint32, uids 
 		byUID[msg.Uid] = m
 		mails = append(mails, m)
 		if msg.BodyStructure != nil {
+			m.Attachments, m.PartsChecked = AttachmentsIn(msg.BodyStructure), true
 			if p, ok := findText(msg.BodyStructure); ok {
 				texts[msg.Uid] = p
 				parts[p.path] = append(parts[p.path], msg.Uid)
