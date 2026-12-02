@@ -1006,7 +1006,12 @@ const couponList = new MailList($('coupon-list'), $('coupon-actions'), [leaveBut
 const shipmentList = new MailList($('shipment-list'), $('shipment-actions'), [leaveButton, clearButton], { picks: [ticked(T('Erledigte', 'Done with'))] });
 loaders.shipments = async () => {
   try {
-    const mails = mine((await api('GET', '/api/shipments')).mails);
+    const res = await api('GET', '/api/shipments');
+    const mails = mine(res.mails);
+    // Erledigte only while something waits for a hand: with both automatics on, it all goes on
+    // its own — said above the list instead.
+    shipmentList.picks = res.auto ? [] : [ticked(T('Erledigte', 'Done with'))];
+    $('shipment-auto').hidden = !res.auto;
     // Ticked as the server says: once older than the months set, all but proofs of posting.
     shipmentList.fill(mails.map((m) => {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');

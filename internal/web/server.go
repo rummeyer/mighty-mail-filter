@@ -725,7 +725,9 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 		tick := done[m.ID] || filter.TickParcel(m, arrived[m.ID], m.Date.Before(cutoff))
 		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Done: done[m.ID], Tick: !m.Flagged && !kept[m.ID] && tick})
 	}
-	reply(w, map[string]any{"mails": out})
+	// Auto: what Erledigte would tick goes on its own — the older mails of a parcel, and every one
+	// older than the months set.
+	reply(w, map[string]any{"mails": out, "auto": !cfg.Parcels.KeepAll && cfg.Bulk.DeleteOld})
 }
 
 // learned is what was taught: senders and rules, example mails, lists left, own domains.

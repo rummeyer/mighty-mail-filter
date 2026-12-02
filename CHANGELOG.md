@@ -14,6 +14,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   number. Proofs of posting, flagged and important mails never. *Settings › Automails ›
   Parcels & order steps: keep only the newest mail of each*, on by default; off, they come
   ticked in the list as *done with*.
+- With that and *Delete old automails* both on, the parcels' list shows no *Done with* — it all
+  goes on its own — but a line saying so.
 - **Backup and restore** under *Settings › Backup*, in place of *Export as ZIP* on the mailbox
   card: a mailbox backed up as a ZIP — with its attachments unless unticked — and a list of its
   folders, empty ones too, and of each mail its status, date received and Message-ID; restored
