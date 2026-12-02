@@ -8,7 +8,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- *Große Mails*: a paperclip beside a mail with files attached, with how many when
+- *Große Mails*: a paperclip (a picture, in the text's colour) beside a mail with files attached, with how many when
   more than one — counted from its MIME structure, not the pictures of an HTML mail;
   read once for the mails already kept.
 

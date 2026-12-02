@@ -224,6 +224,11 @@ ul.mails .what { color: var(--headline); }
 ul.mails li:not(.seen) .what { font-weight: 700; }
 ul.mails .tags { display: flex; gap: 6px; }
 ul.mails .why { font-size: 13px; color: var(--muted); margin: 2px 0 0 calc(13px + 12px); }
+/* A paperclip before a big mail's size, in the text's colour: the picture is its mask. With more
+   than one attachment, how many beside it. */
+ul.mails .why .clip { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; }
+ul.mails .why .clip::before { content: ''; width: 13px; height: 14px; background: currentColor;
+  -webkit-mask: url(paperclip.png) center / contain no-repeat; mask: url(paperclip.png) center / contain no-repeat; }
 ul.mails .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--cell); padding: 10px 12px; margin: 8px 0 4px; max-height: 320px; overflow: auto; }
 ul.mails .where { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin-top: 4px; }
 .tag { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; border: 1px solid var(--rule); padding: 0 5px; color: var(--muted); white-space: nowrap; }

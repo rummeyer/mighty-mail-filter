@@ -583,7 +583,12 @@ class MailList {
     });
     const li = el('li', m.seen ? 'seen' : '', line);
     const note = this.whys.get(m.id) || phishText(m.phish) || (m.spam && m.spamWhy) || (m.coupon && m.couponWhat) || '';
-    if (note) li.append(el('div', 'why', note));
+    // A note is text, or for a big mail its attachments beside it: { clip, text }.
+    if (note && typeof note === 'object') {
+      const clip = note.clip ? el('span', 'clip', note.clip > 1 ? String(note.clip) : '') : null;
+      if (clip) clip.title = T(`${note.clip} Anhang/Anhänge`, `${note.clip} attachment(s)`);
+      li.append(el('div', 'why', clip, clip ? ` · ${note.text}` : note.text));
+    } else if (note) li.append(el('div', 'why', note));
     let open = null;
     flap.addEventListener('click', () => {
       flap.classList.toggle('open', !open);
@@ -1236,7 +1241,7 @@ loaders.big = async () => {
     const { mails, total } = await api('GET', `/api/big${picked()}`);
     $('big-total').textContent = T(`Alle gelesenen Mails zusammen: ${size(total)}.`, `All mail read together: ${size(total)}.`);
     // A paperclip for a mail with files attached — what Anhänge entfernen would take out.
-    bigList.fill(mails.map((m) => ({ m, why: `${m.attachments ? `📎${m.attachments > 1 ? ` ${m.attachments}` : ''} · ` : ''}${size(m.size)} · ${m.folder}` })), T('Noch keine Größen gelesen — sie kommen mit dem nächsten Abruf.', 'No sizes read yet — they come with the next fetch.'));
+    bigList.fill(mails.map((m) => ({ m, why: { clip: m.attachments || 0, text: `${size(m.size)} · ${m.folder}` } })), T('Noch keine Größen gelesen — sie kommen mit dem nächsten Abruf.', 'No sizes read yet — they come with the next fetch.'));
   } catch (e) { toast(e.message, true); }
 };
 
