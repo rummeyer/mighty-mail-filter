@@ -1441,63 +1441,8 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       })
       .catch(() => { /* the folder may not be there; then no button */ });
   };
-  // Exporting the mailbox: every mail but the trash and junk folder, without attachments, as a
-  // ZIP kept on the machine — it can take a while; how far it got shown meanwhile, then a link
-  // to download it and an × to remove it.
-  const exportNote = el('span', 'muted export-note');
-  const exportAt = () => `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`;
-  let exportTimer = null;
-  const showExport = (st) => {
-    clearTimeout(exportTimer);
-    exportNote.classList.remove('error');
-    exportBtn.disabled = false;
-    if (st?.running) {
-      exportBtn.disabled = true;
-      exportNote.replaceChildren(st.total
-        ? T(`Export läuft: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails …`,
-          `Export running: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails …`)
-        : T('Export läuft: zähle die Mails …', 'Export running: counting the mails …'));
-      exportTimer = setTimeout(() => api('GET', exportAt()).then(showExport).catch(() => {}), 3000);
-      return;
-    }
-    const parts = [];
-    if (st?.error) {
-      exportNote.classList.add('error');
-      parts.push(T(`Export fehlgeschlagen: ${st.error}`, `Export failed: ${st.error}`));
-    }
-    if (st?.file) {
-      const link = el('a', '', T(`ZIP herunterladen (${size(st.size)})`, `Download ZIP (${size(st.size)})`));
-      link.href = `/api/accounts/export/file?account=${encodeURIComponent(a.was || a.name)}`;
-      link.download = st.file;
-      const x = removeX(T('ZIP vom Server löschen', 'Remove the ZIP from the server'), async () => {
-        try {
-          await api('DELETE', exportAt());
-          showExport({});
-        } catch (e) { toast(e.message, true); }
-      });
-      parts.push(link, x);
-    }
-    exportNote.replaceChildren(...parts);
-  };
-  const exportBtn = button(T('Als ZIP exportieren', 'Export as ZIP'), '', async (b) => {
-    if (!sure(b)) return;
-    b.disabled = true;
-    try {
-      showExport(await api('POST', '/api/accounts/export', { account: a.was || a.name }));
-    } catch (e) {
-      b.disabled = false;
-      exportNote.textContent = e.message;
-      exportNote.classList.add('error');
-    }
-  });
-  exportBtn.title = T('Alle Mails außer Papierkorb und Spam, ohne Anhänge, als ZIP zum Herunterladen — eine neue ersetzt die alte',
-    'Every mail but the trash and junk, without attachments, as a ZIP to download — a new one replaces the old');
-  exportBtn.hidden = !a.name; // a mailbox saved only
-  if (a.name) api('GET', exportAt()).then(showExport).catch(() => {});
   const buttons = el('div', 'card-actions span', load, empty);
-  // The export on a line of its own, below: it has nothing to do with connecting.
-  const exportRow = el('div', 'card-actions export-row span', exportBtn, exportNote);
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons, exportRow);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons);
   card.append(grid);
   // The bar's list follows the name as it is typed.
   name.input.addEventListener('input', () => accountBar());
@@ -1529,6 +1474,7 @@ loaders.settings = async () => {
   } catch (e) { toast(e.message, true); return; }
   const byName = [...settings.accounts].sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
   $('accounts').replaceChildren(...byName.map((a) => accountCard(a)));
+  renderBackup(byName.map((a) => a.name));
   // The one shown: the one picked before, else the one picked above the tabs, else the first.
   const cards = [...$('accounts').children];
   showAccount(cards.find((c) => c.value().was === shownAccount) || cards.find((c) => c.value().was === account()) || cards[0]);
@@ -1994,4 +1940,155 @@ $('account-filter').addEventListener('change', () => {
   results.clear();
   reloadForAccount();
   refreshStatus(); // the status line's count is the mailbox picked
+});
+
+// ── Backup ──
+// A mailbox backed up as a ZIP kept on the machine — its progress, then a link to download it and
+// an × to remove it — and restored, from a backup kept or a ZIP uploaded, into any mailbox.
+// Its fields are no settings: what is picked here does not ask to be saved.
+for (const kind of ['input', 'change']) $('backup').addEventListener(kind, (e) => e.stopPropagation());
+let backupNames = [];
+let backupTimer = null;
+let restoreTimer = null;
+const backupAt = (name) => `/api/backup?account=${encodeURIComponent(name)}`;
+
+function renderBackup(names) {
+  backupNames = names;
+  const options = (select) => {
+    const kept = select.value;
+    select.replaceChildren(...names.map((n) => el('option', '', n)));
+    if (names.includes(kept)) select.value = kept;
+  };
+  options($('backup-account'));
+  options($('restore-target'));
+  showBackup();
+  showRestore();
+  restoreSources();
+}
+
+// restoreSources are the backups kept, each by its mailbox, and a ZIP to upload.
+async function restoreSources() {
+  const kept = $('restore-from').value;
+  const found = await Promise.all(backupNames.map((n) => api('GET', backupAt(n)).then((st) => (st.file ? [n, st] : null)).catch(() => null)));
+  const options = found.filter(Boolean).map(([n, st]) => {
+    const o = el('option', '', T(`Sicherung von ${n} (${new Date(st.finished).toLocaleDateString(LOCALE)}, ${size(st.size)})`, `Backup of ${n} (${new Date(st.finished).toLocaleDateString(LOCALE)}, ${size(st.size)})`));
+    o.value = n;
+    return o;
+  });
+  const upload = el('option', '', T('ZIP-Datei hochladen …', 'Upload a ZIP file …'));
+  upload.value = '';
+  $('restore-from').replaceChildren(...options, upload);
+  if ([...$('restore-from').options].some((o) => o.value === kept)) $('restore-from').value = kept;
+  $('restore-file-label').hidden = $('restore-from').value !== '';
+}
+$('restore-from').addEventListener('change', () => { $('restore-file-label').hidden = $('restore-from').value !== ''; });
+$('backup-account').addEventListener('change', () => showBackup());
+$('restore-target').addEventListener('change', () => showRestore());
+
+async function showBackup(st) {
+  clearTimeout(backupTimer);
+  const name = $('backup-account').value;
+  const note = $('backup-note');
+  note.classList.remove('error');
+  $('backup-start').disabled = !name;
+  if (!name) { note.replaceChildren(); return; }
+  if (st === undefined) {
+    try { st = await api('GET', backupAt(name)); } catch { return; }
+  }
+  if (st.running) {
+    $('backup-start').disabled = true;
+    note.replaceChildren(st.total
+      ? T(`Sichere: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails …`, `Backing up: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails …`)
+      : T('Sichere: zähle die Mails …', 'Backing up: counting the mails …'));
+    backupTimer = setTimeout(() => showBackup(), 3000);
+    return;
+  }
+  const parts = [];
+  if (st.error) {
+    note.classList.add('error');
+    parts.push(T(`Sicherung fehlgeschlagen: ${st.error}`, `Backup failed: ${st.error}`));
+  }
+  if (st.file) {
+    const link = el('a', '', T(`ZIP herunterladen (${size(st.size)})`, `Download ZIP (${size(st.size)})`));
+    link.href = `/api/backup/file?account=${encodeURIComponent(name)}`;
+    link.download = st.file;
+    const x = removeX(T('ZIP vom Server löschen', 'Remove the ZIP from the server'), async () => {
+      try {
+        await api('DELETE', backupAt(name));
+        showBackup({});
+        restoreSources();
+      } catch (e) { toast(e.message, true); }
+    });
+    parts.push(link, x);
+  }
+  note.replaceChildren(...parts);
+  restoreSources();
+}
+
+$('backup-start').addEventListener('click', async () => {
+  const b = $('backup-start');
+  if (!sure(b)) return;
+  b.disabled = true;
+  try {
+    showBackup(await api('POST', '/api/backup', { account: $('backup-account').value, attachments: $('backup-attachments').checked }));
+  } catch (e) {
+    b.disabled = false;
+    $('backup-note').textContent = e.message;
+    $('backup-note').classList.add('error');
+  }
+});
+
+async function showRestore(st) {
+  clearTimeout(restoreTimer);
+  const target = $('restore-target').value;
+  const note = $('restore-note');
+  note.classList.remove('error');
+  $('restore-start').disabled = !target;
+  if (!target) { note.textContent = ''; return; }
+  if (st === undefined) {
+    try { st = await api('GET', `/api/restore?target=${encodeURIComponent(target)}`); } catch { return; }
+  }
+  if (st.running) {
+    $('restore-start').disabled = true;
+    note.textContent = T(`Stelle wieder her: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails (${st.added.toLocaleString(LOCALE)} zurück, ${st.skipped.toLocaleString(LOCALE)} schon da) …`,
+      `Restoring: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails (${st.added.toLocaleString(LOCALE)} back, ${st.skipped.toLocaleString(LOCALE)} there already) …`);
+    restoreTimer = setTimeout(() => showRestore(), 3000);
+    return;
+  }
+  if (!st.started) { note.textContent = ''; return; }
+  note.classList.toggle('error', !!st.error);
+  note.textContent = st.error
+    ? T(`Wiederherstellen aus ${st.from} abgebrochen nach ${st.added.toLocaleString(LOCALE)} Mails: ${st.error}`, `Restoring from ${st.from} stopped after ${st.added.toLocaleString(LOCALE)} mails: ${st.error}`)
+    : T(`Aus ${st.from} wiederhergestellt: ${st.added.toLocaleString(LOCALE)} Mails zurück, ${st.skipped.toLocaleString(LOCALE)} waren schon da.`, `Restored from ${st.from}: ${st.added.toLocaleString(LOCALE)} mails back, ${st.skipped.toLocaleString(LOCALE)} were there already.`);
+}
+
+$('restore-start').addEventListener('click', async () => {
+  const b = $('restore-start');
+  const target = $('restore-target').value;
+  const from = $('restore-from').value;
+  const file = $('restore-file').files[0];
+  if (!from && !file) { toast(T('Erst eine ZIP-Datei wählen', 'Pick a ZIP file first'), true); return; }
+  if (!sure(b)) return;
+  b.disabled = true;
+  const note = $('restore-note');
+  note.classList.remove('error');
+  try {
+    if (from) {
+      showRestore(await api('POST', '/api/restore', { target, from }));
+      return;
+    }
+    // Uploaded as it is, the request's body: a backup with attachments is big.
+    note.textContent = T(`Lade ${file.name} hoch (${size(file.size)}) …`, `Uploading ${file.name} (${size(file.size)}) …`);
+    const res = await fetch(`/api/restore/upload?target=${encodeURIComponent(target)}&name=${encodeURIComponent(file.name)}`, {
+      method: 'POST', headers: { 'X-Lang': LANG, 'Content-Type': 'application/zip' }, body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    $('restore-file').value = '';
+    showRestore(data);
+  } catch (e) {
+    b.disabled = false;
+    note.textContent = e.message;
+    note.classList.add('error');
+  }
 });

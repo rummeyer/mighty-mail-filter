@@ -30,15 +30,16 @@ func TestExportAllReadsEveryMailWithoutAttachments(t *testing.T) {
 	a := imapServer(t, mailWithPDF)
 	total := -1
 	var got []Exported
-	err := ExportAll(a, func(n int) { total = n }, func(e Exported) error {
+	var folders []string
+	err := ExportAll(a, false, func(f []string, n int) { folders, total = f, n }, func(e Exported) error {
 		got = append(got, e)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 2 || len(got) != 2 {
-		t.Fatalf("total %d, read %d", total, len(got))
+	if total != 2 || len(got) != 2 || len(folders) != 1 || folders[0] != "INBOX" {
+		t.Fatalf("total %d, read %d, folders %v (not the trash)", total, len(got), folders)
 	}
 	var bill *Exported
 	for i := range got {

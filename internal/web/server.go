@@ -145,10 +145,13 @@ func (s *server) Routes() http.Handler {
 	admin("POST /api/accounts/folders", s.folders)
 	admin("POST /api/accounts/empty-trash", s.emptyTrash)
 	admin("POST /api/accounts/trash", s.trashCount)
-	admin("POST /api/accounts/export", s.startExport)
-	admin("GET /api/accounts/export", s.exportStatus)
-	admin("GET /api/accounts/export/file", s.exportDownload)
-	admin("DELETE /api/accounts/export", s.exportRemove)
+	admin("POST /api/backup", s.startExport)
+	admin("GET /api/backup", s.exportStatus)
+	admin("GET /api/backup/file", s.exportDownload)
+	admin("DELETE /api/backup", s.exportRemove)
+	admin("POST /api/restore", s.startRestore)
+	admin("POST /api/restore/upload", s.uploadRestore)
+	admin("GET /api/restore", s.restoreStatus)
 	admin("GET /api/log", s.logLines)
 	admin("POST /api/totp/setup", s.totpSetup)
 	admin("POST /api/totp/confirm", s.totpConfirm)
@@ -1325,15 +1328,16 @@ func (s *server) viewMail(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// startExport begins exporting a saved mailbox as a ZIP, mailed to it once done.
+// startExport begins backing up a saved mailbox as a ZIP, kept to be downloaded.
 func (s *server) startExport(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Account string `json:"account"`
+		Account     string `json:"account"`
+		Attachments bool   `json:"attachments"`
 	}
 	if !read(w, r, &in) {
 		return
 	}
-	if err := s.filter.StartExport(in.Account); err != nil {
+	if err := s.filter.StartExport(in.Account, in.Attachments); err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
@@ -1379,6 +1383,74 @@ func (s *server) exportRemove(w http.ResponseWriter, r *http.Request) {
 // exportStatus is how the export of a mailbox goes; none: {}.
 func (s *server) exportStatus(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.filter.ExportStatus(r.URL.Query().Get("account"))
+	if !ok {
+		reply(w, map[string]any{})
+		return
+	}
+	reply(w, st)
+}
+
+// startRestore puts the backup kept of a mailbox back into a mailbox — the same or another.
+func (s *server) startRestore(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Target string `json:"target"` // the mailbox restored into
+		From   string `json:"from"`   // the mailbox whose backup is restored
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	path, file, ok := s.filter.ExportFile(in.From)
+	if !ok {
+		fail(w, http.StatusBadRequest, errors.New(say(r, "von diesem Postfach ist keine Sicherung da", "there is no backup of this mailbox")))
+		return
+	}
+	if err := s.filter.StartRestore(in.Target, path, file, false); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.filter.Log.Printf("%s: restore from %s started", in.Target, file)
+	st, _ := s.filter.RestoreStatus(in.Target)
+	reply(w, st)
+}
+
+// maxUpload is the biggest ZIP taken to restore.
+const maxUpload = 20 << 30
+
+// uploadRestore takes a ZIP sent as the request's body and puts it back into the mailbox target:
+// written to a file of its own first, removed once restored.
+func (s *server) uploadRestore(w http.ResponseWriter, r *http.Request) {
+	target := r.URL.Query().Get("target")
+	name := filepath.Base(r.URL.Query().Get("name"))
+	dir := filepath.Join(s.cfg.Dir(), "exports")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	f, err := os.CreateTemp(dir, "upload-*.zip")
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	_, err = io.Copy(f, http.MaxBytesReader(w, r.Body, maxUpload))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = s.filter.StartRestore(target, f.Name(), name, true)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.filter.Log.Printf("%s: restore from %s (uploaded) started", target, name)
+	st, _ := s.filter.RestoreStatus(target)
+	reply(w, st)
+}
+
+// restoreStatus is how the restore into a mailbox goes; none: {}.
+func (s *server) restoreStatus(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.filter.RestoreStatus(r.URL.Query().Get("target"))
 	if !ok {
 		reply(w, map[string]any{})
 		return

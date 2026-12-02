@@ -174,6 +174,18 @@
         <div id="account-bar" class="account-bar"></div>
         <div id="accounts"></div>
 
+        <h2><span lang="de">Sicherung</span><span lang="en">Backup</span></h2>
+        <p class="muted"><span lang="de">Ein Postfach als ZIP: alle Ordner außer Papierkorb und Spam, jede Mail als .eml, dazu eine Liste mit allen Ordnern und von jeder Mail Status (gelesen, markiert, beantwortet), Eingangsdatum und Message-ID – alles, um es wiederherzustellen, auch in ein anderes Postfach. Die ZIP bleibt auf diesem Rechner, bis sie mit × gelöscht wird; eine neue ersetzt die alte. Beim Wiederherstellen werden fehlende Ordner angelegt; Mails, die schon da sind, werden übersprungen.</span><span lang="en">A mailbox as a ZIP: every folder but trash and junk, each mail as .eml, and a list of all folders and of each mail its status (read, flagged, answered), date received and Message-ID – all it takes to restore it, into another mailbox too. The ZIP stays on this machine until removed by ×; a new one replaces it. Restoring makes the folders missing; mails there already are skipped.</span></p>
+        <div class="grid backup" id="backup">
+          <label><span lang="de">Postfach</span><span lang="en">Mailbox</span><select id="backup-account"></select></label>
+          <label class="check"><input type="checkbox" id="backup-attachments" checked><span lang="de">Mit Anhängen (vollständig)</span><span lang="en">With attachments (complete)</span></label>
+          <div class="card-actions span"><button type="button" id="backup-start"><span lang="de">Sichern</span><span lang="en">Back up</span></button><span id="backup-note" class="muted export-note"></span></div>
+          <label><span lang="de">Wiederherstellen in</span><span lang="en">Restore into</span><select id="restore-target"></select></label>
+          <label><span lang="de">Aus</span><span lang="en">From</span><select id="restore-from"></select></label>
+          <label id="restore-file-label" class="span" hidden><span lang="de">ZIP-Datei</span><span lang="en">ZIP file</span><input type="file" id="restore-file" accept=".zip,application/zip"></label>
+          <div class="card-actions span"><button type="button" id="restore-start"><span lang="de">Wiederherstellen</span><span lang="en">Restore</span></button><span id="restore-note" class="muted export-note"></span></div>
+        </div>
+
         <h2><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h2>
         <p class="muted"><span lang="de">Jedes Postfach bekommt einmal die Woche eine Mail mit seiner Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender. Sie kommt von einer eigenen Adresse über deren SMTP-Server.</span><span lang="en">Each mailbox gets a mail once a week with its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders. It comes from an address of its own, by its SMTP server.</span></p>
         <div class="grid">

@@ -2,8 +2,10 @@ package filter
 
 import (
 	"archive/zip"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,21 +16,46 @@ import (
 	"mighty-mail-filter/internal/mailbox"
 )
 
-// Exporting a mailbox: every mail of every folder — not the trash, not the junk folder — without
-// its attachments, as .eml files in a ZIP, kept on the machine to be downloaded from the page
-// and removed there. It can take a while, so it runs on its own, its progress kept for the page.
+// Backing up a mailbox: every mail of every folder — not the trash, not the junk folder — with its
+// attachments or without, as .eml files in a ZIP, and in it ManifestName: the folders, empty ones
+// too, and of each mail its flags, the date the server received it and its Message-ID — all a
+// restore needs. Kept on the machine to be downloaded from the page and removed there. It can
+// take a while, so it runs on its own, its progress kept for the page.
+
+// ManifestName is the backup's list of folders and mails, in the ZIP beside them.
+const ManifestName = "mighty-mail-filter-backup.json"
+
+// Manifest is what a backup holds besides the mails' sources.
+type Manifest struct {
+	Version     int            `json:"version"`
+	Account     string         `json:"account"`
+	Created     time.Time      `json:"created"`
+	Attachments bool           `json:"attachments"`
+	Folders     []string       `json:"folders"`
+	Mails       []ManifestMail `json:"mails"`
+}
+
+// ManifestMail is a mail of a backup: its file in the ZIP, where it was, and how.
+type ManifestMail struct {
+	File      string    `json:"file"`
+	Folder    string    `json:"folder"`
+	Flags     []string  `json:"flags,omitempty"`
+	Received  time.Time `json:"received,omitzero"`
+	MessageID string    `json:"messageId,omitempty"`
+}
 
 // ExportState is how an export of a mailbox goes: mails done of all, and how it ended — the
 // ZIP's file and size once there.
 type ExportState struct {
-	Running  bool      `json:"running"`
-	Done     int       `json:"done"`
-	Total    int       `json:"total"`
-	Size     int64     `json:"size,omitempty"`
-	File     string    `json:"file,omitempty"` // the name it is downloaded as
-	Error    string    `json:"error,omitempty"`
-	Started  time.Time `json:"started,omitzero"`
-	Finished time.Time `json:"finished,omitzero"`
+	Running     bool      `json:"running"`
+	Attachments bool      `json:"attachments"`
+	Done        int       `json:"done"`
+	Total       int       `json:"total"`
+	Size        int64     `json:"size,omitempty"`
+	File        string    `json:"file,omitempty"` // the name it is downloaded as
+	Error       string    `json:"error,omitempty"`
+	Started     time.Time `json:"started,omitzero"`
+	Finished    time.Time `json:"finished,omitzero"`
 }
 
 // exportDir is where the ZIPs are kept until downloaded and removed: beside the settings, for
@@ -95,9 +122,9 @@ func (f *Filter) RemoveExport(name string) error {
 	return nil
 }
 
-// StartExport begins exporting a mailbox, in the background: one at a time per mailbox; a new
-// one replaces the ZIP of before once done.
-func (f *Filter) StartExport(name string) error {
+// StartExport begins backing up a mailbox, in the background — with its attachments or without:
+// one at a time per mailbox; a new one replaces the ZIP of before once done.
+func (f *Filter) StartExport(name string, attachments bool) error {
 	cfg, err := f.Cfg.Read()
 	if err != nil {
 		return err
@@ -114,7 +141,7 @@ func (f *Filter) StartExport(name string) error {
 	if f.exportBy == nil {
 		f.exportBy = map[string]*ExportState{}
 	}
-	st := &ExportState{Running: true, Started: time.Now()}
+	st := &ExportState{Running: true, Attachments: attachments, Started: time.Now()}
 	f.exportBy[name] = st
 	f.exportMu.Unlock()
 	go func() {
@@ -150,12 +177,16 @@ func (f *Filter) export(a config.Account, st *ExportState) error {
 	}
 	z := zip.NewWriter(file)
 	names := map[string]bool{}
-	err = mailbox.ExportAll(a, func(n int) {
+	manifest := Manifest{Version: 1, Account: a.Name, Created: time.Now(), Attachments: st.Attachments}
+	err = mailbox.ExportAll(a, st.Attachments, func(folders []string, n int) {
+		manifest.Folders = folders
 		f.exportMu.Lock()
 		st.Total = n
 		f.exportMu.Unlock()
 	}, func(m mailbox.Exported) error {
-		h := &zip.FileHeader{Name: entryName(m, names), Method: zip.Deflate}
+		name := entryName(m, names)
+		manifest.Mails = append(manifest.Mails, ManifestMail{File: name, Folder: m.Folder, Flags: m.Flags, Received: m.Received, MessageID: m.MessageID})
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
 		if !m.Date.IsZero() {
 			h.Modified = m.Date
 		}
@@ -171,6 +202,14 @@ func (f *Filter) export(a config.Account, st *ExportState) error {
 		f.exportMu.Unlock()
 		return nil
 	})
+	if err == nil {
+		var w io.Writer
+		if w, err = z.CreateHeader(&zip.FileHeader{Name: ManifestName, Method: zip.Deflate, Modified: manifest.Created}); err == nil {
+			enc := json.NewEncoder(w)
+			enc.SetIndent("", " ")
+			err = enc.Encode(manifest)
+		}
+	}
 	if cerr := z.Close(); err == nil {
 		err = cerr
 	}

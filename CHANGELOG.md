@@ -6,6 +6,14 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Backup and restore** under *Settings › Backup*, in place of *Export as ZIP* on the mailbox
+  card: a mailbox backed up as a ZIP — with its attachments unless unticked — and a list of its
+  folders, empty ones too, and of each mail its status, date received and Message-ID; restored
+  into any mailbox, from a backup kept or a ZIP uploaded: folders made, mails put back with their
+  status and date, those there already skipped. An export of 1.5 restores too, without status.
+
 ## [1.5.1] - 2026-12-02
 
 ### Changed
