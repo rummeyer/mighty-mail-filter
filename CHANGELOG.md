@@ -21,6 +21,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The page's icon as files too, `favicon.ico` and `apple-touch-icon.png`, open before the login:
+  Safari takes no icon written into the page, and showed another site's.
 - From outside the login asks for the *email*: the users are their mail addresses.
 - The name typed at the login — from outside, where it is not chosen from a list — counts
   whatever its case and spaces around it: a capital letter was a wrong password.

@@ -101,7 +101,7 @@ func (s *server) Routes() http.Handler {
 	files := http.FileServer(http.FS(static))
 	mux.HandleFunc("GET /{$}", s.page("index.html"))
 	mux.HandleFunc("GET /login", s.loginPage)
-	for _, name := range []string{"style.css", "app.js", "login.js", "lang.js", "theme.js", "logo.webp", "paperclip.png"} {
+	for _, name := range []string{"style.css", "app.js", "login.js", "lang.js", "theme.js", "logo.webp", "paperclip.png", "favicon.ico", "apple-touch-icon.png"} {
 		mux.Handle("GET /"+name, files)
 	}
 	mux.HandleFunc("GET /api/session", s.session)
