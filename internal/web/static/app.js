@@ -1478,8 +1478,10 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     'Every mail but the trash and junk, without attachments, as a ZIP — mailed to this mailbox once done (by the weekly review\'s sender)');
   exportBtn.hidden = !a.name; // a mailbox saved only
   if (a.name) api('GET', `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`).then(showExport).catch(() => {});
-  const buttons = el('div', 'card-actions span', load, empty, exportBtn, exportNote);
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons);
+  const buttons = el('div', 'card-actions span', load, empty);
+  // The export on a line of its own, below: it has nothing to do with connecting.
+  const exportRow = el('div', 'card-actions export-row span', exportBtn, exportNote);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons, exportRow);
   card.append(grid);
   // The bar's list follows the name as it is typed.
   name.input.addEventListener('input', () => accountBar());

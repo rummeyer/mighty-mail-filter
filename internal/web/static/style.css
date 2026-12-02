@@ -370,6 +370,7 @@ input:disabled { cursor: not-allowed; }
 /* A mailbox card's buttons, side by side at its foot: connect, and empty its trash. */
 .card-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .card-actions button { white-space: nowrap; }
+.card-actions.export-row { margin-top: 14px; align-items: center; } /* the export, apart from Verbinden */
 
 /* A long action: the page greyed out behind a card with a progress bar; nothing else clickable. */
 .work { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(40, 40, 40, 0.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
