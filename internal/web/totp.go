@@ -25,9 +25,9 @@ import (
 
 // The second factor, as in feed-my-accounting: an authenticator app — Google Authenticator, or
 // any other for TOTP (RFC 6238) — set up per user under Einstellungen › Benutzer by its QR code.
-// A user with one gives its code after the password; the browser is then trusted for
-// trustedFor, a cookie of its own, and asked for the password only. The page answers the home
-// network only, so the code is asked there too: it is the only place there is.
+// A user with one gives its code after the password, from outside; the browser is then trusted
+// for trustedFor, a cookie of its own, and asked for the password only. At home the password is
+// enough: someone there is in the home network already.
 
 const (
 	trustedCookie = "mmf_trusted"

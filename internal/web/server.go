@@ -370,9 +370,10 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, errors.New(say(r, "von außen nur mit 2FA — erst im Heimnetz unter Einstellungen › Benutzer einrichten", "from outside only with 2FA — set it up at home first, under Settings › Users")))
 		return
 	}
-	// With an authenticator, its code — unless this browser gave one within trustedFor. Asked
-	// for, without one: the password was right, the page shows the field.
-	if u.TOTP != "" && !s.trustedBrowser(r, u.Name) {
+	// With an authenticator, its code from outside — unless this browser gave one within
+	// trustedFor; at home the password is enough, as in feed-my-accounting. Asked for, without
+	// one: the password was right, the page shows the field.
+	if u.TOTP != "" && !home && !s.trustedBrowser(r, u.Name) {
 		askCode := func(msg string) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)

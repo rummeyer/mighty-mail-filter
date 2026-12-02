@@ -16,6 +16,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- At home the password is enough: the 2FA code is asked from outside only, as in
+  feed-my-accounting.
 - The subline under the logo, on the page and the login: *Spam aufräumen und sortieren mit
   KI* (*Clean up spam and sort with AI*).
 

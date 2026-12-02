@@ -1,6 +1,8 @@
 package web
 
 import (
+	"mighty-mail-filter/internal/config"
+
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -44,8 +46,13 @@ func TestTOTPLogin(t *testing.T) {
 	if w := do(h, "POST", "/api/totp/confirm", `{"name":"Admin","code":"`+code(0)+`"}`, home, admin); w.Code != 200 {
 		t.Fatalf("confirm: %d %s", w.Code, w.Body)
 	}
+	// At home the password is enough; from outside — open to it — the code too.
+	if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`"}`, "10.0.0.7:1"); w.Code != 200 {
+		t.Errorf("at home without the code: %d %s", w.Code, w.Body)
+	}
+	s.cfg.Change(func(c *config.Config) error { c.Web.Outside = true; return nil })
 	login := func(code string, cookies ...*http.Cookie) *httpResult {
-		w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`","code":"`+code+`"}`, "10.0.0.7:1", cookies...)
+		w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`","code":"`+code+`"}`, "203.0.113.7:1", cookies...)
 		return &httpResult{w.Code, w.Body.String(), w.Result().Cookies()}
 	}
 	if r := login(""); r.code != 401 || !strings.Contains(r.body, `"code":true`) {
@@ -74,8 +81,12 @@ func TestTOTPLogin(t *testing.T) {
 	if w := do(h, "POST", "/api/totp/remove", `{"name":"Admin"}`, home, admin); w.Code != 200 {
 		t.Fatalf("remove: %d", w.Code)
 	}
-	if r := login(""); r.code != 200 {
-		t.Errorf("after removing: %d %s", r.code, r.body)
+	// Without 2FA: no login from outside at all; at home the password, as ever.
+	if r := login(""); r.code != 403 {
+		t.Errorf("after removing, from outside: %d %s", r.code, r.body)
+	}
+	if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`"}`, "10.0.0.7:1"); w.Code != 200 {
+		t.Errorf("after removing, at home: %d %s", w.Code, w.Body)
 	}
 	if len(s.trusted) != 0 {
 		t.Errorf("trusted left: %v", s.trusted)
