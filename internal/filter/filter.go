@@ -426,25 +426,24 @@ func Arrivals(mails []store.Mail) map[string]bool {
 	return out
 }
 
-// Superseded are the parcel mails done with, by ID: of a parcel delivered — a mail with its
-// number says so — every mail but the last saying delivered, and but a proof of posting, which
-// the person keeps. Ordered, sent, announced, out for delivery, a problem since solved: the last
-// mail tells it all.
+// Superseded are the parcel mails done with, by ID: of each parcel — the mails tied together by
+// its tracking or order number — every mail but the newest, which tells how far it got: ordered
+// goes once sent comes, sent once out for delivery, that once delivered. A proof of posting is
+// never one, nor counts as the newest: the person keeps it. A mail without a number stands alone.
 func Superseded(mails []store.Mail) map[string]bool {
-	last := map[string]store.Mail{} // the newest mail saying delivered, by number
+	newest := map[string]store.Mail{} // by number
 	for _, m := range mails {
 		ref := strings.ToLower(strings.TrimSpace(m.ShipmentRef))
-		if m.Shipment != "delivered" || ref == "" {
+		if m.Shipment == "" || m.Shipment == "receipt" || ref == "" {
 			continue
 		}
-		if l, ok := last[ref]; !ok || m.Date.After(l.Date) || (m.Date.Equal(l.Date) && m.ID > l.ID) {
-			last[ref] = m
+		if l, ok := newest[ref]; !ok || m.Date.After(l.Date) || (m.Date.Equal(l.Date) && m.ID > l.ID) {
+			newest[ref] = m
 		}
 	}
 	out := map[string]bool{}
 	for _, m := range mails {
-		ref := strings.ToLower(strings.TrimSpace(m.ShipmentRef))
-		l, ok := last[ref]
+		l, ok := newest[strings.ToLower(strings.TrimSpace(m.ShipmentRef))]
 		if !ok || m.Shipment == "" || m.Shipment == "receipt" || m.ID == l.ID {
 			continue
 		}
@@ -518,7 +517,7 @@ func (f *Filter) autoActions(cfg *config.Config) error {
 		if n, err := f.moveTo(cfg, gone, false, store.WhyParcels); err != nil {
 			errs = append(errs, err)
 		} else if n > 0 {
-			f.Log.Printf("%d mail(s) of parcels delivered moved to the trash, the last saying delivered kept", n)
+			f.Log.Printf("%d parcel mail(s) moved to the trash, a newer one of each kept", n)
 		}
 	}
 	if cfg.Bulk.DeleteOld {

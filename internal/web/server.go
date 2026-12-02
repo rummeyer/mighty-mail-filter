@@ -716,7 +716,7 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	type shipment struct {
 		store.Mail
 		Arrived bool `json:"arrived"`
-		Done    bool `json:"done,omitempty"` // a later mail says delivered: this one is done with
+		Done    bool `json:"done,omitempty"` // a newer mail of its parcel is there: this one is done with
 		Tick    bool `json:"tick"`
 	}
 	out := []shipment{}
@@ -822,7 +822,7 @@ type settingsOut struct {
 	// set or not.
 	Outside       bool `json:"outside"`
 	HasProxyToken bool `json:"hasProxyToken"`
-	// ParcelsTidy: a parcel delivered keeps only its last mail saying so.
+	// ParcelsTidy: a parcel keeps only its newest mail.
 	ParcelsTidy bool `json:"parcelsTidy"`
 }
 

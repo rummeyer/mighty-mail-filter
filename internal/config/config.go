@@ -127,8 +127,8 @@ type ListConfig struct {
 	StaySubscribed bool `yaml:"stay_subscribed,omitempty"`
 }
 
-// ParcelConfig: a parcel delivered keeps its last mail that says so; the mails of its way before
-// — ordered, sent, announced, out for delivery — go to the trash on their own, unless KeepAll.
+// ParcelConfig: a parcel keeps its newest mail; the ones of its way before — ordered, sent,
+// announced, out for delivery — go to the trash on their own as the next comes, unless KeepAll.
 type ParcelConfig struct {
 	KeepAll bool `yaml:"keep_all,omitempty"`
 }

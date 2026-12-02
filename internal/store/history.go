@@ -26,7 +26,7 @@ const (
 	WhyTaughtHam  = "taught-ham"  // a sender taught as wanted: out of the junk folder
 	WhyCoupons    = "coupons"     // expired coupons
 	WhyAutomails  = "automails"   // old automails
-	WhyParcels    = "parcels"     // a parcel's mails before the last one saying delivered
+	WhyParcels    = "parcels"     // a parcel's mails before its newest
 	WhyAISpam     = "ai-spam"     // what the AI took for spam
 	WhyPhish      = "phish"       // a faked sender, found before the AI looked
 )
