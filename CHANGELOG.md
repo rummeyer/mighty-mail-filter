@@ -8,6 +8,9 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Export as ZIP** under *Settings › Mailboxes*: every mail but the trash and junk folder,
+  without attachments, as `.eml` files in a ZIP, in the background with its progress shown;
+  mailed to the mailbox once done, by the weekly review's sender, in parts of 15 MB at most.
 - **Reachable from outside**, behind a reverse proxy with HTTPS (*Settings › Users ›
   Reachable from outside too*, `web.outside`): from there only users with 2FA log in, a
   login begun at home without 2FA does not count, nobody without users; the login page

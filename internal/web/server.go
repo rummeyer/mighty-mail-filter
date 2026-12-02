@@ -143,6 +143,8 @@ func (s *server) Routes() http.Handler {
 	admin("POST /api/accounts/folders", s.folders)
 	admin("POST /api/accounts/empty-trash", s.emptyTrash)
 	admin("POST /api/accounts/trash", s.trashCount)
+	admin("POST /api/accounts/export", s.startExport)
+	admin("GET /api/accounts/export", s.exportStatus)
 	admin("GET /api/log", s.logLines)
 	admin("POST /api/totp/setup", s.totpSetup)
 	admin("POST /api/totp/confirm", s.totpConfirm)
@@ -1317,4 +1319,31 @@ func (s *server) viewMail(w http.ResponseWriter, r *http.Request) {
 	default:
 		page(http.StatusOK, `<pre style="white-space:pre-wrap;word-wrap:break-word;font:14px/1.5 ui-monospace,monospace;margin:12px">`+html.EscapeString(text)+`</pre>`)
 	}
+}
+
+// startExport begins exporting a saved mailbox as a ZIP, mailed to it once done.
+func (s *server) startExport(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Account string `json:"account"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+	if err := s.filter.StartExport(in.Account); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.filter.Log.Printf("%s: export started", in.Account)
+	st, _ := s.filter.ExportStatus(in.Account)
+	reply(w, st)
+}
+
+// exportStatus is how the export of a mailbox goes; none: {}.
+func (s *server) exportStatus(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.filter.ExportStatus(r.URL.Query().Get("account"))
+	if !ok {
+		reply(w, map[string]any{})
+		return
+	}
+	reply(w, st)
 }

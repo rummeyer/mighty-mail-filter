@@ -48,6 +48,10 @@ type Filter struct {
 	// it got; one at a time.
 	workMu sync.Mutex
 	work   Work
+
+	// The exports of mailboxes, under way or ended since the start, by mailbox.
+	exportMu sync.Mutex
+	exportBy map[string]*ExportState
 }
 
 // Work is a long action the page shows with a progress bar, over a page it cannot be used

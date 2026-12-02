@@ -1441,7 +1441,44 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       })
       .catch(() => { /* the folder may not be there; then no button */ });
   };
-  const buttons = el('div', 'card-actions span', load, empty);
+  // Exporting the mailbox: every mail but the trash and junk folder, without attachments, as a
+  // ZIP mailed to the mailbox once done — it can take a while; how far it got shown meanwhile.
+  const exportNote = el('span', 'muted export-note');
+  let exportTimer = null;
+  const showExport = (st) => {
+    clearTimeout(exportTimer);
+    if (!st || !st.started) { exportNote.textContent = ''; return; }
+    if (st.running) {
+      exportNote.textContent = st.total
+        ? T(`Export läuft: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails${st.parts ? `, ${st.parts} Teil(e) verschickt` : ''} …`,
+          `Export running: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails${st.parts ? `, ${st.parts} part(s) sent` : ''} …`)
+        : T('Export läuft: zähle die Mails …', 'Export running: counting the mails …');
+      exportTimer = setTimeout(() => api('GET', `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`).then(showExport).catch(() => {}), 3000);
+      exportBtn.disabled = true;
+      return;
+    }
+    exportBtn.disabled = false;
+    exportNote.textContent = st.error
+      ? T(`Export fehlgeschlagen: ${st.error}`, `Export failed: ${st.error}`)
+      : T(`Export verschickt an ${st.to}: ${st.done.toLocaleString(LOCALE)} Mails in ${st.parts} Mail(s).`, `Export sent to ${st.to}: ${st.done.toLocaleString(LOCALE)} mails in ${st.parts} mail(s).`);
+    exportNote.classList.toggle('error', !!st.error);
+  };
+  const exportBtn = button(T('Als ZIP exportieren', 'Export as ZIP'), '', async (b) => {
+    if (!sure(b)) return;
+    b.disabled = true;
+    try {
+      showExport(await api('POST', '/api/accounts/export', { account: a.was || a.name }));
+    } catch (e) {
+      b.disabled = false;
+      exportNote.textContent = e.message;
+      exportNote.classList.add('error');
+    }
+  });
+  exportBtn.title = T('Alle Mails außer Papierkorb und Spam, ohne Anhänge, als ZIP — kommt per Mail an dieses Postfach, sobald fertig (über den Absender des Wochenrückblicks)',
+    'Every mail but the trash and junk, without attachments, as a ZIP — mailed to this mailbox once done (by the weekly review\'s sender)');
+  exportBtn.hidden = !a.name; // a mailbox saved only
+  if (a.name) api('GET', `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`).then(showExport).catch(() => {});
+  const buttons = el('div', 'card-actions span', load, empty, exportBtn, exportNote);
   const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons);
   card.append(grid);
   // The bar's list follows the name as it is typed.
