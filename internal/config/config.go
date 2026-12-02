@@ -43,6 +43,12 @@ type WebConfig struct {
 	Listen string `yaml:"listen"`
 	// Password is the one page password of before users: read, and made an admin's.
 	Password string `yaml:"password,omitempty"`
+	// Outside says the page answers from outside the home network too — behind a proxy with
+	// HTTPS; then only users with 2FA log in from there. Off: the home network only.
+	Outside bool `yaml:"outside,omitempty"`
+	// ProxyToken is what a reverse proxy outside the home network's addresses — Caddy in Docker,
+	// say — sends in X-Proxy-Token to have its X-Forwarded-For believed. Empty: none such.
+	ProxyToken string `yaml:"proxyToken,omitempty"`
 }
 
 // AIConfig is the Anthropic API: the key, from console.anthropic.com, and the model.

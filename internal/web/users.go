@@ -56,14 +56,21 @@ func (s *server) who(r *http.Request) (config.User, bool) {
 	if err != nil {
 		return config.User{}, false
 	}
+	home := atHome(s.clientIP(r))
+	// No users: the page needs no login — at home. From outside, nobody gets in so.
 	if len(cfg.Users) == 0 {
-		return config.User{Admin: true}, true
+		return config.User{Admin: true}, home
 	}
 	name, ok := s.sessionUser(r)
 	if !ok {
 		return config.User{}, false
 	}
-	return cfg.User(name)
+	u, ok := cfg.User(name)
+	// From outside, a user with 2FA only: a session begun at home does not count there without.
+	if ok && !home && u.TOTP == "" {
+		return config.User{}, false
+	}
+	return u, ok
 }
 
 // sessionUser is whose login a request carries, if one still valid.

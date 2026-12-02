@@ -1518,6 +1518,9 @@ loaders.settings = async () => {
   $('report-host').value = rp.host;
   $('report-port').value = rp.port;
   $('report-user').value = rp.user;
+  $('outside').checked = settings.outside;
+  $('proxy-token').value = '';
+  $('proxy-token').placeholder = settings.hasProxyToken ? T('gespeichert — zum Ändern eingeben', 'saved — type to change') : T('keins', 'none');
   $('report-password').value = '';
   $('report-password').placeholder = rp.hasPassword ? T('gespeichert', 'saved') : '';
   const days = T(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
@@ -1764,6 +1767,8 @@ $('save-settings').addEventListener('click', async () => {
     budget: Number($('budget').value) || 0,
     cleanup: Number($('cleanup').value) || 0,
     autoSort: $('auto-sort').checked,
+    outside: $('outside').checked,
+    proxyToken: $('proxy-token').value.trim(),
     report: {
       enabled: $('report-on').checked,
       from: $('report-from').value.trim(),

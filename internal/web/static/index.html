@@ -196,6 +196,11 @@
         <p class="muted"><span lang="de">Jeder meldet sich mit Namen und eigenem Passwort an. Admins sehen alles; alle anderen nur Spam, Automails, Aufräumen und Verlauf ihres Postfachs.</span><span lang="en">Everyone logs in with a name and a password of their own. Admins see everything; everyone else only Spam, Automails, Clean up and History of their mailbox.</span></p>
         <ul id="users" class="rows users"></ul>
         <div class="actions"><button type="button" id="user-add"><span lang="de">+ Hinzufügen</span><span lang="en">+ Add</span></button></div>
+        <div class="grid">
+          <label class="check wide"><input type="checkbox" id="outside"><span lang="de">Auch von außen erreichbar (hinter einem Proxy mit HTTPS)</span><span lang="en">Reachable from outside too (behind a proxy with HTTPS)</span></label>
+          <label><span lang="de">Proxy-Token (Caddy in Docker)</span><span lang="en">Proxy token (Caddy in Docker)</span><input type="password" id="proxy-token" autocomplete="new-password"></label>
+        </div>
+        <p class="muted"><span lang="de">Von außen melden sich nur Benutzer mit 2FA an; ohne Benutzer kommt von dort niemand herein. Ein Proxy im Heimnetz wird so geglaubt, einer in Docker nur mit dem Token – lang und zufällig, openssl rand -hex 32, derselbe im Caddyfile als header_up X-Proxy-Token.</span><span lang="en">From outside, only users with 2FA log in; without users nobody gets in from there. A proxy in the home network is believed as it is, one in Docker only with the token – long and random, openssl rand -hex 32, the same in the Caddyfile as header_up X-Proxy-Token.</span></p>
 
         <h2><span lang="de">KI</span><span lang="en">AI</span></h2>
         <div class="grid">

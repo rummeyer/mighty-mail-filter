@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -154,15 +155,17 @@ func (s *server) Routes() http.Handler {
 		reply(w, map[string]bool{"ok": true})
 	})
 	api("GET /api/mails/view", s.viewMail)
-	return secure(homeOnly(mux))
+	return secure(s.homeOnly(mux))
 }
 
 // homeOnly answers the home network only, password or not: the mailbox passwords are
 // behind this page, so nobody from outside — through a port the router forwards, say —
-// gets even the login.
-func homeOnly(next http.Handler) http.Handler {
+// gets even the login. Unless the page is open to the outside, behind a proxy with HTTPS: then
+// only users with 2FA, as fromOutsideAllowed says.
+func (s *server) homeOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !atHome(clientIP(r)) {
+		cfg, err := s.cfg.Read()
+		if err != nil || (!cfg.Web.Outside && !atHome(s.clientIP(r))) {
 			http.Error(w, "Only from the home network", http.StatusForbidden)
 			return
 		}
@@ -182,14 +185,16 @@ func secure(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP is who asks: behind a proxy on this machine, the address it forwards.
-func clientIP(r *http.Request) net.IP {
+// clientIP is who asks: behind a proxy, the address it forwards — the last entry of
+// X-Forwarded-For, the one the proxy added. A proxy is believed in the home network, or with the
+// proxy token: anyone else could claim any address.
+func (s *server) clientIP(r *http.Request) net.IP {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
 	ip := net.ParseIP(host)
-	if ip != nil && ip.IsLoopback() {
+	if ip != nil && s.proxied(r, ip) {
 		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 			parts := strings.Split(fwd, ",")
 			if f := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); f != nil {
@@ -203,9 +208,27 @@ func clientIP(r *http.Request) net.IP {
 	return ip
 }
 
-// atHome says whether an address is in the home network: loopback, private, link-local.
+// proxied says whether the request comes by a proxy to believe: from the home network, or with
+// the proxy token set — Caddy in Docker, whose address is not at home.
+func (s *server) proxied(r *http.Request, from net.IP) bool {
+	if atHome(from) {
+		return true
+	}
+	cfg, err := s.cfg.Read()
+	if err != nil || cfg.Web.ProxyToken == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Proxy-Token")), []byte(cfg.Web.ProxyToken)) == 1
+}
+
+// docker is 172.16.0.0/12, private but where Docker puts its containers: one of them, open to
+// the internet — Caddy, say — is not at home, or the whole internet would be through it.
+var docker = &net.IPNet{IP: net.IPv4(172, 16, 0, 0), Mask: net.CIDRMask(12, 32)}
+
+// atHome says whether an address is in the home network: loopback, private, link-local — not
+// Docker's 172.16–31.
 func atHome(ip net.IP) bool {
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
+	return ip != nil && (ip.IsLoopback() || ip.IsLinkLocalUnicast() || (ip.IsPrivate() && !docker.Contains(ip)))
 }
 
 // allowed says whether the request gets in, at home already: without users, yes; with them,
@@ -259,11 +282,15 @@ func (s *server) session(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The users to choose from, at home; from outside the name is typed, not shown.
 	names := []string{}
+	home := atHome(s.clientIP(r))
 	for _, u := range cfg.Users {
-		names = append(names, u.Name)
+		if home {
+			names = append(names, u.Name)
+		}
 	}
-	out := map[string]any{"set": len(cfg.Users) > 0, "allowed": false, "names": names}
+	out := map[string]any{"set": len(cfg.Users) > 0, "allowed": false, "names": names, "typed": !home && len(cfg.Users) > 0}
 	if u, ok := s.who(r); ok {
 		out["allowed"] = true
 		out["user"] = map[string]any{"name": u.Name, "admin": u.Admin, "account": u.Account}
@@ -296,7 +323,7 @@ func (s *server) failed(ip string) {
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r).String()
+	ip := s.clientIP(r).String()
 	if d := s.locked(ip); d > 0 {
 		fail(w, http.StatusTooManyRequests, errors.New(say(r, "zu viele Versuche — später wieder", "too many attempts — try again later")))
 		return
@@ -313,7 +340,12 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	home := atHome(s.clientIP(r))
 	if len(cfg.Users) == 0 {
+		if !home {
+			fail(w, http.StatusForbidden, errors.New(say(r, "von außen erst, wenn Benutzer mit 2FA eingerichtet sind", "from outside only once users with 2FA are set up")))
+			return
+		}
 		reply(w, map[string]bool{"ok": true})
 		return
 	}
@@ -330,6 +362,12 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		s.failed(ip)
 		s.filter.Log.Printf("login failed from %s", ip)
 		fail(w, http.StatusUnauthorized, errors.New(say(r, "Passwort falsch", "wrong password")))
+		return
+	}
+	// From outside, 2FA is a must: the passwords of every mailbox are behind this page.
+	if !home && u.TOTP == "" {
+		s.filter.Log.Printf("login from %s refused: %s has no 2FA", ip, u.Name)
+		fail(w, http.StatusForbidden, errors.New(say(r, "von außen nur mit 2FA — erst im Heimnetz unter Einstellungen › Benutzer einrichten", "from outside only with 2FA — set it up at home first, under Settings › Users")))
 		return
 	}
 	// With an authenticator, its code — unless this browser gave one within trustedFor. Asked
@@ -767,6 +805,10 @@ type settingsOut struct {
 	AutoSort    bool                   `json:"autoSort"`
 	Cleanup     int                    `json:"cleanup"`
 	Report      reportOut              `json:"report"`
+	// Outside: the page answers from outside too, users with 2FA only; the proxy token only as
+	// set or not.
+	Outside       bool `json:"outside"`
+	HasProxyToken bool `json:"hasProxyToken"`
 }
 
 // reportOut is the weekly review's settings as the page gets and sends them: its password only
@@ -811,6 +853,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.Budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.CleanupMonths(),
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
+		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "",
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed())})
@@ -839,6 +882,9 @@ type settingsIn struct {
 	AutoSort    *bool        `json:"autoSort"`
 	Cleanup     *int         `json:"cleanup"`
 	Report      *reportOut   `json:"report"`
+	Outside     *bool        `json:"outside"`
+	ProxyToken  string       `json:"proxyToken"` // empty: as it is
+	NoProxy     bool         `json:"noProxyToken"`
 }
 
 // providerOut is an AI provider as the settings page shows it: its name, models to choose from,
@@ -936,6 +982,17 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.AutoSort != nil {
 			cfg.Anthropic.AutoSort = *in.AutoSort
+		}
+		if in.Outside != nil {
+			cfg.Web.Outside = *in.Outside
+		}
+		if t := strings.TrimSpace(in.ProxyToken); t != "" {
+			if len(t) < 24 {
+				return errors.New(say(r, "das Proxy-Token ist kürzer als 24 Zeichen — openssl rand -hex 32", "the proxy token is shorter than 24 characters — openssl rand -hex 32"))
+			}
+			cfg.Web.ProxyToken = t
+		} else if in.NoProxy {
+			cfg.Web.ProxyToken = ""
 		}
 		if rp := in.Report; rp != nil {
 			from := strings.TrimSpace(rp.From)
@@ -1060,7 +1117,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
-			s.filter.Log.Printf("users set up from %s", clientIP(r))
+			s.filter.Log.Printf("users set up from %s", s.clientIP(r))
 		}
 	}
 	s.filter.Log.Println("settings saved")

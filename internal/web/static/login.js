@@ -16,6 +16,18 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
   const names = [...(session?.names || [])].sort((a, b) => a.localeCompare(b, LANG, { sensitivity: 'base' }));
   let last = '';
   try { last = localStorage.getItem('mmf-user') || ''; } catch { /* none kept */ }
+  // From outside the names are not shown: typed, the last one typed here filled in.
+  if (session?.typed) {
+    const input = document.createElement('input');
+    input.id = 'name';
+    input.autocomplete = 'username';
+    input.required = true;
+    input.value = last;
+    $('name').replaceWith(input);
+    $('name-label').hidden = false;
+    (last ? $('password') : input).focus();
+    return;
+  }
   $('name').replaceChildren(...names.map((n) => { const o = document.createElement('option'); o.value = o.textContent = n; return o; }));
   if (names.includes(last)) $('name').value = last;
   $('name-label').hidden = names.length === 0;

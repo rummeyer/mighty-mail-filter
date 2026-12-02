@@ -177,7 +177,25 @@ journalctl -u mighty-mail-filter -f
 
 ### Who may reach it
 
-The page holds the keys to your mailboxes, so it answers **the home network only**: loopback, private (`10.…`, `192.168.…`) and link-local addresses — also behind a reverse proxy on the same machine. Anything else gets *403*, the login page included, even with the port open to the internet by mistake. Open it from another device by the machine's address, `http://192.168.1.20:8596` — `localhost` is the device you are on.
+The page holds the keys to your mailboxes, so it answers **the home network only** by default: loopback, private (`10.…`, `192.168.…`) and link-local addresses — not Docker's `172.16–31.…`, where a container open to the internet would let all of it in. Anything else gets *403*, the login page included, even with the port open to the internet by mistake. Open it from another device by the machine's address, `http://192.168.1.20:8596` — `localhost` is the device you are on.
+
+**From outside**, behind a reverse proxy with HTTPS, once *Settings › Users › Reachable from outside too* is ticked: then **only users with two-factor authentication** log in from there — set it up at home first — and without users nobody gets in from outside at all; a login begun at home without 2FA does not count there either. The login page does not list the users from outside: the name is typed. The client's address is taken from `X-Forwarded-For` — the entry the proxy added, last — when the proxy is in the home network; Caddy sets the header by itself:
+
+```
+mail.example.com {
+	reverse_proxy 192.168.1.20:8596   # the machine; localhost:8596 with Caddy on it
+}
+```
+
+**Caddy in Docker** reaches the machine from a Docker address, which counts neither as home nor as a proxy to believe. Give it a token: a long random one, `openssl rand -hex 32`, as *Proxy token* on the page (`web.proxyToken`) and in the Caddyfile — kept readable for its owner only:
+
+```
+mail.example.com {
+	reverse_proxy 172.18.0.1:8596 {   # the Docker network's gateway: the machine
+		header_up X-Proxy-Token "the same token"
+	}
+}
+```
 
 ### Logging in
 
@@ -258,6 +276,8 @@ It holds the mailbox passwords and the key: readable by its owner only; the page
 ```yaml
 web:
   listen: ":8596"            # where the page is served — the home network only
+  outside: false             # from outside too, behind a proxy with HTTPS: users with 2FA only
+  proxyToken: ""             # Caddy in Docker sends it in X-Proxy-Token, to be believed
 
 users:                       # who logs in; none: no login, the home network only
   - name: Erika Muster
@@ -331,7 +351,7 @@ report:                      # the weekly review, to each mailbox's own address
 
 ## Safety
 
-- **The home network only** — from the internet there is not even a login page.
+- **The home network only** — from the internet there is not even a login page; unless opened to the outside behind a proxy with HTTPS, and then only for users with two-factor authentication.
 - **Mails shown** run no script, send no form and load nothing from the internet; *Load pictures* lets one mail's pictures in, still no script.
 - **Unsubscribing** goes to the internet only, never into the home network: a POST as RFC 8058 has it, once per sender, redirects not followed. A mail offering only a link to open, or a mail to send, is left alone — answering spam tells the sender the address is read.
 - **Users** not admins see their own mailbox only — held to it by the server, not by the page.
