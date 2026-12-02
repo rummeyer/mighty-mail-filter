@@ -20,7 +20,11 @@ if (LANG === 'en') document.title = 'Login · mighty-mail-filter';
   if (session?.typed) {
     const input = document.createElement('input');
     input.id = 'name';
+    input.type = 'email';
     input.autocomplete = 'username';
+    // The users are their mail addresses: asked for so.
+    $('name-label').querySelector('span[lang=de]').textContent = 'E-Mail';
+    $('name-label').querySelector('span[lang=en]').textContent = 'Email';
     input.required = true;
     input.value = last;
     $('name').replaceWith(input);

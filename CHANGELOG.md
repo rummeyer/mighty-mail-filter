@@ -21,6 +21,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- From outside the login asks for the *email*: the users are their mail addresses.
 - The name typed at the login — from outside, where it is not chosen from a list — counts
   whatever its case and spaces around it: a capital letter was a wrong password.
 - Docker's addresses, `172.16–31.…`, no longer count as the home network: a container open
