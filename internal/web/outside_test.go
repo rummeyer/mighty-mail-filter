@@ -137,3 +137,16 @@ func TestOutsideSettings(t *testing.T) {
 		t.Errorf("closed, the token kept: %+v", cfg.Web)
 	}
 }
+
+// From outside the name is typed: a capital letter or a space around it is not a wrong name.
+func TestTypedNameIgnoresCaseAndSpaces(t *testing.T) {
+	s := testServer(t)
+	h := s.Routes()
+	loggedIn(t, s, h) // the admin "Admin"
+	if w := do(h, "POST", "/api/login", `{"name":" admin ","password":"`+testPassword+`"}`, "192.168.1.20:1"); w.Code != 200 {
+		t.Errorf("typed as admin: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "POST", "/api/login", `{"name":"someone","password":"`+testPassword+`"}`, "192.168.1.20:1"); w.Code != http.StatusUnauthorized {
+		t.Errorf("a name not there: %d", w.Code)
+	}
+}

@@ -14,8 +14,15 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
   asks for the name typed, not chosen from the users. A proxy is believed in the home
   network, Caddy in Docker with a token (`web.proxyToken`, in `X-Proxy-Token`).
 
+### Changed
+
+- The subline under the logo, on the page and the login: *Spam aufräumen und sortieren mit
+  KI* (*Clean up spam and sort with AI*).
+
 ### Fixed
 
+- The name typed at the login — from outside, where it is not chosen from a list — counts
+  whatever its case and spaces around it: a capital letter was a wrong password.
 - Docker's addresses, `172.16–31.…`, no longer count as the home network: a container open
   to the internet — Caddy, say — let all of it in, and all its visitors shared one lockout.
 

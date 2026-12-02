@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -38,6 +39,14 @@ func (c *Config) moveLegacyPassword() {
 func (c *Config) User(name string) (User, bool) {
 	for _, u := range c.Users {
 		if u.Name == name {
+			return u, true
+		}
+	}
+	// Typed — from outside the name is not chosen from a list: as written, but for case and
+	// spaces around it (2.12.2026: four tries refused for one capital letter, or a space).
+	name = strings.TrimSpace(name)
+	for _, u := range c.Users {
+		if strings.EqualFold(u.Name, name) {
 			return u, true
 		}
 	}
