@@ -1,6 +1,8 @@
 package filter
 
 import (
+	"github.com/emersion/go-imap"
+
 	"context"
 	"io"
 	"log"
@@ -170,5 +172,61 @@ func TestListBackfill(t *testing.T) {
 	found := st.All(func(m *store.Mail) bool { return m.Unsubscribe != "" })
 	if len(found) != 1 || !found[0].ListChecked {
 		t.Errorf("backfill: %+v", found)
+	}
+}
+
+// A newsletter moved into the junk folder in a mail program: learned as spam, and its list left at
+// the next fetch — not with the lists to be stayed on.
+func TestMovedIntoJunkByHandUnsubscribes(t *testing.T) {
+	for _, stay := range []bool{false, true} {
+		srv, got := listServer(t)
+		acc := imapServer(t, newsletter(srv.URL+"/u/9", "Week 9"))
+		acc.Folders, acc.Junk = []string{"INBOX", "Junk"}, "Junk"
+		c, err := mailbox.Dial(acc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Create("Junk")
+		c.Logout()
+		dir := t.TempDir()
+		st, _ := store.OpenStore(dir)
+		if _, err := mailbox.SyncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil {
+			t.Fatal(err)
+		}
+		// The mail program: the newsletter copied into Junk, gone from the inbox.
+		c, _ = mailbox.Dial(acc)
+		c.Select("INBOX", false)
+		crit := imap.NewSearchCriteria()
+		crit.Header.Add("Subject", "Week 9")
+		uids, _ := c.UidSearch(crit)
+		set := new(imap.SeqSet)
+		set.AddNum(uids...)
+		if err := c.UidCopy(set, "Junk"); err != nil {
+			t.Fatal(err)
+		}
+		c.UidStore(set, imap.FormatFlagsOp(imap.AddFlags, true), []interface{}{imap.DeletedFlag}, nil)
+		c.Expunge(nil)
+		c.Logout()
+		if _, err := mailbox.SyncAccount(acc, st, time.Now().AddDate(-30, 0, 0)); err != nil {
+			t.Fatal(err)
+		}
+		cfg := &config.ConfigFile{Path: filepath.Join(dir, "config.yaml")}
+		cfg.Change(func(c *config.Config) error {
+			c.Accounts, c.Lists.StaySubscribed = []config.Account{acc}, stay
+			return nil
+		})
+		conf, _ := cfg.Read()
+		f := &Filter{Cfg: cfg, Store: st, Log: log.New(io.Discard, "", 0), Wakeup: make(chan struct{}, 1)}
+		u := f.movedByHand(conf)
+		want := 1
+		if stay {
+			want = 0
+		}
+		if u.Left != want || len(got()) != want {
+			t.Errorf("stay subscribed %v: left %d, posts %q", stay, u.Left, got())
+		}
+		if l := st.Learned(); stay == false && len(l.Unsubscribed) != 1 {
+			t.Errorf("not noted: %+v", l.Unsubscribed)
+		}
 	}
 }

@@ -171,6 +171,9 @@ type Store struct {
 	gone     map[string]goneMail // mails gone from a folder, by moveKey
 	movedOut int                 // mails taken out of the junk folder by hand, not logged yet
 	movedIn  int                 // mails put into it by hand, not logged yet
+	// junkedByHand are the mails put into the junk folder by hand, not handed on yet: their lists
+	// left, as the button Spam leaves them.
+	junkedByHand []Mail
 
 	mu      sync.Mutex
 	dir     string
@@ -367,12 +370,12 @@ func (s *Store) NoteMoved(out, in int) {
 	s.mu.Unlock()
 }
 
-func (s *Store) TakeMoved() (out, in int) {
+func (s *Store) TakeMoved() (out, in int, junked []Mail) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out, in = s.movedOut, s.movedIn
-	s.movedOut, s.movedIn = 0, 0
-	return out, in
+	out, in, junked = s.movedOut, s.movedIn, s.junkedByHand
+	s.movedOut, s.movedIn, s.junkedByHand = 0, 0, nil
+	return out, in, junked
 }
 
 // moveKey is what a mail keeps when it is moved to another folder: sender, subject, date.
@@ -413,6 +416,7 @@ func (s *Store) Moved(leftJunk, leftOther, intoJunk, intoOther []Mail) (out, in 
 		return found
 	}
 	rescued, junked := match(intoOther, true), match(intoJunk, false)
+	s.junkedByHand = append(s.junkedByHand, junked...)
 	s.mu.Unlock()
 	if err := s.TeachAll(rescued, false); err != nil {
 		return 0, 0, err

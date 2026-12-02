@@ -273,9 +273,7 @@ func (f *Filter) run(ctx context.Context) error {
 			f.Log.Printf("%s: %d new mail(s)", a.Name, n)
 		}
 	}
-	if out, in := f.Store.TakeMoved(); out+in > 0 {
-		f.Log.Printf("moved by hand: %d out of the junk folder, learned as not spam; %d into it, learned as spam", out, in)
-	}
+	f.movedByHand(cfg)
 	// By the settings as they are now, none changing them meanwhile: a mailbox renamed during
 	// the run is not forgotten under its new name.
 	if err := f.Cfg.Holding(func(now *config.Config) {
@@ -1279,4 +1277,23 @@ func idsOf(mails []store.Mail) []string {
 		out = append(out, m.ID)
 	}
 	return out
+}
+
+// movedByHand says what was learned from mails moved by hand in a mail program, and leaves the
+// lists of those put into the junk folder — as the button Spam leaves them, in one click where
+// offered, as the settings say.
+func (f *Filter) movedByHand(cfg *config.Config) Unsubscribed {
+	out, in, junked := f.Store.TakeMoved()
+	if out+in == 0 {
+		return Unsubscribed{}
+	}
+	f.Log.Printf("moved by hand: %d out of the junk folder, learned as not spam; %d into it, learned as spam", out, in)
+	if cfg.Lists.StaySubscribed || len(junked) == 0 {
+		return Unsubscribed{}
+	}
+	u := f.unsubscribe(cfg, junked)
+	if u.Left > 0 {
+		f.Log.Printf("moved into the junk folder by hand: %d list(s) left", u.Left)
+	}
+	return u
 }

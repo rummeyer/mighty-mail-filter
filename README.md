@@ -238,9 +238,11 @@ From you only — never from the AI's own pre-selection confirmed. A list comes 
 | untick a mail under *Spam › Inbox*, then press the button | the mail and its sender: not spam |
 | tick one by hand there that was not ticked | the mail and its sender: spam |
 | tick a mail by hand under *Spam › Junk* and bring it *To the inbox* | the mail and its sender: not spam |
-| move a mail out of the junk folder **in your mail program** | not spam |
-| move a mail into the junk folder **in your mail program** | spam — and the sender's mail goes there from now on |
+| move a mail out of the junk folder **in your mail program** | the mail and its sender: not spam |
+| move a mail into the junk folder **in your mail program** | the mail and its sender: spam — the sender's mail goes there from now on, and its list is left, as *Spam* on the page leaves it |
 | add a rule under *Learned* | that address, domain or name, as said |
+
+**Moving in your mail program** teaches as the buttons on the page do. It is noticed at the next fetch, a few minutes on: a mail the filter knew gone from one folder and come up in another, between the junk folder and any other folder it reads — so the junk folder must be among a mailbox's folders, as it is by default. A mail moved while the filter was off for more than a day is not matched any more. Moving between other folders, or deleting, teaches nothing; the filter's own moves never count as yours. Into the junk folder, the mail's list is left too — in one click, where the mail offers it (RFC 8058), once per sender, unless *Unsubscribe newsletters marked as spam* is switched off under Settings — and the log says *moved by hand: … learned as spam* and how many lists were left.
 
 A mail from your own domains is marked when you tick or move it, but its sender is never learned, and no rule for them is taken — on the page or in the chat.
 

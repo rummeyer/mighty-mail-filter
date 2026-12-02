@@ -6,6 +6,15 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
+### Added
+
+- **A mail moved into the junk folder in your mail program leaves its list too**, as *Spam* on
+  the page does: in one click where offered, once per sender, unless *Unsubscribe newsletters
+  marked as spam* is switched off.
+  The README says how moving in the mail program teaches.
+
 ## [1.7.0] - 2026-12-02
 
 ### Changed
