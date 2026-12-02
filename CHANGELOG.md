@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-02
+
+### Fixed
+
+- Picking a mailbox to show under *Settings › Mailboxes* — or the review's preview, or the
+  backup's fields — no longer says the settings are not saved: only a change to save does.
+
 ## [1.6.0] - 2026-12-02
 
 ### Added

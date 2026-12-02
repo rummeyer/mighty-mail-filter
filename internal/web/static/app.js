@@ -1468,8 +1468,11 @@ function unsaved(dirty = true) {
   $('save-settings').classList.toggle('danger', dirty);
   $('discard-settings').hidden = !dirty;
 }
-$('settings').addEventListener('input', () => unsaved());
-$('settings').addEventListener('change', () => unsaved());
+// What only picks what is shown — a mailbox to show, the review's preview, the backup's fields —
+// is no change to save: marked data-view.
+for (const kind of ['input', 'change']) {
+  $('settings').addEventListener(kind, (e) => { if (!e.target.closest('[data-view]')) unsaved(); });
+}
 window.addEventListener('beforeunload', (e) => { if (settingsDirty) e.preventDefault(); });
 window.addEventListener('hashchange', () => {
   if (settingsDirty && location.hash !== '#settings') toast(T('Einstellungen noch nicht gespeichert', 'Settings not saved yet'), true);
@@ -1705,6 +1708,7 @@ function accountBar() {
   const cards = [...$('accounts').children];
   const list = el('select');
   list.setAttribute('aria-label', T('Postfach', 'Mailbox'));
+  list.dataset.view = ''; // picks the card shown: nothing to save
   // A–Z by name; one without a name yet last.
   const nameOf = (c) => c.value().name;
   const order = [...cards.keys()].sort((x, y) => (!nameOf(cards[x]) - !nameOf(cards[y]))
@@ -1956,8 +1960,7 @@ $('account-filter').addEventListener('change', () => {
 // ── Backup ──
 // A mailbox backed up as a ZIP kept on the machine — its progress, then a link to download it and
 // an × to remove it — and restored, from a backup kept or a ZIP uploaded, into any mailbox.
-// Its fields are no settings: what is picked here does not ask to be saved.
-for (const kind of ['input', 'change']) $('backup').addEventListener(kind, (e) => e.stopPropagation());
+// Its fields are no settings (data-view): what is picked here does not ask to be saved.
 let backupNames = [];
 let backupTimer = null;
 let restoreTimer = null;
