@@ -209,7 +209,7 @@ func TestUserHeldToMailbox(t *testing.T) {
 		Names []string `json:"names"`
 	}
 	json.Unmarshal(do(h, "GET", "/api/session", "", home, erika).Body.Bytes(), &ses)
-	if ses.User.Name != "Erika" || ses.User.Admin || ses.User.Account != "Erika" || len(ses.Names) != 2 {
+	if ses.User.Name != "Erika" || ses.User.Admin || ses.User.Account != "Erika" || len(ses.Names) != 0 { // no users listed: the email is typed
 		t.Errorf("session: %+v", ses)
 	}
 	// The mailbox renamed: she goes along.

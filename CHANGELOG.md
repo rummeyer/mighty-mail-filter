@@ -6,6 +6,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The login lists no users, at home neither: the email is typed — as in feed-my-accounting.
+- Twenty logins failing from outside within 15 minutes, from any addresses, make all logins from
+  outside wait 15 minutes; at home they go on — as in feed-my-accounting.
+
 ## [1.6.2] - 2026-12-02
 
 ### Changed

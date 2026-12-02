@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -148,5 +149,23 @@ func TestTypedNameIgnoresCaseAndSpaces(t *testing.T) {
 	}
 	if w := do(h, "POST", "/api/login", `{"name":"someone","password":"`+testPassword+`"}`, "192.168.1.20:1"); w.Code != http.StatusUnauthorized {
 		t.Errorf("a name not there: %d", w.Code)
+	}
+}
+
+// Many logins failing from outside, from many addresses — a botnet: all from outside wait; at
+// home they go on.
+func TestManyAddressesFromOutside(t *testing.T) {
+	s := testServer(t)
+	h := s.Routes()
+	loggedIn(t, s, h)
+	s.cfg.Change(func(c *config.Config) error { c.Web.Outside = true; return nil })
+	for i := 0; i < maxAllFailures; i++ {
+		do(h, "POST", "/api/login", `{"name":"Admin","password":"wrong"}`, "203.0.113."+strconv.Itoa(i+1)+":1")
+	}
+	if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`"}`, "198.51.100.9:1"); w.Code != http.StatusTooManyRequests {
+		t.Errorf("a new address from outside: %d", w.Code)
+	}
+	if w := do(h, "POST", "/api/login", `{"name":"Admin","password":"`+testPassword+`"}`, "192.168.1.20:1"); w.Code != 200 {
+		t.Errorf("at home meanwhile: %d %s", w.Code, w.Body)
 	}
 }

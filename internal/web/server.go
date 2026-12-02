@@ -57,6 +57,10 @@ type server struct {
 	trusted  map[string]session
 	totp     totpState
 	failures map[string]*failure
+	// Logins failed from outside, from any address, within allWindow; past maxAllFailures all
+	// logins from outside wait until allUntil — a botnet trying many addresses. Home goes on.
+	allFailed []time.Time
+	allUntil  time.Time
 }
 
 type failure struct {
@@ -291,15 +295,8 @@ func (s *server) session(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The users to choose from, at home; from outside the name is typed, not shown.
-	names := []string{}
-	home := atHome(s.clientIP(r))
-	for _, u := range cfg.Users {
-		if home {
-			names = append(names, u.Name)
-		}
-	}
-	out := map[string]any{"set": len(cfg.Users) > 0, "allowed": false, "names": names, "typed": !home && len(cfg.Users) > 0}
+	// No users shown: the email is typed, at home too.
+	out := map[string]any{"set": len(cfg.Users) > 0, "allowed": false, "names": []string{}, "typed": len(cfg.Users) > 0}
 	if u, ok := s.who(r); ok {
 		out["allowed"] = true
 		out["user"] = map[string]any{"name": u.Name, "admin": u.Admin, "account": u.Account}
@@ -307,19 +304,37 @@ func (s *server) session(w http.ResponseWriter, r *http.Request) {
 	reply(w, out)
 }
 
-// locked is how long an address waits after wrong passwords: 15 min after five, doubling.
-func (s *server) locked(ip string) time.Duration {
+// maxAllFailures are the failed logins from outside, from all addresses together, within
+// allWindow, before all logins from outside wait allWindow — as in feed-my-accounting.
+const (
+	maxAllFailures = 20
+	allWindow      = 15 * time.Minute
+)
+
+// locked is how long an address waits after wrong passwords: 15 min after five, doubling — and,
+// from outside, while all logins from there wait.
+func (s *server) locked(ip string, home bool) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if f, ok := s.failures[ip]; ok && time.Now().Before(f.until) {
 		return time.Until(f.until)
 	}
+	if !home && time.Now().Before(s.allUntil) {
+		return time.Until(s.allUntil)
+	}
 	return 0
 }
 
-func (s *server) failed(ip string) {
+func (s *server) failed(ip string, home bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !home {
+		now := time.Now()
+		s.allFailed = append(slices.DeleteFunc(s.allFailed, func(t time.Time) bool { return now.Sub(t) > allWindow }), now)
+		if len(s.allFailed) >= maxAllFailures {
+			s.allFailed, s.allUntil = nil, now.Add(allWindow)
+		}
+	}
 	f, ok := s.failures[ip]
 	if !ok {
 		f = &failure{}
@@ -333,7 +348,8 @@ func (s *server) failed(ip string) {
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r).String()
-	if d := s.locked(ip); d > 0 {
+	home := atHome(s.clientIP(r))
+	if d := s.locked(ip, home); d > 0 {
 		fail(w, http.StatusTooManyRequests, errors.New(say(r, "zu viele Versuche — später wieder", "too many attempts — try again later")))
 		return
 	}
@@ -349,7 +365,6 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	home := atHome(s.clientIP(r))
 	if len(cfg.Users) == 0 {
 		if !home {
 			fail(w, http.StatusForbidden, errors.New(say(r, "von außen erst, wenn Benutzer mit 2FA eingerichtet sind", "from outside only once users with 2FA are set up")))
@@ -368,7 +383,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		hash = dummyHash() // as long as for a name known: a wrong name is not told by the time
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !known {
-		s.failed(ip)
+		s.failed(ip, home)
 		s.filter.Log.Printf("login failed from %s", ip)
 		fail(w, http.StatusUnauthorized, errors.New(say(r, "Passwort falsch", "wrong password")))
 		return
@@ -393,7 +408,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !s.totp.check(u.Name, u.TOTP, in.Code) {
-			s.failed(ip)
+			s.failed(ip, home)
 			s.filter.Log.Printf("login failed from %s: wrong code", ip)
 			askCode(say(r, "Code falsch", "wrong code"))
 			return
