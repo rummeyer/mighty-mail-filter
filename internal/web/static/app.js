@@ -1962,8 +1962,36 @@ $('account-filter').addEventListener('change', () => {
 // an × to remove it — and restored, from a backup kept or a ZIP uploaded, into any mailbox.
 // Its fields are no settings (data-view): what is picked here does not ask to be saved.
 let backupNames = [];
-let backupTimer = null;
-let restoreTimer = null;
+
+/**
+ * A backup or restore under way, behind the dialog the long actions have: the page greyed out
+ * until it is done, its bar and count moving — found again after a reload. Its state once done.
+ */
+const jobsWaited = new Set();
+async function waitJob(key, label, poll, count) {
+  if (jobsWaited.has(key)) return null;
+  jobsWaited.add(key);
+  try {
+    return await holdWork(async () => {
+      for (;;) {
+        let st;
+        try {
+          st = await poll();
+        } catch {
+          await new Promise((r) => setTimeout(r, 1500)); // the Pi restarting, the wifi gone a moment
+          continue;
+        }
+        $('work-label').textContent = label;
+        $('work-bar').style.width = st.total ? `${Math.round((100 * st.done) / st.total)}%` : '0%';
+        $('work-count').textContent = count(st);
+        if (!st.running) return st;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    });
+  } finally {
+    jobsWaited.delete(key);
+  }
+}
 const backupAt = (name) => `/api/backup?account=${encodeURIComponent(name)}`;
 
 function renderBackup(names) {
@@ -1978,6 +2006,15 @@ function renderBackup(names) {
   showBackup();
   showRestore();
   restoreSources();
+  // One under way for another mailbox — the page reloaded meanwhile: picked, and its dialog shown.
+  for (const n of names) {
+    api('GET', backupAt(n)).then((st) => {
+      if (st.running && $('backup-account').value !== n) { $('backup-account').value = n; showBackup(st); }
+    }).catch(() => {});
+    api('GET', `/api/restore?target=${encodeURIComponent(n)}`).then((st) => {
+      if (st.running && $('restore-target').value !== n) { $('restore-target').value = n; showRestore(st); }
+    }).catch(() => {});
+  }
 }
 
 // restoreSources are the backups kept, each by its mailbox, and a ZIP to upload.
@@ -2000,23 +2037,21 @@ $('backup-account').addEventListener('change', () => showBackup());
 $('restore-target').addEventListener('change', () => showRestore());
 
 async function showBackup(st) {
-  clearTimeout(backupTimer);
   const name = $('backup-account').value;
   const note = $('backup-note');
   note.classList.remove('error');
-  $('backup-start').disabled = !name;
-  if (!name) { note.replaceChildren(); return; }
+  if (!name) { $('backup-start').disabled = true; note.replaceChildren(); return; }
   if (st === undefined) {
     try { st = await api('GET', backupAt(name)); } catch { return; }
   }
+  // Under way: the dialog until it is done; the button left as it is meanwhile, no flicker.
   if (st.running) {
-    $('backup-start').disabled = true;
-    note.replaceChildren(st.total
-      ? T(`Sichere: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails …`, `Backing up: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails …`)
-      : T('Sichere: zähle die Mails …', 'Backing up: counting the mails …'));
-    backupTimer = setTimeout(() => showBackup(), 3000);
+    const done = await waitJob(`backup:${name}`, T(`Sichere ${name} …`, `Backing up ${name} …`), () => api('GET', backupAt(name)),
+      (s) => (s.total ? T(`${s.done.toLocaleString(LOCALE)} von ${s.total.toLocaleString(LOCALE)} Mails`, `${s.done.toLocaleString(LOCALE)} of ${s.total.toLocaleString(LOCALE)} mails`) : T('zähle die Mails …', 'counting the mails …')));
+    if (done && $('backup-account').value === name) showBackup(done);
     return;
   }
+  $('backup-start').disabled = false;
   const parts = [];
   if (st.error) {
     note.classList.add('error');
@@ -2053,22 +2088,22 @@ $('backup-start').addEventListener('click', async () => {
 });
 
 async function showRestore(st) {
-  clearTimeout(restoreTimer);
   const target = $('restore-target').value;
   const note = $('restore-note');
   note.classList.remove('error');
-  $('restore-start').disabled = !target;
-  if (!target) { note.textContent = ''; return; }
+  if (!target) { $('restore-start').disabled = true; note.textContent = ''; return; }
+  const at = `/api/restore?target=${encodeURIComponent(target)}`;
   if (st === undefined) {
-    try { st = await api('GET', `/api/restore?target=${encodeURIComponent(target)}`); } catch { return; }
+    try { st = await api('GET', at); } catch { return; }
   }
   if (st.running) {
-    $('restore-start').disabled = true;
-    note.textContent = T(`Stelle wieder her: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails (${st.added.toLocaleString(LOCALE)} zurück, ${st.skipped.toLocaleString(LOCALE)} schon da) …`,
-      `Restoring: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails (${st.added.toLocaleString(LOCALE)} back, ${st.skipped.toLocaleString(LOCALE)} there already) …`);
-    restoreTimer = setTimeout(() => showRestore(), 3000);
+    const done = await waitJob(`restore:${target}`, T(`Stelle ${target} wieder her …`, `Restoring ${target} …`), () => api('GET', at),
+      (s) => T(`${s.done.toLocaleString(LOCALE)} von ${s.total.toLocaleString(LOCALE)} Mails · ${s.added.toLocaleString(LOCALE)} zurück, ${s.skipped.toLocaleString(LOCALE)} schon da`,
+        `${s.done.toLocaleString(LOCALE)} of ${s.total.toLocaleString(LOCALE)} mails · ${s.added.toLocaleString(LOCALE)} back, ${s.skipped.toLocaleString(LOCALE)} there already`));
+    if (done && $('restore-target').value === target) showRestore(done);
     return;
   }
+  $('restore-start').disabled = false;
   if (!st.started) { note.textContent = ''; return; }
   note.classList.toggle('error', !!st.error);
   note.textContent = st.error
@@ -2091,13 +2126,30 @@ $('restore-start').addEventListener('click', async () => {
       showRestore(await api('POST', '/api/restore', { target, from }));
       return;
     }
-    // Uploaded as it is, the request's body: a backup with attachments is big.
-    note.textContent = T(`Lade ${file.name} hoch (${size(file.size)}) …`, `Uploading ${file.name} (${size(file.size)}) …`);
-    const res = await fetch(`/api/restore/upload?target=${encodeURIComponent(target)}&name=${encodeURIComponent(file.name)}`, {
-      method: 'POST', headers: { 'X-Lang': LANG, 'Content-Type': 'application/zip' }, body: file,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    // Uploaded as it is, the request's body — a backup with attachments is big — behind the
+    // dialog, its bar following the upload.
+    const data = await holdWork(() => new Promise((resolve, reject) => {
+      $('work-label').textContent = T(`Lade ${file.name} hoch …`, `Uploading ${file.name} …`);
+      $('work-bar').style.width = '0%';
+      $('work-count').textContent = size(file.size);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/restore/upload?target=${encodeURIComponent(target)}&name=${encodeURIComponent(file.name)}`);
+      xhr.setRequestHeader('X-Lang', LANG);
+      xhr.setRequestHeader('Content-Type', 'application/zip');
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        $('work-bar').style.width = `${Math.round((100 * e.loaded) / e.total)}%`;
+        $('work-count').textContent = T(`${size(e.loaded)} von ${size(e.total)}`, `${size(e.loaded)} of ${size(e.total)}`);
+      };
+      xhr.onload = () => {
+        let res = {};
+        try { res = JSON.parse(xhr.responseText); } catch { /* none */ }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(res);
+        else reject(new Error(res.error || `HTTP ${xhr.status}`));
+      };
+      xhr.onerror = () => reject(new Error(T('Hochladen fehlgeschlagen', 'Upload failed')));
+      xhr.send(file);
+    }));
     $('restore-file').value = '';
     showRestore(data);
   } catch (e) {

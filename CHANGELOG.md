@@ -6,6 +6,17 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-02
+
+### Changed
+
+- Backing up and restoring run behind the dialog the long actions have — the page greyed out,
+  a bar and the mails done — found again after a reload; an upload's bar follows the upload.
+
+### Fixed
+
+- The button *Back up* flickered every few seconds while a backup ran.
+
 ## [1.6.1] - 2026-12-02
 
 ### Fixed
