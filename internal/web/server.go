@@ -12,9 +12,11 @@ import (
 	"html"
 	"io"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"net/mail"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -145,6 +147,8 @@ func (s *server) Routes() http.Handler {
 	admin("POST /api/accounts/trash", s.trashCount)
 	admin("POST /api/accounts/export", s.startExport)
 	admin("GET /api/accounts/export", s.exportStatus)
+	admin("GET /api/accounts/export/file", s.exportDownload)
+	admin("DELETE /api/accounts/export", s.exportRemove)
 	admin("GET /api/log", s.logLines)
 	admin("POST /api/totp/setup", s.totpSetup)
 	admin("POST /api/totp/confirm", s.totpConfirm)
@@ -1336,6 +1340,40 @@ func (s *server) startExport(w http.ResponseWriter, r *http.Request) {
 	s.filter.Log.Printf("%s: export started", in.Account)
 	st, _ := s.filter.ExportStatus(in.Account)
 	reply(w, st)
+}
+
+// exportDownload sends a mailbox's ZIP, as a file to save.
+func (s *server) exportDownload(w http.ResponseWriter, r *http.Request) {
+	path, file, ok := s.filter.ExportFile(r.URL.Query().Get("account"))
+	if !ok {
+		fail(w, http.StatusNotFound, errors.New(say(r, "kein Export da", "no export there")))
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file}))
+	http.ServeContent(w, r, file, info.ModTime(), f)
+}
+
+// exportRemove removes a mailbox's ZIP from the machine.
+func (s *server) exportRemove(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("account")
+	if err := s.filter.RemoveExport(name); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	s.filter.Log.Printf("%s: export removed", name)
+	reply(w, map[string]bool{"ok": true})
 }
 
 // exportStatus is how the export of a mailbox goes; none: {}.

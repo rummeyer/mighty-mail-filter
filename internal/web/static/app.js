@@ -1442,26 +1442,42 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       .catch(() => { /* the folder may not be there; then no button */ });
   };
   // Exporting the mailbox: every mail but the trash and junk folder, without attachments, as a
-  // ZIP mailed to the mailbox once done — it can take a while; how far it got shown meanwhile.
+  // ZIP kept on the machine — it can take a while; how far it got shown meanwhile, then a link
+  // to download it and an × to remove it.
   const exportNote = el('span', 'muted export-note');
+  const exportAt = () => `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`;
   let exportTimer = null;
   const showExport = (st) => {
     clearTimeout(exportTimer);
-    if (!st || !st.started) { exportNote.textContent = ''; return; }
-    if (st.running) {
-      exportNote.textContent = st.total
-        ? T(`Export läuft: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails${st.parts ? `, ${st.parts} Teil(e) verschickt` : ''} …`,
-          `Export running: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails${st.parts ? `, ${st.parts} part(s) sent` : ''} …`)
-        : T('Export läuft: zähle die Mails …', 'Export running: counting the mails …');
-      exportTimer = setTimeout(() => api('GET', `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`).then(showExport).catch(() => {}), 3000);
+    exportNote.classList.remove('error');
+    exportBtn.disabled = false;
+    if (st?.running) {
       exportBtn.disabled = true;
+      exportNote.replaceChildren(st.total
+        ? T(`Export läuft: ${st.done.toLocaleString(LOCALE)} von ${st.total.toLocaleString(LOCALE)} Mails …`,
+          `Export running: ${st.done.toLocaleString(LOCALE)} of ${st.total.toLocaleString(LOCALE)} mails …`)
+        : T('Export läuft: zähle die Mails …', 'Export running: counting the mails …'));
+      exportTimer = setTimeout(() => api('GET', exportAt()).then(showExport).catch(() => {}), 3000);
       return;
     }
-    exportBtn.disabled = false;
-    exportNote.textContent = st.error
-      ? T(`Export fehlgeschlagen: ${st.error}`, `Export failed: ${st.error}`)
-      : T(`Export verschickt an ${st.to}: ${st.done.toLocaleString(LOCALE)} Mails in ${st.parts} Mail(s).`, `Export sent to ${st.to}: ${st.done.toLocaleString(LOCALE)} mails in ${st.parts} mail(s).`);
-    exportNote.classList.toggle('error', !!st.error);
+    const parts = [];
+    if (st?.error) {
+      exportNote.classList.add('error');
+      parts.push(T(`Export fehlgeschlagen: ${st.error}`, `Export failed: ${st.error}`));
+    }
+    if (st?.file) {
+      const link = el('a', '', T(`ZIP herunterladen (${size(st.size)})`, `Download ZIP (${size(st.size)})`));
+      link.href = `/api/accounts/export/file?account=${encodeURIComponent(a.was || a.name)}`;
+      link.download = st.file;
+      const x = removeX(T('ZIP vom Server löschen', 'Remove the ZIP from the server'), async () => {
+        try {
+          await api('DELETE', exportAt());
+          showExport({});
+        } catch (e) { toast(e.message, true); }
+      });
+      parts.push(link, x);
+    }
+    exportNote.replaceChildren(...parts);
   };
   const exportBtn = button(T('Als ZIP exportieren', 'Export as ZIP'), '', async (b) => {
     if (!sure(b)) return;
@@ -1474,10 +1490,10 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       exportNote.classList.add('error');
     }
   });
-  exportBtn.title = T('Alle Mails außer Papierkorb und Spam, ohne Anhänge, als ZIP — kommt per Mail an dieses Postfach, sobald fertig (über den Absender des Wochenrückblicks)',
-    'Every mail but the trash and junk, without attachments, as a ZIP — mailed to this mailbox once done (by the weekly review\'s sender)');
+  exportBtn.title = T('Alle Mails außer Papierkorb und Spam, ohne Anhänge, als ZIP zum Herunterladen — eine neue ersetzt die alte',
+    'Every mail but the trash and junk, without attachments, as a ZIP to download — a new one replaces the old');
   exportBtn.hidden = !a.name; // a mailbox saved only
-  if (a.name) api('GET', `/api/accounts/export?account=${encodeURIComponent(a.was || a.name)}`).then(showExport).catch(() => {});
+  if (a.name) api('GET', exportAt()).then(showExport).catch(() => {});
   const buttons = el('div', 'card-actions span', load, empty);
   // The export on a line of its own, below: it has nothing to do with connecting.
   const exportRow = el('div', 'card-actions export-row span', exportBtn, exportNote);

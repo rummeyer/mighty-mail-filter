@@ -449,3 +449,5 @@ ul.users li .totp-setup[hidden] { display: none; }
 .totp-steps .note { margin: 0; }
 .totp-secret { font-family: var(--mono); font-size: 13px; word-break: break-all; user-select: all; }
 .login-back { justify-self: start; }
+/* The export beside its button: how far, or the ZIP to download and its × to remove it. */
+.export-note { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }

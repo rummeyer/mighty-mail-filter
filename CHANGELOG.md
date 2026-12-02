@@ -6,6 +6,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- *Export as ZIP* mails nothing any more: once done, the card offers *Download ZIP* with its
+  size, and an × to remove it from the machine. One ZIP, kept until removed — over a restart
+  too — a new export replacing it; no sender for the weekly review needed for it.
+
 ## [1.5.0] - 2026-12-02
 
 ### Added
