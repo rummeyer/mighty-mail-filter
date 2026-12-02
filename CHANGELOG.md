@@ -8,6 +8,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Parcels delivered tidied up**: a parcel's mails before the last one saying delivered —
+  ordered, sent, announced, out for delivery, a problem — tied by the tracking or order number
+  (Amazon's too), go to the trash at the next run; proofs of posting, flagged and important
+  mails never. *Settings › Automails › Tidy up parcels delivered*, on by default; off, they
+  come ticked in the list as *done with*.
 - **Backup and restore** under *Settings › Backup*, in place of *Export as ZIP* on the mailbox
   card: a mailbox backed up as a ZIP — with its attachments unless unticked — and a list of its
   folders, empty ones too, and of each mail its status, date received and Message-ID; restored

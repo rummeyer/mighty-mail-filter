@@ -712,15 +712,18 @@ func (s *server) shipmentList(w http.ResponseWriter, r *http.Request) {
 	kept := keptOf(cfg, all) // with the text's beginning, before brief drops it
 	mails := brief(all)
 	arrived := filter.Arrivals(mails)
+	done := filter.Superseded(mails)
 	type shipment struct {
 		store.Mail
 		Arrived bool `json:"arrived"`
+		Done    bool `json:"done,omitempty"` // a later mail says delivered: this one is done with
 		Tick    bool `json:"tick"`
 	}
 	out := []shipment{}
 	cutoff := time.Now().AddDate(0, -cfg.CleanupMonths(), 0)
 	for _, m := range mails {
-		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Tick: !m.Flagged && !kept[m.ID] && filter.TickParcel(m, arrived[m.ID], m.Date.Before(cutoff))})
+		tick := done[m.ID] || filter.TickParcel(m, arrived[m.ID], m.Date.Before(cutoff))
+		out = append(out, shipment{Mail: m, Arrived: arrived[m.ID], Done: done[m.ID], Tick: !m.Flagged && !kept[m.ID] && tick})
 	}
 	reply(w, map[string]any{"mails": out})
 }
@@ -819,6 +822,8 @@ type settingsOut struct {
 	// set or not.
 	Outside       bool `json:"outside"`
 	HasProxyToken bool `json:"hasProxyToken"`
+	// ParcelsTidy: a parcel delivered keeps only its last mail saying so.
+	ParcelsTidy bool `json:"parcelsTidy"`
 }
 
 // reportOut is the weekly review's settings as the page gets and sends them: its password only
@@ -863,7 +868,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.Budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.CleanupMonths(),
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
-		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "",
+		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll,
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed())})
@@ -895,6 +900,7 @@ type settingsIn struct {
 	Outside     *bool        `json:"outside"`
 	ProxyToken  string       `json:"proxyToken"` // empty: as it is
 	NoProxy     bool         `json:"noProxyToken"`
+	ParcelsTidy *bool        `json:"parcelsTidy"`
 }
 
 // providerOut is an AI provider as the settings page shows it: its name, models to choose from,
@@ -995,6 +1001,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Outside != nil {
 			cfg.Web.Outside = *in.Outside
+		}
+		if in.ParcelsTidy != nil {
+			cfg.Parcels.KeepAll = !*in.ParcelsTidy
 		}
 		if t := strings.TrimSpace(in.ProxyToken); t != "" {
 			if len(t) < 24 {

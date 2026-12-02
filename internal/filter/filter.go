@@ -426,6 +426,33 @@ func Arrivals(mails []store.Mail) map[string]bool {
 	return out
 }
 
+// Superseded are the parcel mails done with, by ID: of a parcel delivered — a mail with its
+// number says so — every mail but the last saying delivered, and but a proof of posting, which
+// the person keeps. Ordered, sent, announced, out for delivery, a problem since solved: the last
+// mail tells it all.
+func Superseded(mails []store.Mail) map[string]bool {
+	last := map[string]store.Mail{} // the newest mail saying delivered, by number
+	for _, m := range mails {
+		ref := strings.ToLower(strings.TrimSpace(m.ShipmentRef))
+		if m.Shipment != "delivered" || ref == "" {
+			continue
+		}
+		if l, ok := last[ref]; !ok || m.Date.After(l.Date) || (m.Date.Equal(l.Date) && m.ID > l.ID) {
+			last[ref] = m
+		}
+	}
+	out := map[string]bool{}
+	for _, m := range mails {
+		ref := strings.ToLower(strings.TrimSpace(m.ShipmentRef))
+		l, ok := last[ref]
+		if !ok || m.Shipment == "" || m.Shipment == "receipt" || m.ID == l.ID {
+			continue
+		}
+		out[m.ID] = true
+	}
+	return out
+}
+
 // tickParcel says whether a parcel mail comes ticked: once older than the months set — the
 // cleanup's time, as for every automail — anything but a proof of posting, which is kept
 // whatever its age. A parcel just arrived stays a while: its mail may still be needed.
@@ -475,6 +502,23 @@ func (f *Filter) autoActions(cfg *config.Config) error {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.Log.Printf("%d expired coupon(s) moved to the trash", n)
+		}
+	}
+	if !cfg.Parcels.KeepAll {
+		// Parcels delivered: the mails of their way to the trash, the last saying delivered kept —
+		// not one flagged, kept as important, spam or in the junk folder.
+		parcels := f.Store.All(func(m *store.Mail) bool { return m.Shipment != "" && !m.IsSpam() && !config.InJunk(cfg, m) })
+		done := Superseded(parcels)
+		var gone []store.Mail
+		for _, m := range parcels {
+			if done[m.ID] && !m.Flagged && !cfg.Keeps(&m) {
+				gone = append(gone, m)
+			}
+		}
+		if n, err := f.moveTo(cfg, gone, false, store.WhyParcels); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.Log.Printf("%d mail(s) of parcels delivered moved to the trash, the last saying delivered kept", n)
 		}
 	}
 	if cfg.Bulk.DeleteOld {

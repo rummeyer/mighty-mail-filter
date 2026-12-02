@@ -32,6 +32,7 @@ type Config struct {
 	Spam      SpamConfig    `yaml:"spam"`
 	Coupons   CouponConfig  `yaml:"coupons"`
 	Bulk      BulkConfig    `yaml:"bulk"`
+	Parcels   ParcelConfig  `yaml:"parcels,omitempty"`
 	Lists     ListConfig    `yaml:"lists"`
 	Cleanup   CleanupConfig `yaml:"cleanup"`
 	Report    ReportConfig  `yaml:"report,omitempty"`
@@ -124,6 +125,12 @@ func (c *Config) CleanupMonths() int {
 // in one click, where it offers that — or only moved.
 type ListConfig struct {
 	StaySubscribed bool `yaml:"stay_subscribed,omitempty"`
+}
+
+// ParcelConfig: a parcel delivered keeps its last mail that says so; the mails of its way before
+// — ordered, sent, announced, out for delivery — go to the trash on their own, unless KeepAll.
+type ParcelConfig struct {
+	KeepAll bool `yaml:"keep_all,omitempty"`
 }
 
 // CouponConfig: coupons past their date are deleted on their own, or only listed.

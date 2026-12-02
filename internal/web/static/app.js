@@ -1010,7 +1010,10 @@ loaders.shipments = async () => {
     // Ticked as the server says: once older than the months set, all but proofs of posting.
     shipmentList.fill(mails.map((m) => {
       const what = [m.shipmentWhat, m.shipmentRef].filter(Boolean).join(' · ');
-      return { m, why: m.arrived && m.shipment !== 'delivered' ? `${what} — ${T('angekommen', 'arrived')}` : what, checked: m.tick };
+      // Of a parcel delivered, the mails before the last saying so: done with.
+      const note = m.done ? T('erledigt — nur die letzte Mail (geliefert) bleibt', 'done with — only the last mail (delivered) stays')
+        : m.arrived && m.shipment !== 'delivered' ? T('angekommen', 'arrived') : '';
+      return { m, why: note ? `${what} — ${note}` : what, checked: m.tick };
     }), T('Keine Sendungen gefunden.', 'No parcels found.'));
   } catch (e) { toast(e.message, true); }
 };
@@ -1252,6 +1255,7 @@ function whyText(why) {
     'taught-ham': T('Absender als erwünscht gelernt', 'sender taught as wanted'),
     coupons: T('abgelaufene Gutscheine', 'expired coupons'),
     automails: T('alte Automails', 'old automails'),
+    parcels: T('erledigte Sendung — die letzte Mail bleibt', 'parcel delivered — the last mail stays'),
     'ai-spam': T('von der KI als Spam erkannt', 'taken for spam by the AI'),
     phish: T('gefälschter Absender', 'faked sender'),
     delete: T('gelöscht', 'deleted'),
@@ -1520,6 +1524,7 @@ loaders.settings = async () => {
   $('report-port').value = rp.port;
   $('report-user').value = rp.user;
   $('outside').checked = settings.outside;
+  $('parcels-tidy').checked = settings.parcelsTidy;
   $('proxy-token').value = '';
   $('proxy-token').placeholder = settings.hasProxyToken ? T('gespeichert — zum Ändern eingeben', 'saved — type to change') : T('keins', 'none');
   $('report-password').value = '';
@@ -1769,6 +1774,7 @@ $('save-settings').addEventListener('click', async () => {
     cleanup: Number($('cleanup').value) || 0,
     autoSort: $('auto-sort').checked,
     outside: $('outside').checked,
+    parcelsTidy: $('parcels-tidy').checked,
     proxyToken: $('proxy-token').value.trim(),
     report: {
       enabled: $('report-on').checked,

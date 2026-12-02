@@ -223,3 +223,49 @@ func TestWantedOutOfJunk(t *testing.T) {
 		t.Errorf("inbox: %d, want 2", n)
 	}
 }
+
+// A parcel delivered: the mails of its way to the trash, the last saying delivered and the proof
+// of posting kept — none of it with the parcels' tidying switched off.
+func TestParcelsDeliveredTidied(t *testing.T) {
+	for _, keepAll := range []bool{false, true} {
+		acc := imapServer(t, couponMail, couponMail, couponMail)
+		dir := t.TempDir()
+		st, _ := store.OpenStore(dir)
+		if _, err := mailbox.SyncAccount(acc, st, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		read := st.All(func(m *store.Mail) bool { return m.Subject == "Gutschein 🎁" })
+		if len(read) != 3 {
+			t.Fatalf("%d mails read", len(read))
+		}
+		day := time.Now().AddDate(0, 0, -3)
+		ways := []func(m *store.Mail){
+			func(m *store.Mail) { m.Shipment, m.ShipmentRef, m.Date = "transit", "302-1", day },
+			func(m *store.Mail) { m.Shipment, m.ShipmentRef, m.Date = "delivered", "302-1", day.Add(time.Hour) },
+			func(m *store.Mail) { m.Shipment, m.ShipmentRef, m.Date = "receipt", "302-1", day },
+		}
+		for i, set := range ways {
+			st.Update(read[i].ID, set)
+		}
+		cfg := &config.ConfigFile{Path: filepath.Join(dir, "config.yaml")}
+		cfg.Change(func(c *config.Config) error {
+			c.Accounts, c.Parcels.KeepAll = []config.Account{acc}, keepAll
+			return nil
+		})
+		conf, _ := cfg.Read()
+		f := &Filter{Cfg: cfg, Store: st, Log: log.New(io.Discard, "", 0)}
+		if err := f.autoActions(conf); err != nil {
+			t.Fatal(err)
+		}
+		trash, inbox := 1, 3 // the way gone; delivered, the proof and the server's own mail stay
+		if keepAll {
+			trash, inbox = 0, 4
+		}
+		if n := liveCount(t, acc, "Trash"); n != trash {
+			t.Errorf("keep all %v: trash %d, want %d", keepAll, n, trash)
+		}
+		if n := liveCount(t, acc, "INBOX"); n != inbox {
+			t.Errorf("keep all %v: inbox %d, want %d", keepAll, n, inbox)
+		}
+	}
+}
