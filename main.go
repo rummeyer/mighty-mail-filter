@@ -76,6 +76,7 @@ func serve(path string) error {
 	go flt.Loop(ctx)
 	go flt.ReviewLoop(ctx)
 	go flt.BackupLoop(ctx)
+	go flt.DigestLoop(ctx)
 	httpSrv := &http.Server{Addr: cfg.Web.Listen, Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

@@ -279,6 +279,12 @@ func (w Week) message(from string, day time.Weekday, now time.Time) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
+	return pageMail(from, w.To, w.subject(), page, w.text(), "review", now), nil
+}
+
+// pageMail is a mail in the page's look: its HTML with the logo in it, and its text for mail
+// programs that show no HTML — from the review's sender to one mailbox.
+func pageMail(from, to, subject, page, text, kind string, now time.Time) []byte {
 	var b bytes.Buffer
 	outer, related := "mmf-alt-"+strconv.FormatInt(now.UnixNano(), 36), "mmf-rel-"+strconv.FormatInt(now.UnixNano()+1, 36)
 	host := "mighty-mail-filter"
@@ -287,10 +293,10 @@ func (w Week) message(from string, day time.Weekday, now time.Time) ([]byte, err
 	}
 	header := func(k, v string) { fmt.Fprintf(&b, "%s: %s\r\n", k, v) }
 	header("From", (&mail.Address{Name: "mighty-mail-filter", Address: from}).String())
-	header("To", (&mail.Address{Address: w.To}).String())
-	header("Subject", mime.QEncoding.Encode("utf-8", w.subject()))
+	header("To", (&mail.Address{Address: to}).String())
+	header("Subject", mime.QEncoding.Encode("utf-8", subject))
 	header("Date", now.Format(time.RFC1123Z))
-	header("Message-ID", fmt.Sprintf("<review-%d@%s>", now.UnixNano(), host))
+	header("Message-ID", fmt.Sprintf("<%s-%d@%s>", kind, now.UnixNano(), host))
 	header("MIME-Version", "1.0")
 	header("Auto-Submitted", "auto-generated")
 	header("Content-Type", fmt.Sprintf(`multipart/alternative; boundary="%s"`, outer))
@@ -311,7 +317,7 @@ func (w Week) message(from string, day time.Weekday, now time.Time) ([]byte, err
 		wr.Close()
 		return out.Bytes()
 	}
-	part(outer, "text/plain; charset=utf-8", "quoted-printable", qp(w.text()))
+	part(outer, "text/plain; charset=utf-8", "quoted-printable", qp(text))
 	fmt.Fprintf(&b, "--%s\r\nContent-Type: multipart/related; boundary=\"%s\"\r\n\r\n", outer, related)
 	part(related, "text/html; charset=utf-8", "quoted-printable", qp(page))
 	logo := base64.StdEncoding.EncodeToString(MailLogo)
@@ -321,7 +327,7 @@ func (w Week) message(from string, day time.Weekday, now time.Time) ([]byte, err
 	}
 	part(related, "image/png", "base64", []byte(lines.String()), "Content-ID: <logo>", `Content-Disposition: inline; filename="logo.png"`)
 	fmt.Fprintf(&b, "--%s--\r\n--%s--\r\n", related, outer)
-	return b.Bytes(), nil
+	return b.Bytes()
 }
 
 // smtpTimeout is how long a server is given to answer.

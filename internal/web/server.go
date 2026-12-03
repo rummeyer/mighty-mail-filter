@@ -137,6 +137,8 @@ func (s *server) Routes() http.Handler {
 	api("POST /api/history/undo", s.undo)
 	admin("GET /api/report/preview", s.reportPreview)
 	admin("POST /api/report/test", s.reportTest)
+	admin("GET /api/digest/preview", s.digestPreview)
+	admin("POST /api/digest/test", s.digestTest)
 	admin("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
@@ -843,6 +845,14 @@ type settingsOut struct {
 	// ParcelsTidy: a parcel keeps only its newest mail.
 	ParcelsTidy bool      `json:"parcelsTidy"`
 	Backup      backupOut `json:"backup"`
+	Digest      digestOut `json:"digest"`
+}
+
+// digestOut is the daily digest as the page gets and sends it.
+type digestOut struct {
+	On       bool `json:"on"`
+	Hour     int  `json:"hour"`
+	MarkRead bool `json:"markRead"`
 }
 
 // backupOut is the weekly backup as the page gets and sends it.
@@ -898,6 +908,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
 		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll,
+		Digest: digestOut{On: cfg.Digest.On, Hour: cfg.Digest.AtHour(), MarkRead: !cfg.Digest.KeepUnread},
 		Backup: backupOut{On: cfg.Backup.On, Weekday: int(cfg.Backup.Day()), Hour: cfg.Backup.AtHour(), Attachments: !cfg.Backup.NoAttachments,
 			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
 	}
@@ -933,6 +944,7 @@ type settingsIn struct {
 	NoProxy     bool         `json:"noProxyToken"`
 	ParcelsTidy *bool        `json:"parcelsTidy"`
 	Backup      *backupOut   `json:"backup"`
+	Digest      *digestOut   `json:"digest"`
 }
 
 // providerOut is an AI provider as the settings page shows it: its name, models to choose from,
@@ -1036,6 +1048,16 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.ParcelsTidy != nil {
 			cfg.Parcels.KeepAll = !*in.ParcelsTidy
+		}
+		if d := in.Digest; d != nil {
+			if d.Hour < 0 || d.Hour > 23 {
+				return errors.New(say(r, "Überblick: die Uhrzeit stimmt nicht", "Digest: the hour is wrong"))
+			}
+			if d.On && (cfg.Report.Host == "" || cfg.Report.From == "" || cfg.Report.Password == "") {
+				return errors.New(say(r, "Überblick: erst den Absender des Wochenrückblicks einrichten", "Digest: set up the weekly review's sender first"))
+			}
+			hour := d.Hour
+			cfg.Digest = config.DigestConfig{On: d.On, Hour: &hour, KeepUnread: !d.MarkRead}
 		}
 		if b := in.Backup; b != nil {
 			if b.Weekday < 0 || b.Weekday > 6 || b.Hour < 0 || b.Hour > 23 || b.Keep < 1 || b.Keep > 52 {

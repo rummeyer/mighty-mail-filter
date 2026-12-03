@@ -214,6 +214,17 @@
           <button type="button" id="report-preview"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
           <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>
+        <h3><span lang="de">Täglicher Überblick</span><span lang="en">Daily digest</span></h3>
+        <p class="muted"><span lang="de">Jeden Morgen eine Mail je Postfach mit Wochenrückblick: die Automails seit der letzten – Newsletter, Werbung, Bestellungen, Benachrichtigungen, Sendungen (die neueste je Sendung), Gutscheine – und Gutscheine, die in 3 Tagen ablaufen. Vom selben Absender; nichts, wenn nichts kam.</span><span lang="en">Each morning one mail per mailbox getting the review: the automails since the last one – newsletters, advertising, orders, notifications, parcels (the newest of each), coupons – and coupons running out within 3 days. From the same sender; none when nothing came.</span></p>
+        <div class="grid">
+          <label class="check wide"><input type="checkbox" id="digest-on"><span lang="de">Täglichen Überblick schicken</span><span lang="en">Send the daily digest</span></label>
+          <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="digest-hour" min="0" max="23"></label>
+          <label class="check"><input type="checkbox" id="digest-read"><span lang="de">Diese Mails als gelesen markieren</span><span lang="en">Mark these mails read</span></label>
+        </div>
+        <div class="actions">
+          <button type="button" id="digest-preview"><span lang="de">Vorschau (letzte 24 Stunden)</span><span lang="en">Preview (last 24 hours)</span></button>
+          <button type="button" id="digest-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
+        </div>
 
         <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>
         <p class="muted"><span lang="de">Jeder meldet sich mit Namen und eigenem Passwort an. Admins sehen alles; alle anderen nur Spam, Automails, Aufräumen und Verlauf ihres Postfachs.</span><span lang="en">Everyone logs in with a name and a password of their own. Admins see everything; everyone else only Spam, Automails, Clean up and History of their mailbox.</span></p>

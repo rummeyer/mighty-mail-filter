@@ -8,6 +8,10 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Daily digest** under *Settings › Weekly review*, off by default: each morning one mail per
+  mailbox getting the review with the automails since the one before — newsletters, advertising,
+  orders, notifications, parcels by their newest mail, coupons — and the coupons running out
+  within three days; the mails listed marked read unless unticked. *Preview* and *Send now*.
 - **Weekly backup** under *Settings › Backup*, off by default: every mailbox at the day and hour
   set, with attachments unless unticked — on the machine in place of the one before, or into a
   folder (a NAS mounted), named by mailbox and day, the newest of each kept (3 by default) and

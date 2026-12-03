@@ -1538,6 +1538,10 @@ loaders.settings = async () => {
   $('report-password').value = '';
   $('report-password').placeholder = rp.hasPassword ? T('gespeichert', 'saved') : '';
   const days = T(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+  // The daily digest: off until switched on.
+  $('digest-on').checked = settings.digest.on;
+  $('digest-hour').value = settings.digest.hour;
+  $('digest-read').checked = settings.digest.markRead;
   // The weekly backup: off until switched on — a disk could fill up; into a folder, a NAS say.
   const bk = settings.backup;
   $('backup-on').checked = bk.on;
@@ -1755,6 +1759,25 @@ $('settings').addEventListener('submit', (e) => e.preventDefault());
 $('report-preview').addEventListener('click', () => {
   window.open(`/api/report/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
 });
+// The daily digest of the last 24 hours, of the mailbox picked above, in a tab of its own; sent
+// at once — nothing marked read by it.
+$('digest-preview').addEventListener('click', () => {
+  window.open(`/api/digest/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
+});
+$('digest-test').addEventListener('click', async () => {
+  const b = $('digest-test');
+  if (!sure(b)) return;
+  b.disabled = true;
+  try {
+    const name = $('report-account').value;
+    const res = await api('POST', '/api/digest/test', { account: name });
+    toast(res.sent ? T(`Überblick an ${name} geschickt`, `Digest sent to ${name}`) : T('Nichts gekommen in den letzten 24 Stunden', 'Nothing came in the last 24 hours'));
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    b.disabled = false;
+  }
+});
 // Sent at once with the settings saved — not those typed but not saved yet.
 $('report-test').addEventListener('click', async () => {
   const b = $('report-test');
@@ -1792,6 +1815,7 @@ $('save-settings').addEventListener('click', async () => {
     autoSort: $('auto-sort').checked,
     outside: $('outside').checked,
     parcelsTidy: $('parcels-tidy').checked,
+    digest: { on: $('digest-on').checked, hour: Number($('digest-hour').value) || 0, markRead: $('digest-read').checked },
     backup: {
       on: $('backup-on').checked,
       weekday: Number($('backup-day').value),
