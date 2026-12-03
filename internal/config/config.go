@@ -36,6 +36,7 @@ type Config struct {
 	Lists     ListConfig    `yaml:"lists"`
 	Cleanup   CleanupConfig `yaml:"cleanup"`
 	Report    ReportConfig  `yaml:"report,omitempty"`
+	Backup    BackupConfig  `yaml:"backup,omitempty"`
 }
 
 // WebConfig is where the page is served, and its password's bcrypt hash: without one, the page

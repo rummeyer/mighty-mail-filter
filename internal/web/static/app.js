@@ -1538,6 +1538,14 @@ loaders.settings = async () => {
   $('report-password').value = '';
   $('report-password').placeholder = rp.hasPassword ? T('gespeichert', 'saved') : '';
   const days = T(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+  // The weekly backup: off until switched on — a disk could fill up; into a folder, a NAS say.
+  const bk = settings.backup;
+  $('backup-on').checked = bk.on;
+  $('backup-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === bk.weekday })));
+  $('backup-hour').value = bk.hour;
+  $('backup-auto-attachments').checked = bk.attachments;
+  $('backup-dir').value = bk.dir || '';
+  $('backup-keep').value = bk.keep;
   $('report-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === rp.weekday })));
   $('report-hour').value = rp.hour;
   $('report-link').value = rp.link;
@@ -1784,6 +1792,14 @@ $('save-settings').addEventListener('click', async () => {
     autoSort: $('auto-sort').checked,
     outside: $('outside').checked,
     parcelsTidy: $('parcels-tidy').checked,
+    backup: {
+      on: $('backup-on').checked,
+      weekday: Number($('backup-day').value),
+      hour: Number($('backup-hour').value) || 0,
+      attachments: $('backup-auto-attachments').checked,
+      dir: $('backup-dir').value.trim(),
+      keep: Number($('backup-keep').value) || 3,
+    },
     proxyToken: $('proxy-token').value.trim(),
     report: {
       enabled: $('report-on').checked,
@@ -2026,6 +2042,14 @@ async function restoreSources() {
     o.value = n;
     return o;
   });
+  // The weekly backups in the folder set, the newest first.
+  let inFolder = [];
+  try { inFolder = (await api('GET', '/api/backup/kept')).kept; } catch { /* the folder not there */ }
+  for (const k of inFolder) {
+    const o = el('option', '', T(`${k.account || k.file} vom ${new Date(k.made).toLocaleDateString(LOCALE)} (${size(k.size)}, Ordner)`, `${k.account || k.file} of ${new Date(k.made).toLocaleDateString(LOCALE)} (${size(k.size)}, folder)`));
+    o.value = `kept:${k.file}`;
+    options.push(o);
+  }
   const upload = el('option', '', T('ZIP-Datei hochladen …', 'Upload a ZIP file …'));
   upload.value = '';
   $('restore-from').replaceChildren(...options, upload);
@@ -2122,6 +2146,10 @@ $('restore-start').addEventListener('click', async () => {
   const note = $('restore-note');
   note.classList.remove('error');
   try {
+    if (from.startsWith('kept:')) {
+      showRestore(await api('POST', '/api/restore', { target, file: from.slice(5) }));
+      return;
+    }
     if (from) {
       showRestore(await api('POST', '/api/restore', { target, from }));
       return;

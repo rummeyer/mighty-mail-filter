@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Weekly backup** under *Settings › Backup*, off by default: every mailbox at the day and hour
+  set, with attachments unless unticked — on the machine in place of the one before, or into a
+  folder (a NAS mounted), named by mailbox and day, the newest of each kept (3 by default) and
+  offered to restore from.
+
 ## [1.8.0] - 2026-12-02
 
 ### Added

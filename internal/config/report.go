@@ -54,10 +54,5 @@ func (r ReportConfig) AtHour() int {
 
 // due is the last time the review was due at or before now: the day and hour set.
 func (r ReportConfig) Due(now time.Time) time.Time {
-	t := time.Date(now.Year(), now.Month(), now.Day(), r.AtHour(), 0, 0, 0, now.Location())
-	for t.Weekday() != r.Day() || t.After(now) {
-		t = t.AddDate(0, 0, -1)
-		t = time.Date(t.Year(), t.Month(), t.Day(), r.AtHour(), 0, 0, 0, now.Location())
-	}
-	return t
+	return weeklyDue(r.Day(), r.AtHour(), now)
 }

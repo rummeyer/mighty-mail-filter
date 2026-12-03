@@ -84,3 +84,29 @@ func TestShipmentsAuto(t *testing.T) {
 		}
 	}
 }
+
+// The weekly backup's settings: kept as given; a folder that is not there, or not a whole path,
+// refused — the NAS not mounted.
+func TestBackupSettings(t *testing.T) {
+	s := testServer(t)
+	h := s.Routes()
+	cookie := loggedIn(t, s, h)
+	folder := t.TempDir()
+	body := `{"backup":{"on":true,"weekday":0,"hour":3,"attachments":true,"dir":"` + folder + `","keep":3}}`
+	if w := do(h, "PUT", "/api/settings", body, "192.168.1.20:1", cookie); w.Code != 200 {
+		t.Fatalf("saved: %d %s", w.Code, w.Body)
+	}
+	cfg, _ := s.cfg.Read()
+	if !cfg.Backup.On || cfg.Backup.Folder() != folder || cfg.Backup.KeepCopies() != 3 || cfg.Backup.NoAttachments {
+		t.Errorf("kept: %+v", cfg.Backup)
+	}
+	for _, dir := range []string{folder + "/gone", "relative/path"} {
+		body := `{"backup":{"on":true,"weekday":0,"hour":3,"attachments":true,"dir":"` + dir + `","keep":3}}`
+		if w := do(h, "PUT", "/api/settings", body, "192.168.1.20:1", cookie); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", dir, w.Code)
+		}
+	}
+	if w := do(h, "GET", "/api/backup/kept", "", "192.168.1.20:1", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), `"kept":[]`) {
+		t.Errorf("kept: %d %s", w.Code, w.Body)
+	}
+}

@@ -154,6 +154,7 @@ func (s *server) Routes() http.Handler {
 	admin("GET /api/backup/file", s.exportDownload)
 	admin("DELETE /api/backup", s.exportRemove)
 	admin("POST /api/restore", s.startRestore)
+	admin("GET /api/backup/kept", s.keptBackups)
 	admin("POST /api/restore/upload", s.uploadRestore)
 	admin("GET /api/restore", s.restoreStatus)
 	admin("GET /api/log", s.logLines)
@@ -840,7 +841,18 @@ type settingsOut struct {
 	Outside       bool `json:"outside"`
 	HasProxyToken bool `json:"hasProxyToken"`
 	// ParcelsTidy: a parcel keeps only its newest mail.
-	ParcelsTidy bool `json:"parcelsTidy"`
+	ParcelsTidy bool      `json:"parcelsTidy"`
+	Backup      backupOut `json:"backup"`
+}
+
+// backupOut is the weekly backup as the page gets and sends it.
+type backupOut struct {
+	On          bool   `json:"on"`
+	Weekday     int    `json:"weekday"`
+	Hour        int    `json:"hour"`
+	Attachments bool   `json:"attachments"`
+	Dir         string `json:"dir"`
+	Keep        int    `json:"keep"`
 }
 
 // reportOut is the weekly review's settings as the page gets and sends them: its password only
@@ -886,6 +898,8 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
 		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll,
+		Backup: backupOut{On: cfg.Backup.On, Weekday: int(cfg.Backup.Day()), Hour: cfg.Backup.AtHour(), Attachments: !cfg.Backup.NoAttachments,
+			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
 	}
 	for _, a := range cfg.Accounts {
 		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed())})
@@ -918,6 +932,7 @@ type settingsIn struct {
 	ProxyToken  string       `json:"proxyToken"` // empty: as it is
 	NoProxy     bool         `json:"noProxyToken"`
 	ParcelsTidy *bool        `json:"parcelsTidy"`
+	Backup      *backupOut   `json:"backup"`
 }
 
 // providerOut is an AI provider as the settings page shows it: its name, models to choose from,
@@ -1021,6 +1036,22 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.ParcelsTidy != nil {
 			cfg.Parcels.KeepAll = !*in.ParcelsTidy
+		}
+		if b := in.Backup; b != nil {
+			if b.Weekday < 0 || b.Weekday > 6 || b.Hour < 0 || b.Hour > 23 || b.Keep < 1 || b.Keep > 52 {
+				return errors.New(say(r, "Sicherung: Tag, Uhrzeit oder Anzahl stimmt nicht", "Backup: day, hour or number is wrong"))
+			}
+			dir := strings.TrimSpace(b.Dir)
+			if dir != "" && !filepath.IsAbs(dir) {
+				return errors.New(say(r, "Sicherung: der Ordner ist ein ganzer Pfad, z. B. /mnt/nas/Mail-Backups", "Backup: the folder is a whole path, /mnt/nas/Mail-Backups say"))
+			}
+			if dir != "" {
+				if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+					return errors.New(say(r, "Sicherung: den Ordner gibt es nicht — das NAS eingehängt?", "Backup: the folder is not there — the NAS mounted?"))
+				}
+			}
+			day, hour := b.Weekday, b.Hour
+			cfg.Backup = config.BackupConfig{On: b.On, Weekday: &day, Hour: &hour, NoAttachments: !b.Attachments, Dir: dir, Keep: b.Keep}
 		}
 		if t := strings.TrimSpace(in.ProxyToken); t != "" {
 			if len(t) < 24 {
@@ -1421,8 +1452,27 @@ func (s *server) startRestore(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Target string `json:"target"` // the mailbox restored into
 		From   string `json:"from"`   // the mailbox whose backup is restored
+		File   string `json:"file"`   // or a backup in the folder set, by its name
 	}
 	if !read(w, r, &in) {
+		return
+	}
+	if in.File != "" {
+		cfg, ok := s.config(w)
+		if !ok {
+			return
+		}
+		path, err := s.filter.KeptPath(cfg, in.File)
+		if err == nil {
+			err = s.filter.StartRestore(in.Target, path, in.File, false)
+		}
+		if err != nil {
+			fail(w, http.StatusBadRequest, err)
+			return
+		}
+		s.filter.Log.Printf("%s: restore from %s started", in.Target, in.File)
+		st, _ := s.filter.RestoreStatus(in.Target)
+		reply(w, st)
 		return
 	}
 	path, file, ok := s.filter.ExportFile(in.From)
@@ -1482,4 +1532,21 @@ func (s *server) restoreStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, st)
+}
+
+// keptBackups are the weekly backups in the folder set, the newest first.
+func (s *server) keptBackups(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	kept, err := s.filter.KeptBackups(cfg)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err)
+		return
+	}
+	if kept == nil {
+		kept = []filter.Kept{}
+	}
+	reply(w, map[string]any{"kept": kept, "dir": cfg.Backup.Folder()})
 }

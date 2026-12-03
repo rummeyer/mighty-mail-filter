@@ -133,42 +133,53 @@ func (f *Filter) StartExport(name string, attachments bool) error {
 	if !ok {
 		return fmt.Errorf("no mailbox %q", name)
 	}
+	dir, err := f.exportDir()
+	if err != nil {
+		return err
+	}
+	st, err := f.claimExport(name, attachments)
+	if err != nil {
+		return err
+	}
+	go f.runExport(a, st, filepath.Join(dir, slug(a.Name)+".zip"), "ready to download")
+	return nil
+}
+
+// claimExport notes an export of a mailbox begun — one at a time per mailbox.
+func (f *Filter) claimExport(name string, attachments bool) (*ExportState, error) {
 	f.exportMu.Lock()
+	defer f.exportMu.Unlock()
 	if st := f.exportBy[name]; st != nil && st.Running {
-		f.exportMu.Unlock()
-		return errors.New("an export of this mailbox is under way")
+		return nil, errors.New("an export of this mailbox is under way")
 	}
 	if f.exportBy == nil {
 		f.exportBy = map[string]*ExportState{}
 	}
 	st := &ExportState{Running: true, Attachments: attachments, Started: time.Now()}
 	f.exportBy[name] = st
-	f.exportMu.Unlock()
-	go func() {
-		err := f.export(a, st)
-		f.exportMu.Lock()
-		st.Running, st.Finished = false, time.Now()
-		if err != nil {
-			st.Error = err.Error()
-		}
-		f.exportMu.Unlock()
-		if err != nil {
-			f.Log.Printf("%s: export failed: %v", a.Name, err)
-		} else {
-			f.Log.Printf("%s: export of %d mail(s) ready to download", a.Name, st.Done)
-		}
-	}()
-	return nil
+	return st, nil
 }
 
-// export reads the mailbox into a ZIP, written beside the one of before and put in its place
-// once whole.
-func (f *Filter) export(a config.Account, st *ExportState) error {
-	dir, err := f.exportDir()
+// runExport backs a mailbox up into the ZIP final, and notes how it ended.
+func (f *Filter) runExport(a config.Account, st *ExportState, final, done string) error {
+	err := f.export(a, st, final)
+	f.exportMu.Lock()
+	st.Running, st.Finished = false, time.Now()
 	if err != nil {
-		return err
+		st.Error = err.Error()
 	}
-	final := filepath.Join(dir, slug(a.Name)+".zip")
+	f.exportMu.Unlock()
+	if err != nil {
+		f.Log.Printf("%s: backup failed: %v", a.Name, err)
+	} else {
+		f.Log.Printf("%s: backup of %d mail(s) %s", a.Name, st.Done, done)
+	}
+	return err
+}
+
+// export reads the mailbox into the ZIP final, written beside it first and put in its place once
+// whole — the one of before replaced.
+func (f *Filter) export(a config.Account, st *ExportState, final string) error {
 	part := final + ".part"
 	defer os.Remove(part)
 	file, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)

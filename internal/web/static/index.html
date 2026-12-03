@@ -177,6 +177,14 @@
 
         <h2><span lang="de">Sicherung</span><span lang="en">Backup</span></h2>
         <p class="muted"><span lang="de">Ein Postfach als ZIP: alle Ordner außer Papierkorb und Spam, jede Mail als .eml, dazu eine Liste mit allen Ordnern und von jeder Mail Status (gelesen, markiert, beantwortet), Eingangsdatum und Message-ID – alles, um es wiederherzustellen, auch in ein anderes Postfach. Die ZIP bleibt auf diesem Rechner, bis sie mit × gelöscht wird; eine neue ersetzt die alte. Beim Wiederherstellen werden fehlende Ordner angelegt; Mails, die schon da sind, werden übersprungen.</span><span lang="en">A mailbox as a ZIP: every folder but trash and junk, each mail as .eml, and a list of all folders and of each mail its status (read, flagged, answered), date received and Message-ID – all it takes to restore it, into another mailbox too. The ZIP stays on this machine until removed by ×; a new one replaces it. Restoring makes the folders missing; mails there already are skipped.</span></p>
+        <div class="grid">
+          <label class="check wide"><input type="checkbox" id="backup-on"><span lang="de">Jede Woche automatisch sichern, alle Postfächer</span><span lang="en">Back up every mailbox each week on its own</span></label>
+          <label><span lang="de">Wochentag</span><span lang="en">Day</span><select id="backup-day"></select></label>
+          <label><span lang="de">Uhrzeit (Stunde)</span><span lang="en">Hour</span><input type="number" id="backup-hour" min="0" max="23"></label>
+          <label class="check"><input type="checkbox" id="backup-auto-attachments"><span lang="de">Mit Anhängen</span><span lang="en">With attachments</span></label>
+          <label class="span"><span lang="de">Ordner (leer: auf diesem Rechner, je Postfach nur die neueste)</span><span lang="en">Folder (empty: on this machine, only the newest of each mailbox)</span><input type="text" id="backup-dir" autocomplete="off" placeholder="/mnt/nas/Mail-Backups"></label>
+          <label><span lang="de">Behalten je Postfach (im Ordner)</span><span lang="en">Kept of each mailbox (in the folder)</span><input type="number" id="backup-keep" min="1" max="52"></label>
+        </div>
         <div class="grid backup" id="backup" data-view>
           <label><span lang="de">Postfach</span><span lang="en">Mailbox</span><select id="backup-account"></select></label>
           <label class="check"><input type="checkbox" id="backup-attachments" checked><span lang="de">Mit Anhängen (vollständig)</span><span lang="en">With attachments (complete)</span></label>
