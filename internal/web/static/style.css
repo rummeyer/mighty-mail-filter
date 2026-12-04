@@ -314,6 +314,7 @@ button.link.more { font-size: 11px; letter-spacing: 1px; padding: 4px 0; }
    wider than the page — so iOS has nothing to enlarge. */
 .senders .comma { color: var(--muted); font-weight: 400; }
 .senders button.sender { white-space: normal; overflow-wrap: anywhere; text-align: left; max-width: 100%; vertical-align: baseline; }
+#tab-settings h3 { margin: 22px 0 4px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--headline); }
 #tab-learned h3 { margin: 18px 0 0; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--headline); }
 .rule-form input { border: 1px solid var(--rule); padding: 8px 10px; }
 

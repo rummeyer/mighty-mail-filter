@@ -195,18 +195,25 @@
           <div class="card-actions span"><button type="button" id="restore-start"><span lang="de">Wiederherstellen</span><span lang="en">Restore</span></button><span id="restore-note" class="muted export-note"></span></div>
         </div>
 
-        <h2><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h2>
-        <p class="muted"><span lang="de">Jedes Postfach bekommt einmal die Woche eine Mail mit seiner Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender. Sie kommt von einer eigenen Adresse über deren SMTP-Server.</span><span lang="en">Each mailbox gets a mail once a week with its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders. It comes from an address of its own, by its SMTP server.</span></p>
+        <h2><span lang="de">Rückblicke</span><span lang="en">Reviews</span></h2>
+        <p class="muted"><span lang="de">Zwei Mails an die Postfächer: der Wochenrückblick einmal die Woche, der tägliche Überblick jeden Morgen. Beide kommen von einer eigenen Adresse über deren SMTP-Server; welches Postfach welche bekommt, steht bei den Postfächern.</span><span lang="en">Two mails to the mailboxes: the weekly review once a week, the daily digest each morning. Both come from an address of their own, by its SMTP server; which mailbox gets which is set with the mailboxes.</span></p>
+
+        <h3><span lang="de">Versand</span><span lang="en">Sending</span></h3>
         <div class="grid">
-          <label class="check wide"><input type="checkbox" id="report-on"><span lang="de">Wochenrückblick schicken</span><span lang="en">Send the weekly review</span></label>
           <label><span lang="de">Absender-Adresse</span><span lang="en">Sender address</span><input type="email" id="report-from" autocomplete="off" placeholder="filter@example.com"></label>
           <label><span lang="de">SMTP-Server</span><span lang="en">SMTP server</span><input type="text" id="report-host" autocomplete="off" placeholder="smtp.example.com"></label>
           <label><span lang="de">Port (465 TLS, 587 STARTTLS)</span><span lang="en">Port (465 TLS, 587 STARTTLS)</span><input type="number" id="report-port" min="1" max="65535"></label>
           <label><span lang="de">Benutzer (leer: die Adresse)</span><span lang="en">User (empty: the address)</span><input type="text" id="report-user" autocomplete="off"></label>
           <label><span lang="de">Passwort</span><span lang="en">Password</span><input type="password" id="report-password" autocomplete="new-password"></label>
+          <label class="wide"><span lang="de">Adresse der Seite (für den Knopf und den Abmelde-Link in der Mail)</span><span lang="en">The page's address (for the button and the unsubscribe link in the mail)</span><input type="url" id="report-link" autocomplete="off" placeholder="http://raspberrypi.local:8596"></label>
+        </div>
+
+        <h3><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h3>
+        <p class="muted"><span lang="de">Einmal die Woche je Postfach seine Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender.</span><span lang="en">Once a week each mailbox its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders.</span></p>
+        <div class="grid">
+          <label class="check wide"><input type="checkbox" id="report-on"><span lang="de">Wochenrückblick schicken</span><span lang="en">Send the weekly review</span></label>
           <label><span lang="de">Wochentag</span><span lang="en">Day</span><select id="report-day"></select></label>
           <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="report-hour" min="0" max="23"></label>
-          <label class="wide"><span lang="de">Adresse der Seite (für den Knopf in der Mail, optional)</span><span lang="en">The page's address (for the button in the mail, optional)</span><input type="url" id="report-link" autocomplete="off" placeholder="http://raspberrypi.local:8596"></label>
         </div>
         <p class="note" id="report-note"></p>
         <div class="actions">
@@ -214,14 +221,17 @@
           <button type="button" id="report-preview"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
           <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>
+
         <h3><span lang="de">Täglicher Überblick</span><span lang="en">Daily digest</span></h3>
-        <p class="muted"><span lang="de">Jeden Morgen eine Mail je Postfach, alles seit der letzten: zuerst, wer dir geschrieben hat – jede Mail von der KI in ein, zwei Sätzen zusammengefasst, mit dem, was von dir erwartet wird –, dann weitere Mails wie Rechnungen und Buchungen, dann kurz die Automails – Newsletter, Werbung, Bestellungen, Benachrichtigungen, Sendungen (die neueste je Sendung), Gutscheine – und Gutscheine, die in 3 Tagen ablaufen. Vom Absender des Wochenrückblicks; nichts, wenn nichts kam.</span><span lang="en">Each morning one mail per mailbox, all since the last one: first who wrote to you – each mail summed up by the AI in a sentence or two, with what is expected of you –, then further mails such as invoices and bookings, then briefly the automails – newsletters, advertising, orders, notifications, parcels (the newest of each), coupons – and coupons running out within 3 days. From the weekly review's sender; none when nothing came.</span></p>
+        <p class="muted"><span lang="de">Jeden Morgen je Postfach alles seit dem letzten: zuerst, wer dir geschrieben hat – jede Mail von der KI in ein, zwei Sätzen zusammengefasst, mit dem, was von dir erwartet wird –, dann weitere Mails wie Rechnungen und Buchungen, dann kurz die Automails – Newsletter, Werbung, Bestellungen, Benachrichtigungen, Sendungen (die neueste je Sendung), Gutscheine – und Gutscheine, die in 3 Tagen ablaufen. Nichts, wenn nichts kam.</span><span lang="en">Each morning each mailbox all since the last one: first who wrote to you – each mail summed up by the AI in a sentence or two, with what is expected of you –, then further mails such as invoices and bookings, then briefly the automails – newsletters, advertising, orders, notifications, parcels (the newest of each), coupons – and coupons running out within 3 days. None when nothing came.</span></p>
         <div class="grid">
           <label class="check wide"><input type="checkbox" id="digest-on"><span lang="de">Täglichen Überblick schicken</span><span lang="en">Send the daily digest</span></label>
           <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="digest-hour" min="0" max="23"></label>
           <label class="check"><input type="checkbox" id="digest-read"><span lang="de">Die Automails darin als gelesen markieren</span><span lang="en">Mark the automails in it read</span></label>
         </div>
+        <p class="note" id="digest-note"></p>
         <div class="actions">
+          <select id="digest-account" aria-label="Postfach" data-en-aria-label="Mailbox" data-view></select>
           <button type="button" id="digest-preview"><span lang="de">Vorschau (letzte 24 Stunden)</span><span lang="en">Preview (last 24 hours)</span></button>
           <button type="button" id="digest-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
         </div>

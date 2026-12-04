@@ -1557,14 +1557,17 @@ loaders.settings = async () => {
   $('report-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === rp.weekday })));
   $('report-hour').value = rp.hour;
   $('report-link').value = rp.link;
-  // The mailboxes that get it: an address as their user, and ticked for it.
-  const gets = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a.review !== false)
-    .sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
-  // The preview's own pick of a mailbox — not the one above the tabs.
-  const shown = $('report-account').value;
-  $('report-account').replaceChildren(...gets.map((a) => { const o = el('option', '', a.name); o.value = a.name; return o; }));
-  if (gets.some((a) => a.name === shown)) $('report-account').value = shown;
-  $('report-account').disabled = $('report-preview').disabled = $('report-test').disabled = gets.length === 0;
+  // Each mail's own pick of a mailbox for its preview — not the one above the tabs: of those that
+  // get it, an address as their user and ticked for it.
+  for (const [kind, key] of [['report', 'review'], ['digest', 'digest']]) {
+    const gets = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a[key] !== false)
+      .sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
+    const pick = $(`${kind}-account`);
+    const shown = pick.value;
+    pick.replaceChildren(...gets.map((a) => { const o = el('option', '', a.name); o.value = a.name; return o; }));
+    if (gets.some((a) => a.name === shown)) pick.value = shown;
+    pick.disabled = $(`${kind}-preview`).disabled = $(`${kind}-test`).disabled = gets.length === 0;
+  }
   reportNote();
   $('users').replaceChildren(...settings.users.map((u) => userRow(u)));
 };
@@ -1681,13 +1684,15 @@ $('all-mail').addEventListener('change', () => { $('days').disabled = $('all-mai
 let shownCard = null;
 let shownAccount = ''; // its name as saved, to show it again once the settings are read anew
 
-/** Who gets the review on its own: the addresses of the mailboxes ticked, as the cards are now. */
+/** Who gets each mail on its own: the addresses of the mailboxes ticked, as the cards are now. */
 function reportNote() {
-  const to = [...$('accounts').children].map((c) => c.value())
-    .filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a.review !== false).map((a) => a.user);
-  $('report-note').textContent = to.length
-    ? T(`Automatischer Versand an: ${to.join(', ')}`, `Sent on its own to: ${to.join(', ')}`)
-    : T('Automatischer Versand an: niemanden — kein Postfach mit Haken und Mail-Adresse.', 'Sent on its own to: no one — no mailbox ticked with a mail address.');
+  for (const [kind, key] of [['report', 'review'], ['digest', 'digest']]) {
+    const to = [...$('accounts').children].map((c) => c.value())
+      .filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a[key] !== false).map((a) => a.user);
+    $(`${kind}-note`).textContent = to.length
+      ? T(`Automatischer Versand an: ${to.join(', ')}`, `Sent on its own to: ${to.join(', ')}`)
+      : T('Automatischer Versand an: niemanden — kein Postfach mit Haken und Mail-Adresse.', 'Sent on its own to: no one — no mailbox ticked with a mail address.');
+  }
 }
 $('accounts').addEventListener('input', () => reportNote());
 $('accounts').addEventListener('change', () => reportNote());
@@ -1768,14 +1773,14 @@ $('report-preview').addEventListener('click', () => {
 // The daily digest of the last 24 hours, of the mailbox picked above, in a tab of its own —
 // nothing marked read by it; sent at once, its automails marked read as the tick says.
 $('digest-preview').addEventListener('click', () => {
-  window.open(`/api/digest/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
+  window.open(`/api/digest/preview?account=${encodeURIComponent($('digest-account').value)}`, '_blank', 'noopener');
 });
 $('digest-test').addEventListener('click', async () => {
   const b = $('digest-test');
   if (!sure(b)) return;
   b.disabled = true;
   try {
-    const name = $('report-account').value;
+    const name = $('digest-account').value;
     const res = await api('POST', '/api/digest/test', { account: name, markRead: $('digest-read').checked });
     toast(res.sent ? T(`Überblick an ${name} geschickt`, `Digest sent to ${name}`) : T('Nichts gekommen in den letzten 24 Stunden', 'Nothing came in the last 24 hours'));
   } catch (e) {
