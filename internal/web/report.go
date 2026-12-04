@@ -86,16 +86,18 @@ func (s *server) digestPreview(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(page))
 }
 
-// digestTest sends a mailbox its digest of the last 24 hours at once — nothing marked read.
+// digestTest sends a mailbox its digest of the last 24 hours at once — its automails marked read
+// as the tick on the page says, as the morning's would be.
 func (s *server) digestTest(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Account string `json:"account"`
+		Account  string `json:"account"`
+		MarkRead *bool  `json:"markRead"`
 	}
 	if !read(w, r, &in) {
 		return
 	}
 	now := time.Now()
-	n, err := s.filter.SendDigests(now.Add(-24*time.Hour), now, in.Account, false)
+	n, err := s.filter.SendDigests(now.Add(-24*time.Hour), now, in.Account, in.MarkRead)
 	if err != nil {
 		fail(w, http.StatusBadGateway, err)
 		return

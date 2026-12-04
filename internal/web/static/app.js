@@ -1765,8 +1765,8 @@ $('settings').addEventListener('submit', (e) => e.preventDefault());
 $('report-preview').addEventListener('click', () => {
   window.open(`/api/report/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
 });
-// The daily digest of the last 24 hours, of the mailbox picked above, in a tab of its own; sent
-// at once — nothing marked read by it.
+// The daily digest of the last 24 hours, of the mailbox picked above, in a tab of its own —
+// nothing marked read by it; sent at once, its automails marked read as the tick says.
 $('digest-preview').addEventListener('click', () => {
   window.open(`/api/digest/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
 });
@@ -1776,7 +1776,7 @@ $('digest-test').addEventListener('click', async () => {
   b.disabled = true;
   try {
     const name = $('report-account').value;
-    const res = await api('POST', '/api/digest/test', { account: name });
+    const res = await api('POST', '/api/digest/test', { account: name, markRead: $('digest-read').checked });
     toast(res.sent ? T(`Überblick an ${name} geschickt`, `Digest sent to ${name}`) : T('Nichts gekommen in den letzten 24 Stunden', 'Nothing came in the last 24 hours'));
   } catch (e) {
     toast(e.message, true);

@@ -400,9 +400,10 @@ func (f *Filter) markRead(cfg *config.Config, d Digest) {
 	}
 }
 
-// SendDigests sends each mailbox getting the review its digest of what came since since — the
-// one of that name only, if given; mark, the mails listed marked read as set. How many were sent.
-func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (int, error) {
+// SendDigests sends each mailbox getting the digest what came since since — the one of that
+// name only, if given. mark: whether the automails listed are marked read; nil, as the settings
+// say. How many were sent.
+func (f *Filter) SendDigests(since, until time.Time, only string, mark *bool) (int, error) {
 	cfg, err := f.Cfg.Read()
 	if err != nil {
 		return 0, err
@@ -415,8 +416,8 @@ func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (in
 		}
 		d := f.Digest(context.Background(), cfg, a, since, until)
 		d.OptOut = f.OptOutURL(cfg, a.Name, OptOutDigest)
-		if !mark {
-			d.MarkRead = false
+		if mark != nil {
+			d.MarkRead = *mark
 		}
 		if d.Empty() {
 			continue
@@ -459,7 +460,7 @@ func (f *Filter) DigestLoop(ctx context.Context) {
 					st.Sent = now
 				} else {
 					// Tried once a day, sent or not: a password refused is not tried again and again.
-					if _, err := f.SendDigests(st.Sent, now, "", true); err != nil {
+					if _, err := f.SendDigests(st.Sent, now, "", nil); err != nil {
 						f.Log.Printf("digest: %v", err)
 					}
 					st.Sent = now

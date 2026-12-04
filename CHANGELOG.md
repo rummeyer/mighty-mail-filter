@@ -10,7 +10,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The daily digest leads with who wrote to you**: each mail a person wrote, summed up by the AI
   with what the writer expects of you; then further mails that are no automail (invoices,
-  bookings); then the automails as before. Only the automails are marked read.
+  bookings); then the automails as before. Only the automails are marked read — by *Send now*
+  too when the tick is on, as by the morning's mail; *Preview* marks nothing.
 
 ### Fixed
 
