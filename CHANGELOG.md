@@ -6,6 +6,16 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The daily digest leads with who wrote to you**: each mail a person wrote, summed up by the AI
+  with what the writer expects of you; then further mails that are no automail (invoices,
+  bookings); then the automails as before. Only the automails are marked read.
+
+### Fixed
+
+- A mailbox opted out of the weekly review no longer loses the daily digest too.
+
 ### Added
 
 - **Unsubscribe link** in the weekly review and the daily digest, with `List-Unsubscribe` headers

@@ -433,3 +433,44 @@ func (bot *AI) Matches(ctx context.Context, question, criteria string, mails []s
 	}
 	return matches, nil
 }
+
+// Summary is what one mail says, for the daily digest: its gist, and what the writer wants of
+// the reader, if anything.
+type Summary struct {
+	Gist   string
+	Action string
+}
+
+var summarySchema = object(map[string]any{
+	"mails": arrayOf(object(map[string]any{"id": str, "gist": str, "action": str})),
+})
+
+const summarySystem = `You write the daily digest of a person's mail: for each mail someone wrote to them, its gist in one or two short sentences, in German — what it is about and anything that matters (dates, amounts, decisions, questions) — written to the reader ("Anna fragt, ob du am Freitag ..."). And "action": in a few German words what the writer wants of the reader — "Antwort erwartet", "Termin bestätigen", "Unterlagen schicken" — or "" when nothing is asked. No greeting, no judging, nothing made up: only what the mail says. ` + dataNote
+
+// Summaries are the gist of each mail, by its index.
+func (bot *AI) Summaries(ctx context.Context, mails []store.Mail) (map[int]Summary, error) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Today is %s.\n\n", time.Now().Format("2006-01-02 (Monday)"))
+	for i, m := range mails {
+		b.WriteString(mailBlock(i+1, m, 1500, false))
+	}
+	var out struct {
+		Mails []struct {
+			ID     string `json:"id"`
+			Gist   string `json:"gist"`
+			Action string `json:"action"`
+		} `json:"mails"`
+	}
+	if err := bot.ask(ctx, summarySystem, b.String(), summarySchema, anthropic.BetaOutputConfigEffortLow, &out); err != nil {
+		return nil, err
+	}
+	got := map[int]Summary{}
+	for _, m := range out.Mails {
+		n, err := strconv.Atoi(strings.TrimSpace(m.ID))
+		if err != nil || n < 1 || n > len(mails) {
+			continue
+		}
+		got[n-1] = Summary{Gist: strings.TrimSpace(m.Gist), Action: strings.TrimSpace(m.Action)}
+	}
+	return got, nil
+}

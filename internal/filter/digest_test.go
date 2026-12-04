@@ -46,6 +46,11 @@ func TestDigestOf(t *testing.T) {
 		mail("spam", func(m *store.Mail) { m.Category, m.Spam = "newsletter", true }),
 		mail("old", func(m *store.Mail) { m.Category, m.Date = "newsletter", since.Add(-time.Hour) }),
 		mail("invoice", func(m *store.Mail) { m.Category, m.Subject = "order", "Ihre Rechnung 42" }),
+		mail("colleague", func(m *store.Mail) {
+			m.Category, m.Date, m.Snippet = "work", at(6), "Kannst du mir bis Freitag die Zahlen schicken?"
+		}),
+		mail("unsorted", func(m *store.Mail) { m.Category = "" }),
+		mail("self", func(m *store.Mail) { m.Category, m.FromAddr = "personal", "ME@example.com" }),
 	})
 	cfg := &config.Config{Accounts: []config.Account{{Name: "Privat", User: "me@example.com"}}}
 	d := DigestOf(cfg, st, cfg.Accounts[0], since, now)
@@ -78,6 +83,23 @@ func TestDigestOf(t *testing.T) {
 	if len(titles["Bestellungen"]) != 0 {
 		t.Errorf("an invoice listed: %v", titles["Bestellungen"])
 	}
+	var people []string
+	for _, p := range d.People {
+		people = append(people, strings.TrimPrefix(p.From, "Sender "))
+	}
+	// Someone's mails, the newest first; one's own not; never to be marked read.
+	if strings.Join(people, ",") != "colleague,friend,unsorted" && strings.Join(people, ",") != "colleague,unsorted,friend" {
+		t.Errorf("people: %v", people)
+	}
+	if d.People[0].Gist != "Kannst du mir bis Freitag die Zahlen schicken?" {
+		t.Errorf("gist without AI: %q", d.People[0].Gist)
+	}
+	if len(d.Others) != 1 || d.Others[0].Note != "Bestellung" {
+		t.Errorf("others: %+v", d.Others)
+	}
+	if d.subject() != "Dein Überblick: 3 persönliche Mails, 6 Automails · Privat" {
+		t.Errorf("subject: %s", d.subject())
+	}
 	if len(d.mails) != 7 {
 		t.Errorf("to be marked read: %d (the parcel's older mail too)", len(d.mails))
 	}
@@ -85,7 +107,10 @@ func TestDigestOf(t *testing.T) {
 	if err != nil || !strings.Contains(page, "Dein Überblick · Privat") || !strings.Contains(page, "Gutscheine, die bald ablaufen") {
 		t.Errorf("page: %v", err)
 	}
-	if text := d.text(); !strings.Contains(text, "Sendungen · 1") {
+	if !strings.Contains(page, "Wer dir geschrieben hat · 3") || !strings.Contains(page, "Weitere Mails · 1") {
+		t.Error("page: no people or others")
+	}
+	if text := d.text(); !strings.Contains(text, "Sendungen · 1") || !strings.Contains(text, "Wer dir geschrieben hat") {
 		t.Errorf("text: %s", text)
 	}
 	if !(Digest{}).Empty() || d.Empty() {
@@ -159,5 +184,24 @@ func TestOptOutInMail(t *testing.T) {
 	}
 	if strings.Contains(string(pageMail("r@example.com", d.To, "s", page, "t", "digest", "", time.Now())), "List-Unsubscribe") {
 		t.Error("headers without a link")
+	}
+}
+
+// Without the AI — no key — the digest keeps each mail's beginning and says why.
+func TestDigestWithoutAI(t *testing.T) {
+	dir := t.TempDir()
+	st, _ := store.OpenStore(dir)
+	now := time.Now()
+	st.Add([]*store.Mail{{ID: "a", Account: "Privat", Folder: "INBOX", From: "Anna", Subject: "Freitag?", Category: "personal", Classified: true, Date: now.Add(-time.Hour), Snippet: "Hast du Zeit?"}})
+	cfg := &config.ConfigFile{Path: filepath.Join(dir, "config.yaml")}
+	cfg.Change(func(c *config.Config) error {
+		c.Accounts = []config.Account{{Name: "Privat", Host: "h", User: "me@example.com"}}
+		return nil
+	})
+	conf, _ := cfg.Read()
+	f := &Filter{Cfg: cfg, Store: st, Log: log.New(io.Discard, "", 0)}
+	d := f.Digest(t.Context(), conf, conf.Accounts[0], now.Add(-24*time.Hour), now)
+	if len(d.People) != 1 || d.People[0].Gist != "Hast du Zeit?" || d.NoGist == "" {
+		t.Errorf("%+v %q", d.People, d.NoGist)
 	}
 }

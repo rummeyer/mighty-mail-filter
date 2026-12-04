@@ -66,16 +66,16 @@ func (s *server) digestPreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	accounts := filter.Reviewable(cfg)
+	accounts := filter.Digested(cfg)
 	if name := r.URL.Query().Get("account"); name != "" {
 		accounts = slices.DeleteFunc(accounts, func(a config.Account) bool { return a.Name != name })
 	}
 	if len(accounts) == 0 {
-		fail(w, http.StatusNotFound, errors.New(say(r, "Kein Postfach bekommt Wochenrückblick und Überblick", "No mailbox gets the review and the digest")))
+		fail(w, http.StatusNotFound, errors.New(say(r, "Kein Postfach bekommt den Überblick", "No mailbox gets the digest")))
 		return
 	}
 	now := time.Now()
-	page, err := filter.DigestOf(cfg, s.store, accounts[0], now.Add(-24*time.Hour), now).Html()
+	page, err := s.filter.Digest(r.Context(), cfg, accounts[0], now.Add(-24*time.Hour), now).Html()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err)
 		return

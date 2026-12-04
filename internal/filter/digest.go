@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"mighty-mail-filter/internal/ai"
+	"net/mail"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -16,17 +18,30 @@ import (
 	"mighty-mail-filter/internal/store"
 )
 
-// The daily digest: each morning one mail per mailbox getting the weekly review, with the
-// automails come since the one before — newsletters, notifications, order steps, parcels (the
-// newest of each), coupons, and the coupons about to run out — and, unless the settings say to
-// keep them unread, those mails marked read, so that they do not interrupt one by one. Sent once
-// a day, by the review's sender; nothing sent when nothing came.
+// The daily digest: each morning one mail per mailbox, of what came since the one before — first
+// the mails someone wrote, each summed up by the AI with what the writer wants; then the other
+// mails that are no automail (invoices, bookings); then the automails — newsletters,
+// notifications, order steps, parcels (the newest of each), coupons, and the coupons about to run
+// out — and, unless the settings say to keep them unread, those automails marked read, so that
+// they do not interrupt one by one. Sent once a day, by the review's sender; nothing sent when
+// nothing came.
 
 // DigestItem is a mail in the digest: who, what, and a note — a parcel's state, a coupon's date.
 type DigestItem struct {
 	From    string
 	Subject string
 	Note    string
+}
+
+// PersonMail is a mail someone wrote: who, when, what about — and its gist and what is asked, by
+// the AI, when it could be asked.
+type PersonMail struct {
+	From    string
+	Addr    string
+	Subject string
+	Date    time.Time
+	Gist    string
+	Action  string
 }
 
 // DigestGroup is a kind of mail in the digest, its mails the newest first.
@@ -41,15 +56,82 @@ type Digest struct {
 	To       string
 	Since    time.Time
 	Until    time.Time
-	Groups   []DigestGroup
-	Count    int
-	Expiring []DigestItem // coupons running out within expiringDays, whenever they came
+	People   []PersonMail  // mails someone wrote, the newest first: never marked read
+	Others   []DigestItem  // the rest not automail — invoices, bookings and the like: never marked read
+	NoGist   string        // why there are no summaries, when the AI could not be asked
+	Groups   []DigestGroup // the automails by kind
+	Count    int           // automails
+	Expiring []DigestItem  // coupons running out within expiringDays, whenever they came
 	MarkRead bool
 	Link     string
 	Home     string
 	OptOut   string // the link to stop the digest for this mailbox
 
-	mails []store.Mail // those listed, to be marked read
+	mails  []store.Mail // those listed, to be marked read
+	people []store.Mail // the People's mails, in their order
+}
+
+// wroteBy says whether a mail is one someone wrote — personal or work, or of no kind and by no
+// mailing list — not a machine's.
+func wroteBy(m store.Mail) bool {
+	switch m.Category {
+	case "personal", "work":
+		return true
+	case "", "other":
+		return !m.Listed
+	}
+	return false
+}
+
+// otherWords are the kinds of the other mails as the digest says them.
+var otherWords = map[string]string{
+	"finance": "Finanzen", "travel": "Reise", "order": "Bestellung", "notification": "Benachrichtigung",
+	"shopping": "Einkauf", "newsletter": "Newsletter", "social": "Soziale Netzwerke", "other": "",
+}
+
+// maxGists is how many mails' summaries the AI is asked for at once.
+const maxGists = 20
+
+// summarize has the AI sum up the mails someone wrote; without it — no key, the budget spent —
+// each keeps the beginning of its text, and the digest says why.
+func (f *Filter) summarize(ctx context.Context, cfg *config.Config, d *Digest) {
+	if len(d.people) == 0 {
+		return
+	}
+	bot, err := ai.NewAI(cfg)
+	for start := 0; err == nil && start < len(d.people); start += maxGists {
+		end := min(start+maxGists, len(d.people))
+		var got map[int]ai.Summary
+		got, err = bot.Summaries(ctx, d.people[start:end])
+		for i, s := range got {
+			if s.Gist != "" {
+				d.People[start+i].Gist = s.Gist
+			}
+			d.People[start+i].Action = s.Action
+		}
+	}
+	if err != nil {
+		d.NoGist = "Ohne Zusammenfassung: " + err.Error()
+		f.Log.Printf("%s: digest without summaries: %v", d.Account, err)
+	}
+}
+
+// Digest is a mailbox's digest with the mails someone wrote summed up.
+func (f *Filter) Digest(ctx context.Context, cfg *config.Config, a config.Account, since, until time.Time) Digest {
+	d := DigestOf(cfg, f.Store, a, since, until)
+	f.summarize(ctx, cfg, &d)
+	return d
+}
+
+// Digested are the mailboxes getting the daily digest: with an address to send to, not opted out.
+func Digested(cfg *config.Config) []config.Account {
+	var out []config.Account
+	for _, a := range cfg.Accounts {
+		if _, err := mail.ParseAddress(a.User); err == nil && a.Digested() {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // expiringDays is how near its end a coupon is named in the digest, whenever it came.
@@ -100,8 +182,17 @@ func DigestOf(cfg *config.Config, st *store.Store, a config.Account, since, unti
 				kind = "newsletter" // by a mailing list, without a kind of the AI's: a newsletter
 			}
 			kinds[kind] = append(kinds[kind], m)
+		case strings.EqualFold(m.FromAddr, a.User):
+			// one's own, sent to oneself: nothing to tell
+		case wroteBy(m):
+			d.People = append(d.People, PersonMail{From: m.From, Addr: m.FromAddr, Subject: m.Subject, Date: m.Date, Gist: store.Cut(m.Snippet, 200)})
+			d.people = append(d.people, m)
+		default:
+			d.Others = append(d.Others, DigestItem{From: m.From, Subject: m.Subject, Note: otherWords[m.Category]})
 		}
 	}
+	sort.SliceStable(d.People, func(i, j int) bool { return d.People[i].Date.After(d.People[j].Date) })
+	sort.SliceStable(d.people, func(i, j int) bool { return d.people[i].Date.After(d.people[j].Date) })
 	newestFirst := func(ms []store.Mail) {
 		sort.Slice(ms, func(i, j int) bool { return ms[i].Date.After(ms[j].Date) })
 	}
@@ -164,17 +255,32 @@ func isDigestKind(kind string) bool {
 }
 
 // Empty says there is nothing to tell.
-func (d Digest) Empty() bool { return d.Count == 0 && len(d.Expiring) == 0 }
+func (d Digest) Empty() bool {
+	return d.Count == 0 && len(d.Expiring) == 0 && len(d.People) == 0 && len(d.Others) == 0
+}
 
 // subject is the digest mail's subject.
 func (d Digest) subject() string {
-	return fmt.Sprintf("Dein Überblick: %d Automails · %s", d.Count, d.Account)
+	var parts []string
+	switch len(d.People) {
+	case 0:
+		parts = append(parts, "keine persönlichen Mails")
+	case 1:
+		parts = append(parts, "1 persönliche Mail")
+	default:
+		parts = append(parts, fmt.Sprintf("%d persönliche Mails", len(d.People)))
+	}
+	if d.Count > 0 {
+		parts = append(parts, fmt.Sprintf("%d Automails", d.Count))
+	}
+	return fmt.Sprintf("Dein Überblick: %s · %s", strings.Join(parts, ", "), d.Account)
 }
 
 // digestPage is the digest's HTML, in the review's look.
 var digestPage = template.Must(template.New("digest").Funcs(template.FuncMap{
-	"num": func(n int) string { return thousands(n) },
-	"day": func(t time.Time) string { return t.Local().Format("02.01.2006, 15:04") },
+	"num":  func(n int) string { return thousands(n) },
+	"day":  func(t time.Time) string { return t.Local().Format("02.01.2006, 15:04") },
+	"time": func(t time.Time) string { return t.Local().Format("02.01., 15:04") },
 }).Parse(`<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta name="color-scheme" content="light"><title>Dein Überblick</title></head>
@@ -183,7 +289,16 @@ var digestPage = template.Must(template.New("digest").Funcs(template.FuncMap{
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fbfbfa;border:1px solid #dedddb;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;color:#2e2e2e;font-size:13px;line-height:1.55;">
 <tr><td align="center" style="padding:26px 28px 6px;text-align:center;"><img src="cid:logo" width="290" align="center" alt="mighty-mail-filter" style="display:inline-block;margin:0 auto;width:290px;max-width:100%;height:auto;border:0;"></td></tr>
 <tr><td style="padding:4px 28px 0;text-align:center;color:#6e6e6e;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Dein Überblick · {{.Account}}</td></tr>
-<tr><td style="padding:2px 28px 14px;text-align:center;color:#6e6e6e;">{{num .Count}} Automails seit {{day .Since}}{{if .MarkRead}} — als gelesen markiert{{end}}</td></tr>
+<tr><td style="padding:2px 28px 14px;text-align:center;color:#6e6e6e;">seit {{day .Since}}: {{len .People}} persönliche, {{num .Count}} Automails{{if and .MarkRead .Count}} — die Automails als gelesen markiert{{end}}</td></tr>
+{{if .People}}<tr><td style="padding:10px 28px 0;">
+<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#2e2e2e;border-bottom:1px solid #2e2e2e;padding-bottom:4px;margin-bottom:6px;">Wer dir geschrieben hat · {{len .People}}</div>
+{{range .People}}<div style="padding:8px 0;border-bottom:1px dotted #c2c2c2;"><b>{{.From}}</b> <span style="color:#6e6e6e;font-size:12px;">{{time .Date}}</span><br><span style="color:#6e6e6e;">{{.Subject}}</span>{{if .Gist}}<br>{{.Gist}}{{end}}{{if .Action}}<br><span style="color:#b8984f;">→ {{.Action}}</span>{{end}}</div>{{end}}
+{{if .NoGist}}<div style="padding:6px 0;color:#a0a0a0;font-size:11px;">{{.NoGist}}</div>{{end}}
+</td></tr>{{end}}
+{{if .Others}}<tr><td style="padding:16px 28px 0;">
+<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6e6e6e;border-bottom:1px dotted #c2c2c2;padding-bottom:4px;margin-bottom:6px;">Weitere Mails · {{len .Others}}</div>
+{{range .Others}}<div style="padding:5px 0;border-bottom:1px dotted #c2c2c2;"><b>{{.From}}</b> · {{.Subject}}{{if .Note}} <span style="color:#6e6e6e;font-size:12px;">{{.Note}}</span>{{end}}</div>{{end}}
+</td></tr>{{end}}
 {{if .Expiring}}<tr><td style="padding:10px 28px 0;">
 <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8984f;border-bottom:1px dotted #c2c2c2;padding-bottom:4px;margin-bottom:6px;">Gutscheine, die bald ablaufen</div>
 {{range .Expiring}}<div style="padding:5px 0;border-bottom:1px dotted #c2c2c2;"><b>{{.From}}</b> · {{.Subject}} <span style="color:#b8984f;">{{.Note}}</span></div>{{end}}
@@ -208,7 +323,28 @@ func (d Digest) Html() (string, error) {
 // text is the digest as plain text.
 func (d Digest) text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Dein Überblick · %s\n%d Automails seit %s\n", d.Account, d.Count, d.Since.Local().Format("02.01.2006, 15:04"))
+	fmt.Fprintf(&b, "Dein Überblick · %s\nseit %s: %d persönliche, %d Automails\n", d.Account, d.Since.Local().Format("02.01.2006, 15:04"), len(d.People), d.Count)
+	if len(d.People) > 0 {
+		b.WriteString("\nWer dir geschrieben hat\n")
+		for _, p := range d.People {
+			fmt.Fprintf(&b, "- %s (%s): %s\n", p.From, p.Date.Local().Format("02.01., 15:04"), p.Subject)
+			if p.Gist != "" {
+				fmt.Fprintf(&b, "  %s\n", p.Gist)
+			}
+			if p.Action != "" {
+				fmt.Fprintf(&b, "  → %s\n", p.Action)
+			}
+		}
+		if d.NoGist != "" {
+			fmt.Fprintf(&b, "  (%s)\n", d.NoGist)
+		}
+	}
+	if len(d.Others) > 0 {
+		b.WriteString("\nWeitere Mails\n")
+		for _, it := range d.Others {
+			fmt.Fprintf(&b, "- %s · %s\n", it.From, it.Subject)
+		}
+	}
 	if len(d.Expiring) > 0 {
 		b.WriteString("\nGutscheine, die bald ablaufen\n")
 		for _, it := range d.Expiring {
@@ -273,11 +409,11 @@ func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (in
 	}
 	sent := 0
 	var errs []error
-	for _, a := range Reviewable(cfg) {
-		if (only != "" && a.Name != only) || (only == "" && !a.Digested()) {
+	for _, a := range Digested(cfg) {
+		if only != "" && a.Name != only {
 			continue
 		}
-		d := DigestOf(cfg, f.Store, a, since, until)
+		d := f.Digest(context.Background(), cfg, a, since, until)
 		d.OptOut = f.OptOutURL(cfg, a.Name, OptOutDigest)
 		if !mark {
 			d.MarkRead = false
@@ -294,7 +430,7 @@ func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (in
 			continue
 		}
 		sent++
-		f.Log.Printf("%s: digest sent, %d automail(s)", a.Name, d.Count)
+		f.Log.Printf("%s: digest sent, %d personal mail(s), %d automail(s)", a.Name, len(d.People), d.Count)
 		if d.MarkRead {
 			f.markRead(cfg, d)
 		}
