@@ -139,3 +139,25 @@ func TestDigestDue(t *testing.T) {
 		t.Errorf("at 7: %v", got)
 	}
 }
+
+// Both mails carry the opt-out: a link at the foot, and the headers a mail program's button uses.
+func TestOptOutInMail(t *testing.T) {
+	link := "https://mail.example/unsubscribe?a=Erika&k=digest&t=abc"
+	d := Digest{Account: "Erika", To: "erika@example.com", Since: time.Now().Add(-24 * time.Hour), Until: time.Now(), OptOut: link}
+	page, err := d.Html()
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := string(pageMail("review@example.com", d.To, d.subject(), page, d.text(), "digest", d.OptOut, time.Now()))
+	for _, want := range []string{"List-Unsubscribe: <" + link + ">", "List-Unsubscribe-Post: List-Unsubscribe=One-Click"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if !strings.Contains(page, "Überblick abbestellen") || !strings.Contains(d.text(), "Überblick abbestellen: "+link) {
+		t.Error("no link at the foot")
+	}
+	if strings.Contains(string(pageMail("r@example.com", d.To, "s", page, "t", "digest", "", time.Now())), "List-Unsubscribe") {
+		t.Error("headers without a link")
+	}
+}

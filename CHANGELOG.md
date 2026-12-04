@@ -8,6 +8,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Unsubscribe link** in the weekly review and the daily digest, with `List-Unsubscribe` headers
+  for a mail program's own button: per mailbox and per mail, signed, no login needed; the link
+  asks first, a mail program's one click opts out at once. Each mailbox now has its own
+  *Send daily digest* tick beside *Send weekly review*.
+
+### Added
+
 - **Daily digest** under *Settings › Weekly review*, off by default: each morning one mail per
   mailbox getting the review with the automails since the one before — newsletters, advertising,
   orders, notifications, parcels by their newest mail, coupons — and the coupons running out

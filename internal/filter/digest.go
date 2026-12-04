@@ -47,6 +47,7 @@ type Digest struct {
 	MarkRead bool
 	Link     string
 	Home     string
+	OptOut   string // the link to stop the digest for this mailbox
 
 	mails []store.Mail // those listed, to be marked read
 }
@@ -192,7 +193,7 @@ var digestPage = template.Must(template.New("digest").Funcs(template.FuncMap{
 {{range .Items}}<div style="padding:5px 0;border-bottom:1px dotted #c2c2c2;"><b>{{.From}}</b> · {{.Subject}}{{if .Note}}<br><span style="color:#6e6e6e;font-size:12px;">{{.Note}}</span>{{end}}</div>{{end}}
 </td></tr>{{end}}
 {{if .Link}}<tr><td style="padding:18px 28px 0;" align="center"><a href="{{.Link}}" style="display:inline-block;padding:8px 18px;border:1px solid #2e2e2e;color:#1a1a1a;text-decoration:none;letter-spacing:1px;">Zur Seite</a></td></tr>{{end}}
-<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">{{if .Home}}<a href="{{.Home}}" style="color:#a0a0a0;">mighty-mail-filter</a>{{else}}mighty-mail-filter{{end}} · jeden Morgen für das Postfach {{.To}}</td></tr>
+<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">{{if .Home}}<a href="{{.Home}}" style="color:#a0a0a0;">mighty-mail-filter</a>{{else}}mighty-mail-filter{{end}} · jeden Morgen für das Postfach {{.To}}{{if .OptOut}}<br><a href="{{.OptOut}}" style="color:#a0a0a0;">Überblick abbestellen</a>{{end}}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`))
@@ -226,6 +227,9 @@ func (d Digest) text() string {
 	}
 	if d.Link != "" {
 		fmt.Fprintf(&b, "\nZur Seite: %s\n", d.Link)
+	}
+	if d.OptOut != "" {
+		fmt.Fprintf(&b, "\nÜberblick abbestellen: %s\n", d.OptOut)
 	}
 	return b.String()
 }
@@ -270,10 +274,11 @@ func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (in
 	sent := 0
 	var errs []error
 	for _, a := range Reviewable(cfg) {
-		if only != "" && a.Name != only {
+		if (only != "" && a.Name != only) || (only == "" && !a.Digested()) {
 			continue
 		}
 		d := DigestOf(cfg, f.Store, a, since, until)
+		d.OptOut = f.OptOutURL(cfg, a.Name, OptOutDigest)
 		if !mark {
 			d.MarkRead = false
 		}
@@ -282,7 +287,7 @@ func (f *Filter) SendDigests(since, until time.Time, only string, mark bool) (in
 		}
 		page, err := d.Html()
 		if err == nil {
-			err = sendMail(cfg.Report, a.User, pageMail(cfg.Report.From, a.User, d.subject(), page, d.text(), "digest", time.Now()))
+			err = sendMail(cfg.Report, a.User, pageMail(cfg.Report.From, a.User, d.subject(), page, d.text(), "digest", d.OptOut, time.Now()))
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", a.Name, err))

@@ -1360,6 +1360,10 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
   reviewBox.type = 'checkbox';
   reviewBox.checked = a.review !== false;
   const review = el('label', 'check review', reviewBox, T('Wochenrückblick senden', 'Send weekly review'));
+  const digestBox = el('input', 'review-box');
+  digestBox.type = 'checkbox';
+  digestBox.checked = a.digest !== false;
+  const digest = el('label', 'check review', digestBox, T('Täglichen Überblick senden', 'Send daily digest'));
   user.input.addEventListener('input', reviewAllowed);
   const picks = el('div', 'folder-picks span');
   const status = el('p', 'note span');
@@ -1368,7 +1372,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
     name: name.input.value.trim(), was: a.was || '', host: host.input.value.trim(), port: Number(port.input.value) || 993,
     user: user.input.value.trim(), password: pass.input.value,
     folders: folders.input.value.split(',').map((f) => f.trim()).filter(Boolean),
-    trash: trash.input.value.trim(), junk: junk.input.value.trim(), review: reviewBox.checked,
+    trash: trash.input.value.trim(), junk: junk.input.value.trim(), review: reviewBox.checked, digest: digestBox.checked,
   });
   card.value = value;
   // The folders listed, by name: how to set the number shown beside one.
@@ -1451,7 +1455,7 @@ function accountCard(a = { name: '', host: '', port: 993, user: '', folders: ['I
       .catch(() => { /* the folder may not be there; then no button */ });
   };
   const buttons = el('div', 'card-actions span', load, empty);
-  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, folders.label, trash.label, junk.label, picks, status, buttons);
+  const grid = el('div', 'grid', name.label, host.label, port.label, user.label, pass.label, review, digest, folders.label, trash.label, junk.label, picks, status, buttons);
   card.append(grid);
   // The bar's list follows the name as it is typed.
   name.input.addEventListener('input', () => accountBar());
@@ -1695,14 +1699,16 @@ $('accounts').addEventListener('change', () => reportNote());
 function reviewAllowed() {
   const from = $('report-from').value.trim();
   for (const card of $('accounts').children) {
-    const box = card.querySelector('.review-box');
-    if (!box) continue;
+    const boxes = card.querySelectorAll('.review-box');
+    if (!boxes.length) continue;
     const to = card.value().user;
     const why = !from ? T('Erst unter „Wochenrückblick“ eine Absender-Adresse eintragen', 'First enter a sender address under "Weekly review"')
       : !to.includes('@') ? T('Der Benutzer ist keine Mail-Adresse — dorthin kann nichts geschickt werden', 'The user is no mail address — nothing can be sent there') : '';
-    box.disabled = !!why;
-    box.closest('label').classList.toggle('off', !!why);
-    box.closest('label').title = why;
+    for (const box of boxes) {
+      box.disabled = !!why;
+      box.closest('label').classList.toggle('off', !!why);
+      box.closest('label').title = why;
+    }
   }
 }
 $('report-from').addEventListener('input', reviewAllowed);

@@ -81,10 +81,15 @@ type Account struct {
 	Junk  string `yaml:"junk,omitempty"`
 	// Review: whether the mailbox gets the weekly review; not set, it does.
 	Review *bool `yaml:"review,omitempty"`
+	// Digest: whether it gets the daily digest, when that is on; nil: yes.
+	Digest *bool `yaml:"digest,omitempty"`
 }
 
 // reviewed says whether the mailbox gets the weekly review.
 func (a Account) Reviewed() bool { return a.Review == nil || *a.Review }
+
+// Digested says whether the mailbox gets the daily digest, when that is on.
+func (a Account) Digested() bool { return a.Digest == nil || *a.Digest }
 
 // ScanConfig is how often the mailboxes are read, and how many days back.
 type ScanConfig struct {

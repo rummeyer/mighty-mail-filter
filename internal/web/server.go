@@ -110,6 +110,8 @@ func (s *server) Routes() http.Handler {
 	for _, name := range []string{"style.css", "app.js", "login.js", "lang.js", "theme.js", "logo.webp", "paperclip.png", "favicon.ico", "apple-touch-icon.png"} {
 		mux.Handle("GET /"+name, files)
 	}
+	mux.HandleFunc("GET /unsubscribe", s.optOutPage)
+	mux.HandleFunc("POST /unsubscribe", s.optOut)
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
@@ -181,6 +183,11 @@ func (s *server) Routes() http.Handler {
 func (s *server) homeOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cfg, err := s.cfg.Read()
+		// Opting out of a mail works from wherever the mail is read: its token is the key.
+		if err == nil && (r.URL.Path == "/unsubscribe" || r.URL.Path == "/style.css" || r.URL.Path == "/logo.webp") {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if err != nil || (!cfg.Web.Outside && !atHome(s.clientIP(r))) {
 			http.Error(w, "Only from the home network", http.StatusForbidden)
 			return
@@ -892,6 +899,7 @@ type accountOut struct {
 	Trash       string   `json:"trash"`
 	Junk        string   `json:"junk"`
 	Review      *bool    `json:"review,omitempty"` // gets the weekly review; not sent: as it was
+	Digest      *bool    `json:"digest,omitempty"` // gets the daily digest; not sent: as it was
 }
 
 func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -913,7 +921,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
 	}
 	for _, a := range cfg.Accounts {
-		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed())})
+		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed()), Digest: new(a.Digested())})
 	}
 	reply(w, out)
 }
@@ -1138,6 +1146,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				acc.Review = old[a.Was].Review
 			case !*a.Review:
 				acc.Review = new(false)
+			}
+			switch {
+			case a.Digest == nil:
+				acc.Digest = old[a.Was].Digest
+			case !*a.Digest:
+				acc.Digest = new(false)
 			}
 			cfg.Accounts = append(cfg.Accounts, acc)
 			// Renamed: the same mailbox — its mails, their sorting and its history go along.

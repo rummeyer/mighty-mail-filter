@@ -65,6 +65,7 @@ type Week struct {
 	Budget    float64
 	Link      string
 	Home      string // the page's address for the footer: Link, else this machine's on the home network
+	OptOut    string // the link to stop the review for this mailbox; "" without a page to link to
 }
 
 // week gathers a mailbox's week up to until: from the mail known and the history of moves.
@@ -182,7 +183,7 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 
 <tr><td style="padding:18px 28px 0;color:#6e6e6e;font-size:12px;">KI diesen Monat: {{money .Spent}} $ von {{money .Budget}} $.</td></tr>
 {{if .Link}}<tr><td style="padding:18px 28px 0;" align="center"><a href="{{.Link}}" style="display:inline-block;padding:8px 18px;border:1px solid #2e2e2e;color:#1a1a1a;text-decoration:none;letter-spacing:1px;">Zur Seite</a></td></tr>{{end}}
-<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">{{if .Home}}<a href="{{.Home}}" style="color:#a0a0a0;">mighty-mail-filter</a>{{else}}mighty-mail-filter{{end}} · jeden {{.Weekday}} für das Postfach {{.To}}</td></tr>
+<tr><td style="padding:22px 28px 24px;color:#a0a0a0;font-size:11px;text-align:center;">{{if .Home}}<a href="{{.Home}}" style="color:#a0a0a0;">mighty-mail-filter</a>{{else}}mighty-mail-filter{{end}} · jeden {{.Weekday}} für das Postfach {{.To}}{{if .OptOut}}<br><a href="{{.OptOut}}" style="color:#a0a0a0;">Wochenrückblick abbestellen</a>{{end}}</td></tr>
 </table>
 </td></tr></table>
 </body></html>
@@ -236,6 +237,9 @@ func (w Week) text() string {
 	if w.Link != "" {
 		fmt.Fprintf(&b, "\n%s\n", w.Link)
 	}
+	if w.OptOut != "" {
+		fmt.Fprintf(&b, "\nWochenrückblick abbestellen: %s\n", w.OptOut)
+	}
 	return b.String()
 }
 
@@ -279,12 +283,13 @@ func (w Week) message(from string, day time.Weekday, now time.Time) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	return pageMail(from, w.To, w.subject(), page, w.text(), "review", now), nil
+	return pageMail(from, w.To, w.subject(), page, w.text(), "review", w.OptOut, now), nil
 }
 
 // pageMail is a mail in the page's look: its HTML with the logo in it, and its text for mail
-// programs that show no HTML — from the review's sender to one mailbox.
-func pageMail(from, to, subject, page, text, kind string, now time.Time) []byte {
+// programs that show no HTML — from the review's sender to one mailbox. With optOut, the
+// List-Unsubscribe headers too: a mail program's own button stops it in one click (RFC 8058).
+func pageMail(from, to, subject, page, text, kind, optOut string, now time.Time) []byte {
 	var b bytes.Buffer
 	outer, related := "mmf-alt-"+strconv.FormatInt(now.UnixNano(), 36), "mmf-rel-"+strconv.FormatInt(now.UnixNano()+1, 36)
 	host := "mighty-mail-filter"
@@ -299,6 +304,10 @@ func pageMail(from, to, subject, page, text, kind string, now time.Time) []byte 
 	header("Message-ID", fmt.Sprintf("<%s-%d@%s>", kind, now.UnixNano(), host))
 	header("MIME-Version", "1.0")
 	header("Auto-Submitted", "auto-generated")
+	if optOut != "" {
+		header("List-Unsubscribe", "<"+optOut+">")
+		header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+	}
 	header("Content-Type", fmt.Sprintf(`multipart/alternative; boundary="%s"`, outer))
 	b.WriteString("\r\n")
 	part := func(boundary, contentType, encoding string, body []byte, extra ...string) {
@@ -422,6 +431,7 @@ func (f *Filter) SendReviewsTo(until time.Time, only string) (int, error) {
 	}
 	for _, a := range to {
 		w := WeekOf(cfg, f.Store, f.History, a, until)
+		w.OptOut = f.OptOutURL(cfg, a.Name, OptOutReview)
 		msg, err := w.message(cfg.Report.From, cfg.Report.Day(), time.Now())
 		if err == nil {
 			err = sendMail(cfg.Report, a.User, msg)
