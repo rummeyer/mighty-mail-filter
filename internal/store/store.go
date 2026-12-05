@@ -83,6 +83,9 @@ type Mail struct {
 	ShipmentWhat string `json:"shipmentWhat,omitempty"`
 	ShipChecked  bool   `json:"shipChecked,omitempty"`
 
+	// A verification or one-time code's mail, as the AI read it: gone once read and an hour old.
+	Code bool `json:"code,omitempty"`
+
 	// Too important to delete as the AI read it — a booking, ticket, licence, invoice … — and why
 	// in a few words; "" if not. KeepChecked once the AI was asked: automails sorted before it was
 	// are asked again, once.

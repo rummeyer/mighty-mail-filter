@@ -33,6 +33,7 @@ type Config struct {
 	Coupons   CouponConfig  `yaml:"coupons"`
 	Bulk      BulkConfig    `yaml:"bulk"`
 	Parcels   ParcelConfig  `yaml:"parcels,omitempty"`
+	Codes     CodeConfig    `yaml:"codes,omitempty"`
 	Lists     ListConfig    `yaml:"lists"`
 	Cleanup   CleanupConfig `yaml:"cleanup"`
 	Report    ReportConfig  `yaml:"report,omitempty"`
@@ -137,6 +138,12 @@ type ListConfig struct {
 // ParcelConfig: a parcel keeps its newest mail; the ones of its way before — ordered, sent,
 // announced, out for delivery — go to the trash on their own as the next comes, unless KeepAll.
 type ParcelConfig struct {
+	KeepAll bool `yaml:"keep_all,omitempty"`
+}
+
+// CodeConfig: the mails of verification and one-time codes go to the trash on their own once read
+// and an hour old, unless KeepAll.
+type CodeConfig struct {
 	KeepAll bool `yaml:"keep_all,omitempty"`
 }
 

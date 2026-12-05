@@ -850,9 +850,11 @@ type settingsOut struct {
 	Outside       bool `json:"outside"`
 	HasProxyToken bool `json:"hasProxyToken"`
 	// ParcelsTidy: a parcel keeps only its newest mail.
-	ParcelsTidy bool      `json:"parcelsTidy"`
-	Backup      backupOut `json:"backup"`
-	Digest      digestOut `json:"digest"`
+	ParcelsTidy bool `json:"parcelsTidy"`
+	// CodesTidy: codes' mails go once read and an hour old.
+	CodesTidy bool      `json:"codesTidy"`
+	Backup    backupOut `json:"backup"`
+	Digest    digestOut `json:"digest"`
 }
 
 // digestOut is the daily digest as the page gets and sends it.
@@ -915,7 +917,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.Budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.CleanupMonths(),
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
-		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll,
+		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll, CodesTidy: !cfg.Codes.KeepAll,
 		Digest: digestOut{On: cfg.Digest.On, Hour: cfg.Digest.AtHour(), MarkRead: !cfg.Digest.KeepUnread},
 		Backup: backupOut{On: cfg.Backup.On, Weekday: int(cfg.Backup.Day()), Hour: cfg.Backup.AtHour(), Attachments: !cfg.Backup.NoAttachments,
 			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
@@ -951,6 +953,7 @@ type settingsIn struct {
 	ProxyToken  string       `json:"proxyToken"` // empty: as it is
 	NoProxy     bool         `json:"noProxyToken"`
 	ParcelsTidy *bool        `json:"parcelsTidy"`
+	CodesTidy   *bool        `json:"codesTidy"`
 	Backup      *backupOut   `json:"backup"`
 	Digest      *digestOut   `json:"digest"`
 }
@@ -1056,6 +1059,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.ParcelsTidy != nil {
 			cfg.Parcels.KeepAll = !*in.ParcelsTidy
+		}
+		if in.CodesTidy != nil {
+			cfg.Codes.KeepAll = !*in.CodesTidy
 		}
 		if d := in.Digest; d != nil {
 			if d.Hour < 0 || d.Hour > 23 {

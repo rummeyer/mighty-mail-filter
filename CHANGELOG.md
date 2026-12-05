@@ -6,6 +6,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Verification and one-time codes go an hour after they are read**: to the trash at the next
+  run, known by the AI or by a code word with a code beside it; never a person's mail, a booking,
+  a voucher or a mail flagged or kept. A setting under *Automails* (on by default) switches it off.
+
 ### Changed
 
 - **The daily digest leads with who wrote to you**: each mail a person wrote, summed up by the AI

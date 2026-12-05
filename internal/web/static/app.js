@@ -1261,6 +1261,7 @@ function whyText(why) {
     coupons: T('abgelaufene Gutscheine', 'expired coupons'),
     automails: T('alte Automails', 'old automails'),
     parcels: T('Sendung — eine neuere Mail ist da', 'parcel — a newer mail is there'),
+    codes: T('Code — gelesen und eine Stunde alt', 'code — read and an hour old'),
     'ai-spam': T('von der KI als Spam erkannt', 'taken for spam by the AI'),
     phish: T('gefälschter Absender', 'faked sender'),
     delete: T('gelöscht', 'deleted'),
@@ -1537,6 +1538,7 @@ loaders.settings = async () => {
   $('report-user').value = rp.user;
   $('outside').checked = settings.outside;
   $('parcels-tidy').checked = settings.parcelsTidy;
+  $('codes-tidy').checked = settings.codesTidy;
   $('proxy-token').value = '';
   $('proxy-token').placeholder = settings.hasProxyToken ? T('gespeichert — zum Ändern eingeben', 'saved — type to change') : T('keins', 'none');
   $('report-password').value = '';
@@ -1826,6 +1828,7 @@ $('save-settings').addEventListener('click', async () => {
     autoSort: $('auto-sort').checked,
     outside: $('outside').checked,
     parcelsTidy: $('parcels-tidy').checked,
+    codesTidy: $('codes-tidy').checked,
     digest: { on: $('digest-on').checked, hour: Number($('digest-hour').value) || 0, markRead: $('digest-read').checked },
     backup: {
       on: $('backup-on').checked,

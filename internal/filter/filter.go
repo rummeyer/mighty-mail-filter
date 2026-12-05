@@ -370,6 +370,7 @@ func (f *Filter) Classify(ctx context.Context, cfg *config.Config) error {
 				mm.Coupon, mm.CouponWhat, mm.CouponExpires = v.Coupon, v.CouponWhat, v.CouponExpires
 				mm.Shipment, mm.ShipmentRef, mm.ShipmentWhat, mm.ShipChecked = v.Shipment, strings.TrimSpace(v.ShipmentRef), v.ShipmentWhat, true
 				mm.Keep, mm.KeepChecked = strings.TrimSpace(v.Keep), true
+				mm.Code = v.Code
 				switch v := learned.Verdict(*mm); v {
 				case "spam":
 					mm.Spam, mm.SpamWhy = true, "sender marked as spam"
@@ -516,6 +517,15 @@ func (f *Filter) autoActions(cfg *config.Config) error {
 			errs = append(errs, err)
 		} else if n > 0 {
 			f.Log.Printf("%d parcel mail(s) moved to the trash, a newer one of each kept", n)
+		}
+	}
+	if !cfg.Codes.KeepAll {
+		// Verification and one-time codes: worthless once used — read, and an hour old.
+		codes := f.Store.All(func(m *store.Mail) bool { return CodeGone(cfg, *m, time.Now()) })
+		if n, err := f.moveTo(cfg, codes, false, store.WhyCodes); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.Log.Printf("%d code mail(s) moved to the trash, read and an hour old", n)
 		}
 	}
 	if cfg.Bulk.DeleteOld {
