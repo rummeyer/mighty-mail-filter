@@ -6,46 +6,39 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- **Reviews have no switch of their own**: the weekly review and the daily digest go to the
-  mailboxes ticked for them, once the sender is set. *Send now* is gone; *Preview* shows the
-  mailbox of the one logged in.
+## [1.9.0] - 2026-12-05
 
 ### Added
 
+- **Daily digest**: each morning one mail per mailbox ticked for it. It leads with **who wrote
+  to you**: each mail a person wrote, summed up by the AI with what the writer expects of you.
+  Then further mails that are no automail (invoices, bookings), then the automails by kind and
+  the coupons running out within three days. Only the automails are marked read, unless unticked.
+- **Unsubscribe link** in the weekly review and the daily digest, with `List-Unsubscribe` headers
+  for a mail program's own button: per mailbox and per mail, signed, no login needed. The link
+  asks first; a mail program's one click opts out at once.
+- **Weekly backup**, off by default: every mailbox at the day and hour set, with attachments
+  unless unticked. It goes on the machine in place of the one before, or into a folder (a NAS
+  mounted), named by mailbox and day, the newest of each kept (3 by default) and offered to
+  restore from.
 - **Verification and one-time codes go an hour after they are read**: to the trash at the next
-  run, known by the AI or by a code word with a code beside it; never a person's mail, a booking,
-  a voucher or a mail flagged or kept. A setting under *Automails* (on by default) switches it off.
+  run, known by the AI or by a code word with a code beside it. Never a person's mail, a booking,
+  a voucher, or a mail flagged or kept.
+- **Read reviews go**: of each mailbox's weekly reviews and daily digests only the newest stays;
+  the older go to the trash once read. Never one unread or flagged.
 
 ### Changed
 
-- **The daily digest leads with who wrote to you**: each mail a person wrote, summed up by the AI
-  with what the writer expects of you; then further mails that are no automail (invoices,
-  bookings); then the automails as before. Only the automails are marked read; *Preview*
-  marks nothing.
+- **Settings in parts**: one part at a time, picked on the left (*Mailboxes*, *Clean up*,
+  *Reviews*, *Backup*, *AI*, *Access*), on a phone in a row above. *Clean up* gathers everything
+  the filter does on its own. *Save* stays beneath every part.
+- **Reviews go by the mailboxes' ticks**: *Send weekly review* and *Send daily digest* on each
+  mailbox, once the sender is set. No switches of their own, no *Send now*; *Preview* shows the
+  mailbox of the one logged in.
 
 ### Fixed
 
 - A mailbox opted out of the weekly review no longer loses the daily digest too.
-
-### Added
-
-- **Unsubscribe link** in the weekly review and the daily digest, with `List-Unsubscribe` headers
-  for a mail program's own button: per mailbox and per mail, signed, no login needed; the link
-  asks first, a mail program's one click opts out at once. Each mailbox now has its own
-  *Send daily digest* tick beside *Send weekly review*.
-
-### Added
-
-- **Daily digest** under *Settings › Weekly review*, off by default: each morning one mail per
-  mailbox getting the review with the automails since the one before — newsletters, advertising,
-  orders, notifications, parcels by their newest mail, coupons — and the coupons running out
-  within three days; the mails listed marked read unless unticked. *Preview*.
-- **Weekly backup** under *Settings › Backup*, off by default: every mailbox at the day and hour
-  set, with attachments unless unticked — on the machine in place of the one before, or into a
-  folder (a NAS mounted), named by mailbox and day, the newest of each kept (3 by default) and
-  offered to restore from.
 
 ## [1.8.0] - 2026-12-02
 
