@@ -6,6 +6,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Reviews have no switch of their own**: the weekly review and the daily digest go to the
+  mailboxes ticked for them, once the sender is set. *Send now* is gone; *Preview* shows the
+  mailbox of the one logged in.
+
 ### Added
 
 - **Verification and one-time codes go an hour after they are read**: to the trash at the next
@@ -16,8 +22,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The daily digest leads with who wrote to you**: each mail a person wrote, summed up by the AI
   with what the writer expects of you; then further mails that are no automail (invoices,
-  bookings); then the automails as before. Only the automails are marked read — by *Send now*
-  too when the tick is on, as by the morning's mail; *Preview* marks nothing.
+  bookings); then the automails as before. Only the automails are marked read; *Preview*
+  marks nothing.
 
 ### Fixed
 
@@ -35,7 +41,7 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 - **Daily digest** under *Settings › Weekly review*, off by default: each morning one mail per
   mailbox getting the review with the automails since the one before — newsletters, advertising,
   orders, notifications, parcels by their newest mail, coupons — and the coupons running out
-  within three days; the mails listed marked read unless unticked. *Preview* and *Send now*.
+  within three days; the mails listed marked read unless unticked. *Preview*.
 - **Weekly backup** under *Settings › Backup*, off by default: every mailbox at the day and hour
   set, with attachments unless unticked — on the machine in place of the one before, or into a
   folder (a NAS mounted), named by mailbox and day, the newest of each kept (3 by default) and

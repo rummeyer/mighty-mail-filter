@@ -138,9 +138,7 @@ func (s *server) Routes() http.Handler {
 	api("GET /api/history", s.historyList)
 	api("POST /api/history/undo", s.undo)
 	admin("GET /api/report/preview", s.reportPreview)
-	admin("POST /api/report/test", s.reportTest)
 	admin("GET /api/digest/preview", s.digestPreview)
-	admin("POST /api/digest/test", s.digestTest)
 	admin("POST /api/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.filter.SortNow()
 		reply(w, map[string]bool{"ok": true})
@@ -923,7 +921,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
 	}
 	for _, a := range cfg.Accounts {
-		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed()), Digest: new(a.Digested())})
+		out.Accounts = append(out.Accounts, accountOut{Name: a.Name, Was: a.Name, Host: a.Host, Port: a.IMAPPort(), User: a.User, HasPassword: a.Password != "", Folders: a.FolderList(), Trash: a.Trash, Junk: a.Junk, Review: new(a.Reviewed() && cfg.Report.Enabled), Digest: new(a.Digested() && cfg.Digest.On)})
 	}
 	reply(w, out)
 }
@@ -1067,11 +1065,8 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			if d.Hour < 0 || d.Hour > 23 {
 				return errors.New(say(r, "Überblick: die Uhrzeit stimmt nicht", "Digest: the hour is wrong"))
 			}
-			if d.On && (cfg.Report.Host == "" || cfg.Report.From == "" || cfg.Report.Password == "") {
-				return errors.New(say(r, "Überblick: erst den Absender des Wochenrückblicks einrichten", "Digest: set up the weekly review's sender first"))
-			}
 			hour := d.Hour
-			cfg.Digest = config.DigestConfig{On: d.On, Hour: &hour, KeepUnread: !d.MarkRead}
+			cfg.Digest = config.DigestConfig{Hour: &hour, KeepUnread: !d.MarkRead}
 		}
 		if b := in.Backup; b != nil {
 			if b.Weekday < 0 || b.Weekday > 6 || b.Hour < 0 || b.Hour > 23 || b.Keep < 1 || b.Keep > 52 {
@@ -1107,9 +1102,6 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			if rp.Weekday < 0 || rp.Weekday > 6 || rp.Hour < 0 || rp.Hour > 23 || rp.Port < 0 || rp.Port > 65535 {
 				return errors.New(say(r, "Wochenrückblick: Tag, Uhrzeit oder Port stimmt nicht", "Weekly review: day, hour or port is wrong"))
 			}
-			if rp.Enabled && (from == "" || strings.TrimSpace(rp.Host) == "" || (rp.Password == "" && cfg.Report.Password == "")) {
-				return errors.New(say(r, "Wochenrückblick: Absender, SMTP-Server und Passwort fehlen", "Weekly review: sender, SMTP server and password are missing"))
-			}
 			if rp.Link != "" && !strings.HasPrefix(rp.Link, "http://") && !strings.HasPrefix(rp.Link, "https://") {
 				return errors.New(say(r, "Wochenrückblick: die Adresse der Seite beginnt mit http:// oder https://", "Weekly review: the page's address begins with http:// or https://"))
 			}
@@ -1122,7 +1114,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			if port == 465 {
 				port = 0
 			}
-			cfg.Report = config.ReportConfig{Enabled: rp.Enabled, From: from, Host: strings.TrimSpace(rp.Host), Port: port, User: strings.TrimSpace(rp.User),
+			cfg.Report = config.ReportConfig{From: from, Host: strings.TrimSpace(rp.Host), Port: port, User: strings.TrimSpace(rp.User),
 				Password: password, Weekday: &day, Hour: &hour, Link: strings.TrimSpace(rp.Link)}
 		}
 		cfg.Anthropic.Model = strings.TrimSpace(in.Model)
@@ -1181,6 +1173,11 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		// The weekly review and the daily digest go as the mailboxes are ticked for them — once the
+		// sender is set up; there is no switch of their own on the page any more.
+		sender := cfg.Report.From != "" && cfg.Report.Host != "" && cfg.Report.Password != ""
+		cfg.Report.Enabled = sender && len(filter.Reviewable(cfg)) > 0
+		cfg.Digest.On = sender && len(filter.Digested(cfg)) > 0
 		if err := cfg.CheckUsers(); err != nil {
 			return errors.New(say(r, usersErrorDE(err), err.Error()))
 		}

@@ -196,7 +196,7 @@
         </div>
 
         <h2><span lang="de">Rückblicke</span><span lang="en">Reviews</span></h2>
-        <p class="muted"><span lang="de">Zwei Mails an die Postfächer: der Wochenrückblick einmal die Woche, der tägliche Überblick jeden Morgen. Beide kommen von einer eigenen Adresse über deren SMTP-Server; welches Postfach welche bekommt, steht bei den Postfächern.</span><span lang="en">Two mails to the mailboxes: the weekly review once a week, the daily digest each morning. Both come from an address of their own, by its SMTP server; which mailbox gets which is set with the mailboxes.</span></p>
+        <p class="muted"><span lang="de">Zwei Mails an die Postfächer: der Wochenrückblick einmal die Woche, der tägliche Überblick jeden Morgen. Beide kommen von einer eigenen Adresse über deren SMTP-Server; welches Postfach welche bekommt, wird oben beim Postfach angehakt.</span><span lang="en">Two mails to the mailboxes: the weekly review once a week, the daily digest each morning. Both come from an address of their own, by its SMTP server; which mailbox gets which is ticked with the mailbox above.</span></p>
 
         <h3><span lang="de">Versand</span><span lang="en">Sending</span></h3>
         <div class="grid">
@@ -211,29 +211,23 @@
         <h3><span lang="de">Wochenrückblick</span><span lang="en">Weekly review</span></h3>
         <p class="muted"><span lang="de">Einmal die Woche je Postfach seine Woche: was kam, was in den Spam-Ordner und den Papierkorb ging, gefälschte Absender, die lautesten Absender.</span><span lang="en">Once a week each mailbox its week: what came, what went to the junk folder and the trash, faked senders, the loudest senders.</span></p>
         <div class="grid">
-          <label class="check wide"><input type="checkbox" id="report-on"><span lang="de">Wochenrückblick schicken</span><span lang="en">Send the weekly review</span></label>
           <label><span lang="de">Wochentag</span><span lang="en">Day</span><select id="report-day"></select></label>
           <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="report-hour" min="0" max="23"></label>
         </div>
         <p class="note" id="report-note"></p>
         <div class="actions">
-          <select id="report-account" aria-label="Postfach" data-en-aria-label="Mailbox" data-view></select>
-          <button type="button" id="report-preview"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
-          <button type="button" id="report-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
+          <button type="button" id="report-preview"><span lang="de">Vorschau deines Postfachs</span><span lang="en">Preview of your mailbox</span></button>
         </div>
 
         <h3><span lang="de">Täglicher Überblick</span><span lang="en">Daily digest</span></h3>
         <p class="muted"><span lang="de">Jeden Morgen je Postfach: wer dir geschrieben hat, von der KI zusammengefasst – darunter Rechnungen, Buchungen und Automails.</span><span lang="en">Each morning each mailbox: who wrote to you, summed up by the AI – beneath, invoices, bookings and automails.</span></p>
         <div class="grid">
-          <label class="check wide"><input type="checkbox" id="digest-on"><span lang="de">Täglichen Überblick schicken</span><span lang="en">Send the daily digest</span></label>
           <label><span lang="de">Uhrzeit</span><span lang="en">Hour</span><input type="number" id="digest-hour" min="0" max="23"></label>
           <label class="check"><input type="checkbox" id="digest-read"><span lang="de">Die Automails darin als gelesen markieren</span><span lang="en">Mark the automails in it read</span></label>
         </div>
         <p class="note" id="digest-note"></p>
         <div class="actions">
-          <select id="digest-account" aria-label="Postfach" data-en-aria-label="Mailbox" data-view></select>
-          <button type="button" id="digest-preview"><span lang="de">Vorschau (letzte 24 Stunden)</span><span lang="en">Preview (last 24 hours)</span></button>
-          <button type="button" id="digest-test"><span lang="de">Jetzt senden</span><span lang="en">Send now</span></button>
+          <button type="button" id="digest-preview"><span lang="de">Vorschau deines Postfachs (letzte 24 Stunden)</span><span lang="en">Preview of your mailbox (last 24 hours)</span></button>
         </div>
 
         <h2><span lang="de">Benutzer</span><span lang="en">Users</span></h2>

@@ -1530,7 +1530,6 @@ loaders.settings = async () => {
   $('cleanup').value = settings.cleanup;
   $('auto-sort').checked = settings.autoSort;
   const rp = settings.report;
-  $('report-on').checked = rp.enabled;
   $('report-from').value = rp.from;
   reviewAllowed();
   $('report-host').value = rp.host;
@@ -1545,7 +1544,6 @@ loaders.settings = async () => {
   $('report-password').placeholder = rp.hasPassword ? T('gespeichert', 'saved') : '';
   const days = T(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
   // The daily digest: off until switched on.
-  $('digest-on').checked = settings.digest.on;
   $('digest-hour').value = settings.digest.hour;
   $('digest-read').checked = settings.digest.markRead;
   // The weekly backup: off until switched on — a disk could fill up; into a folder, a NAS say.
@@ -1559,17 +1557,6 @@ loaders.settings = async () => {
   $('report-day').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => Object.assign(el('option', '', days[d]), { value: String(d), selected: d === rp.weekday })));
   $('report-hour').value = rp.hour;
   $('report-link').value = rp.link;
-  // Each mail's own pick of a mailbox for its preview — not the one above the tabs: of those that
-  // get it, an address as their user and ticked for it.
-  for (const [kind, key] of [['report', 'review'], ['digest', 'digest']]) {
-    const gets = settings.accounts.filter((a) => /^[^@\s]+@[^@\s]+$/.test(a.user) && a[key] !== false)
-      .sort((x, y) => x.name.localeCompare(y.name, LOCALE, { sensitivity: 'base' }));
-    const pick = $(`${kind}-account`);
-    const shown = pick.value;
-    pick.replaceChildren(...gets.map((a) => { const o = el('option', '', a.name); o.value = a.name; return o; }));
-    if (gets.some((a) => a.name === shown)) pick.value = shown;
-    pick.disabled = $(`${kind}-preview`).disabled = $(`${kind}-test`).disabled = gets.length === 0;
-  }
   reportNote();
   $('users').replaceChildren(...settings.users.map((u) => userRow(u)));
 };
@@ -1768,44 +1755,10 @@ function accountBar() {
 }
 
 $('settings').addEventListener('submit', (e) => e.preventDefault());
-// The review as it would go now, of the mailbox picked (or the first), in a tab of its own.
-$('report-preview').addEventListener('click', () => {
-  window.open(`/api/report/preview?account=${encodeURIComponent($('report-account').value)}`, '_blank', 'noopener');
-});
-// The daily digest of the last 24 hours, of the mailbox picked above, in a tab of its own —
-// nothing marked read by it; sent at once, its automails marked read as the tick says.
-$('digest-preview').addEventListener('click', () => {
-  window.open(`/api/digest/preview?account=${encodeURIComponent($('digest-account').value)}`, '_blank', 'noopener');
-});
-$('digest-test').addEventListener('click', async () => {
-  const b = $('digest-test');
-  if (!sure(b)) return;
-  b.disabled = true;
-  try {
-    const name = $('digest-account').value;
-    const res = await api('POST', '/api/digest/test', { account: name, markRead: $('digest-read').checked });
-    toast(res.sent ? T(`Überblick an ${name} geschickt`, `Digest sent to ${name}`) : T('Nichts gekommen in den letzten 24 Stunden', 'Nothing came in the last 24 hours'));
-  } catch (e) {
-    toast(e.message, true);
-  } finally {
-    b.disabled = false;
-  }
-});
-// Sent at once with the settings saved — not those typed but not saved yet.
-$('report-test').addEventListener('click', async () => {
-  const b = $('report-test');
-  if (!sure(b)) return;
-  b.disabled = true;
-  try {
-    const name = $('report-account').value;
-    await api('POST', '/api/report/test', { account: name });
-    toast(T(`Wochenrückblick an ${name} geschickt`, `Weekly review sent to ${name}`));
-  } catch (e) {
-    toast(e.message, true);
-  } finally {
-    b.disabled = false;
-  }
-});
+// The review as it would go now, and the digest of the last 24 hours — nothing marked read —
+// of the mailbox of the one logged in, each in a tab of its own.
+$('report-preview').addEventListener('click', () => window.open('/api/report/preview', '_blank', 'noopener'));
+$('digest-preview').addEventListener('click', () => window.open('/api/digest/preview', '_blank', 'noopener'));
 $('save-settings').addEventListener('click', async () => {
   if (!sure($('save-settings'))) return;
   const body = {
@@ -1829,7 +1782,7 @@ $('save-settings').addEventListener('click', async () => {
     outside: $('outside').checked,
     parcelsTidy: $('parcels-tidy').checked,
     codesTidy: $('codes-tidy').checked,
-    digest: { on: $('digest-on').checked, hour: Number($('digest-hour').value) || 0, markRead: $('digest-read').checked },
+    digest: { hour: Number($('digest-hour').value) || 0, markRead: $('digest-read').checked },
     backup: {
       on: $('backup-on').checked,
       weekday: Number($('backup-day').value),
@@ -1840,7 +1793,6 @@ $('save-settings').addEventListener('click', async () => {
     },
     proxyToken: $('proxy-token').value.trim(),
     report: {
-      enabled: $('report-on').checked,
       from: $('report-from').value.trim(),
       host: $('report-host').value.trim(),
       port: Number($('report-port').value) || 465,
