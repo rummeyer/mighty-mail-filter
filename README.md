@@ -144,7 +144,7 @@ One part at a time, picked on the left — on a phone in a row above that scroll
 **Reviews**, in three parts. *Sending*: the address both mails come from and its SMTP server, and the page's address — the footer's link, a button, and the unsubscribe link. *Weekly review*: the day and hour. *Daily digest*: the hour, and whether its automails are marked read — what it holds is told further down, under *The daily digest*. Neither has a switch of its own: a mailbox gets them as it is ticked under *Mailboxes* (*Send weekly review*, *Send daily digest*), once the sender is set up. Each says the addresses it goes to on its own, and has a *Preview* of the mailbox of the one logged in — the one whose address they log in with.
 
 <p align="center">
-  <img src="docs/set-review.png" alt="Settings, Reviews, picked on the left, with made-up data: Sending — the sender address, SMTP server, port, user, password, the page's address; Weekly review — Monday at 8, the addresses it goes to, Preview; Daily digest — at 7, its automails marked read, the addresses it goes to, Preview (last 24 hours)" width="620">
+  <img src="docs/set-review.png" alt="Settings, Reviews, picked on the left, with made-up data: Sending — the sender address, SMTP server, port, user, password, the page's address; Weekly review — Monday at 8, the addresses it goes to, Preview; Daily digest — at 7, its automails marked read, the addresses it goes to, Preview" width="620">
 </p>
 
 **Access**: the users — name, password, admin or not, the mailbox of one who is not, and *Set up 2FA*: a QR code for the user's authenticator app, confirmed with its first code.
