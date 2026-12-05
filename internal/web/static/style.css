@@ -452,3 +452,21 @@ ul.users li .totp-setup[hidden] { display: none; }
 .login-back { justify-self: start; }
 /* The export beside its button: how far, or the ZIP to download and its × to remove it. */
 .export-note { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Settings: a part at a time, picked on the left; on a phone, in a row above that scrolls sideways. */
+#settings { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.set-nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding-top: 22px; }
+.set-nav button { all: unset; box-sizing: border-box; font-family: var(--mono); cursor: pointer; padding: 8px 12px; border-left: 2px solid transparent; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.set-nav button:hover { color: var(--ink); }
+.set-nav button.on { color: var(--headline); font-weight: 700; border-left-color: var(--headline); background: var(--cell); }
+.set-nav button:focus-visible { outline: 2px solid var(--headline); outline-offset: 2px; }
+.set-pages { min-width: 0; }
+.set-page > h2:first-child { margin-top: 22px; }
+.set-page h3 { margin-top: 26px; }
+@media (max-width: 720px) {
+  #settings { grid-template-columns: minmax(0, 1fr); }
+  .set-nav { position: sticky; top: 0; z-index: 2; flex-direction: row; overflow-x: auto; gap: 0; padding: 6px 0 0; background: var(--panel); border-bottom: 2px dotted var(--rule); scrollbar-width: none; }
+  .set-nav::-webkit-scrollbar { display: none; }
+  .set-nav button { flex: none; padding: 10px 12px; border-left: 0; border-bottom: 2px solid transparent; }
+  .set-nav button.on { border-bottom-color: var(--headline); }
+}

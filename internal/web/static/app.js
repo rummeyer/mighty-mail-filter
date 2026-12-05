@@ -261,7 +261,27 @@ function foldGroups(container, { open = false } = {}) {
   }
 }
 foldGroups($('tab-bulk'));
-foldGroups($('settings'), { open: true }); // settings: open at first
+
+// The settings: one part at a time, picked on the left (on a phone, in a row above) — the one
+// last looked at kept in this browser. The save bar stays beneath every part.
+const SETPAGE_KEY = 'mmf-settings-page';
+function showSetPage(name) {
+  const pages = [...document.querySelectorAll('#settings .set-page')];
+  if (!pages.some((p) => p.dataset.page === name)) name = pages[0].dataset.page;
+  for (const p of pages) p.hidden = p.dataset.page !== name;
+  for (const b of document.querySelectorAll('#set-nav button')) b.classList.toggle('on', b.dataset.page === name);
+  try { localStorage.setItem(SETPAGE_KEY, name); } catch { /* not kept then */ }
+}
+$('set-nav').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-page]');
+  if (!b) return;
+  showSetPage(b.dataset.page);
+  if (innerWidth <= 720) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+  else $('settings').scrollIntoView({ block: 'start' });
+});
+let setPage = '';
+try { setPage = localStorage.getItem(SETPAGE_KEY) || ''; } catch { /* the first then */ }
+showSetPage(setPage);
 foldGroups($('tab-spam'), { open: true }); // spam and not spam: open at first
 foldGroups($('tab-learned'), { open: true }); // short lists: open at first
 foldGroups($('tab-cleanup'));
