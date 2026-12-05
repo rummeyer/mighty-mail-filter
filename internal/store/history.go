@@ -28,6 +28,7 @@ const (
 	WhyAutomails  = "automails"   // old automails
 	WhyParcels    = "parcels"     // a parcel's mails before its newest
 	WhyCodes      = "codes"       // verification and one-time codes, read and an hour old
+	WhyReviews    = "reviews"     // the filter's own reviews and digests, read, a newer one there
 	WhyAISpam     = "ai-spam"     // what the AI took for spam
 	WhyPhish      = "phish"       // a faked sender, found before the AI looked
 )

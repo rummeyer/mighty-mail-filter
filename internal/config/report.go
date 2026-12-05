@@ -22,6 +22,9 @@ type ReportConfig struct {
 	Weekday  *int   `yaml:"weekday,omitempty"` // 0 Sunday … 6 Saturday; Monday by default
 	Hour     *int   `yaml:"hour,omitempty"`    // 0–23; 8 by default
 	Link     string `yaml:"link,omitempty"`    // the page's address, for the button in the mail
+	// KeepAll: the older reviews and digests stay; else each mailbox keeps the newest of each,
+	// the older go to the trash once read.
+	KeepAll bool `yaml:"keep_all,omitempty"`
 }
 
 func (r ReportConfig) SMTPPort() int {

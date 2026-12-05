@@ -528,6 +528,15 @@ func (f *Filter) autoActions(cfg *config.Config) error {
 			f.Log.Printf("%d code mail(s) moved to the trash, read and an hour old", n)
 		}
 	}
+	if !cfg.Report.KeepAll {
+		// The filter's own reviews and digests: each mailbox keeps the newest, the older go once read.
+		reviews := ReviewsGone(cfg, f.Store.All(func(m *store.Mail) bool { return true }))
+		if n, err := f.moveTo(cfg, reviews, false, store.WhyReviews); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			f.Log.Printf("%d older review mail(s) moved to the trash, read, the newest kept", n)
+		}
+	}
 	if cfg.Bulk.DeleteOld {
 		// Old automails: to the trash, the lists not left — subscribed is wanted.
 		cutoff := today.AddDate(0, -cfg.CleanupMonths(), 0)

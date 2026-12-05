@@ -850,9 +850,11 @@ type settingsOut struct {
 	// ParcelsTidy: a parcel keeps only its newest mail.
 	ParcelsTidy bool `json:"parcelsTidy"`
 	// CodesTidy: codes' mails go once read and an hour old.
-	CodesTidy bool      `json:"codesTidy"`
-	Backup    backupOut `json:"backup"`
-	Digest    digestOut `json:"digest"`
+	CodesTidy bool `json:"codesTidy"`
+	// ReviewsTidy: of the reviews and digests only the newest stays, the older go once read.
+	ReviewsTidy bool      `json:"reviewsTidy"`
+	Backup      backupOut `json:"backup"`
+	Digest      digestOut `json:"digest"`
 }
 
 // digestOut is the daily digest as the page gets and sends it.
@@ -915,7 +917,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 		Unsubscribe: !cfg.Lists.StaySubscribed, Budget: cfg.Budget(), AutoSort: cfg.Anthropic.AutoSort, Cleanup: cfg.CleanupMonths(),
 		Report: reportOut{Enabled: cfg.Report.Enabled, From: cfg.Report.From, Host: cfg.Report.Host, Port: cfg.Report.SMTPPort(), User: cfg.Report.User,
 			HasPassword: cfg.Report.Password != "", Weekday: int(cfg.Report.Day()), Hour: cfg.Report.AtHour(), Link: cfg.Report.Link},
-		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll, CodesTidy: !cfg.Codes.KeepAll,
+		Outside: cfg.Web.Outside, HasProxyToken: cfg.Web.ProxyToken != "", ParcelsTidy: !cfg.Parcels.KeepAll, CodesTidy: !cfg.Codes.KeepAll, ReviewsTidy: !cfg.Report.KeepAll,
 		Digest: digestOut{On: cfg.Digest.On, Hour: cfg.Digest.AtHour(), MarkRead: !cfg.Digest.KeepUnread},
 		Backup: backupOut{On: cfg.Backup.On, Weekday: int(cfg.Backup.Day()), Hour: cfg.Backup.AtHour(), Attachments: !cfg.Backup.NoAttachments,
 			Dir: cfg.Backup.Dir, Keep: cfg.Backup.KeepCopies()},
@@ -952,6 +954,7 @@ type settingsIn struct {
 	NoProxy     bool         `json:"noProxyToken"`
 	ParcelsTidy *bool        `json:"parcelsTidy"`
 	CodesTidy   *bool        `json:"codesTidy"`
+	ReviewsTidy *bool        `json:"reviewsTidy"`
 	Backup      *backupOut   `json:"backup"`
 	Digest      *digestOut   `json:"digest"`
 }
@@ -1061,6 +1064,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if in.CodesTidy != nil {
 			cfg.Codes.KeepAll = !*in.CodesTidy
 		}
+		if in.ReviewsTidy != nil {
+			cfg.Report.KeepAll = !*in.ReviewsTidy
+		}
 		if d := in.Digest; d != nil {
 			if d.Hour < 0 || d.Hour > 23 {
 				return errors.New(say(r, "Überblick: die Uhrzeit stimmt nicht", "Digest: the hour is wrong"))
@@ -1115,7 +1121,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 				port = 0
 			}
 			cfg.Report = config.ReportConfig{From: from, Host: strings.TrimSpace(rp.Host), Port: port, User: strings.TrimSpace(rp.User),
-				Password: password, Weekday: &day, Hour: &hour, Link: strings.TrimSpace(rp.Link)}
+				Password: password, Weekday: &day, Hour: &hour, Link: strings.TrimSpace(rp.Link), KeepAll: cfg.Report.KeepAll}
 		}
 		cfg.Anthropic.Model = strings.TrimSpace(in.Model)
 		if cfg.Anthropic.Model == config.Providers[cfg.Provider()].Model {

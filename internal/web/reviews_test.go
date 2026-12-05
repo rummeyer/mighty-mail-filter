@@ -51,8 +51,15 @@ func TestReviewsByTicks(t *testing.T) {
 	if !cfg.Report.Enabled || cfg.Digest.On || !cfg.Accounts[0].Reviewed() || cfg.Accounts[1].Reviewed() || cfg.Accounts[0].Digested() {
 		t.Errorf("review only: %+v %+v", cfg.Report.Enabled, cfg.Digest.On)
 	}
+	// Keeping all reviews survives the sender's fields being saved anew.
+	if w := do(h, "PUT", "/api/settings", `{"reviewsTidy":false}`, home); w.Code != 200 {
+		t.Fatalf("tidy: %d %s", w.Code, w.Body)
+	}
 	save(false, true)
 	cfg, _ = s.cfg.Read()
+	if !cfg.Report.KeepAll {
+		t.Error("keep all lost on save")
+	}
 	if cfg.Report.Enabled || !cfg.Digest.On {
 		t.Errorf("digest only: %v %v", cfg.Report.Enabled, cfg.Digest.On)
 	}
