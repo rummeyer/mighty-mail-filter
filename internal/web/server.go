@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -950,6 +951,7 @@ type settingsIn struct {
 	Cleanup     *int         `json:"cleanup"`
 	Report      *reportOut   `json:"report"`
 	Outside     *bool        `json:"outside"`
+	Listen      *string      `json:"listen"`     // nil: as it is
 	ProxyToken  string       `json:"proxyToken"` // empty: as it is
 	NoProxy     bool         `json:"noProxyToken"`
 	ParcelsTidy *bool        `json:"parcelsTidy"`
@@ -1057,6 +1059,13 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Outside != nil {
 			cfg.Web.Outside = *in.Outside
+		}
+		if in.Listen != nil {
+			listen, err := listenAddress(*in.Listen)
+			if err != nil {
+				return errors.New(say(r, "Adresse: "+err.Error(), "address: "+err.Error()))
+			}
+			cfg.Web.Listen = listen
 		}
 		if in.ParcelsTidy != nil {
 			cfg.Parcels.KeepAll = !*in.ParcelsTidy
@@ -1594,4 +1603,24 @@ func (s *server) keptBackups(w http.ResponseWriter, r *http.Request) {
 		kept = []filter.Kept{}
 	}
 	reply(w, map[string]any{"kept": kept, "dir": cfg.Backup.Folder()})
+}
+
+// listenAddress is the address the page is to answer on, as typed: host and port, or the port
+// alone — ":8596" on every address, "localhost:8596" on this machine only. Empty: the default.
+func listenAddress(in string) (string, error) {
+	in = strings.TrimSpace(in)
+	if in == "" {
+		return ":8596", nil
+	}
+	if !strings.Contains(in, ":") {
+		in = ":" + in
+	}
+	_, port, err := net.SplitHostPort(in)
+	if err != nil {
+		return "", fmt.Errorf("Host:Port, etwa :8596 oder localhost:8596")
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("der Port liegt zwischen 1 und 65535")
+	}
+	return in, nil
 }

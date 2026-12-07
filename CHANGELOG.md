@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings › Access as in feed-my-accounting**: beneath the users, *Web interface* with the
+  *Address* the page answers on — now to be changed on the page, a restart needed —, *Home
+  network only* (ticked by default, unticked what *Reachable from outside too* was) and the
+  *Proxy token*; the note short, what 2FA from outside means in the README only.
+
 ## [1.9.0] - 2026-12-05
 
 ### Added

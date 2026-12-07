@@ -147,7 +147,7 @@ One part at a time, picked on the left — on a phone in a row above that scroll
   <img src="docs/set-review.png" alt="Settings, Reviews, picked on the left, with made-up data: Sending — the sender address, SMTP server, port, user, password, the page's address; Weekly review — Monday at 8, the addresses it goes to, Preview; Daily digest — at 7, its automails marked read, the addresses it goes to, Preview" width="620">
 </p>
 
-**Access**: the users — name, password, admin or not, the mailbox of one who is not, and *Set up 2FA*: a QR code for the user's authenticator app, confirmed with its first code.
+**Access**: the users — name, password, admin or not, the mailbox of one who is not, and *Set up 2FA*: a QR code for the user's authenticator app, confirmed with its first code. Beneath, the *Web interface*, laid out as in feed-my-accounting: the *Address* the page answers on (`:8596` by default, `localhost:8596` for this machine only; a change needs a restart), *Home network only*, and the *Proxy token* — what they mean is told below.
 
 <p align="center">
   <img src="docs/users.png" alt="Settings, Users, made-up: Erika Muster, an admin, with Remove 2FA; J. Doe, not an admin, held to the mailbox Arbeit, with Set up 2FA pressed — the QR code beneath, the key to type instead, and the field for the app's first code, with Confirm and Cancel" width="620">
@@ -183,7 +183,7 @@ journalctl -u mighty-mail-filter -f
 
 The page holds the keys to your mailboxes, so it answers **the home network only** by default: loopback, private (`10.…`, `192.168.…`) and link-local addresses — not Docker's `172.16–31.…`, where a container open to the internet would let all of it in. Anything else gets *403*, the login page included, even with the port open to the internet by mistake. Open it from another device by the machine's address, `http://192.168.1.20:8596` — `localhost` is the device you are on.
 
-**From outside**, behind a reverse proxy with HTTPS, once *Settings › Access › Reachable from outside too* is ticked: then **only users with two-factor authentication** log in from there — set it up at home first — and without users nobody gets in from outside at all; a login begun at home without 2FA does not count there either. The login page lists no users, at home neither: the email is typed, the one typed last filled in. Many logins failing from outside, from any addresses — twenty within 15 minutes, as a botnet tries — make all logins from outside wait 15 minutes; at home they go on. The client's address is taken from `X-Forwarded-For` — the entry the proxy added, last — when the proxy is in the home network; Caddy sets the header by itself:
+**From outside**, behind a reverse proxy with HTTPS, once *Settings › Access › Home network only* is unticked: then **only users with two-factor authentication** log in from there — set it up at home first — and without users nobody gets in from outside at all; a login begun at home without 2FA does not count there either. The login page lists no users, at home neither: the email is typed, the one typed last filled in. Many logins failing from outside, from any addresses — twenty within 15 minutes, as a botnet tries — make all logins from outside wait 15 minutes; at home they go on. The client's address is taken from `X-Forwarded-For` — the entry the proxy added, last — when the proxy is in the home network; Caddy sets the header by itself:
 
 ```
 mail.example.com {

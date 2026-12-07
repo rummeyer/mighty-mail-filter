@@ -1556,7 +1556,9 @@ loaders.settings = async () => {
   $('report-host').value = rp.host;
   $('report-port').value = rp.port;
   $('report-user').value = rp.user;
-  $('outside').checked = settings.outside;
+  $('home-only').checked = !settings.outside;
+  $('listen').value = settings.listen === ':8596' ? '' : settings.listen;
+  $('listen').placeholder = T('Standard: :8596, auch im Netz', 'default: :8596, on the network too');
   $('parcels-tidy').checked = settings.parcelsTidy;
   $('codes-tidy').checked = settings.codesTidy;
   $('reviews-tidy').checked = settings.reviewsTidy;
@@ -1801,7 +1803,8 @@ $('save-settings').addEventListener('click', async () => {
     budget: Number($('budget').value) || 0,
     cleanup: Number($('cleanup').value) || 0,
     autoSort: $('auto-sort').checked,
-    outside: $('outside').checked,
+    outside: !$('home-only').checked,
+    listen: $('listen').value.trim(),
     parcelsTidy: $('parcels-tidy').checked,
     codesTidy: $('codes-tidy').checked,
     reviewsTidy: $('reviews-tidy').checked,
