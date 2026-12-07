@@ -165,6 +165,8 @@ func TestKeepWordsAnywhere(t *testing.T) {
 		{Category: "order", Subject: "Ihr Aufenthalt", Snippet: "Ihre BUCHUNG ist bestätigt"},
 		{Category: "order", Subject: "Your LICENSE"},
 		{Category: "newsletter", Subject: "Bitmap Books", Snippet: "Your digital content is ready"},
+		{Category: "notification", Subject: "Termin bestätigt: Studio Muster - Montag, 14. Dezember"},
+		{Category: "notification", Subject: "Your appointment is confirmed"},
 	} {
 		if c.IsBulk(&m) {
 			t.Errorf("kept not: %q / %q", m.Subject, m.Snippet)

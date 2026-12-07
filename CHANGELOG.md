@@ -8,6 +8,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Appointments kept**: *Termin* and *Appointment* among the default keep-words — confirmations
+  and reminders, with the link to move or cancel, never cleared away with the automails.
 - **Settings › Access as in feed-my-accounting**: beneath the users, *Web interface* with the
   *Address* the page answers on — now to be changed on the page, a restart needed —, *Home
   network only* (ticked by default, unticked what *Reachable from outside too* was) and the

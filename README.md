@@ -339,7 +339,7 @@ bulk:
   keep: [Rechnung, Invoice, Receipt, Quittung, Beleg, Kaufbestätigung, Abrechnung,
          Kontoauszug, Gutschrift, Erstattung, Refund, Steuer, Vertrag, Contract, Police,
          Dokument, Document, Kündigung, Zertifikat, Certificate, Garantie, Warranty,
-         Buchung, Booking, Reservierung, Reservation, Reiseunterlagen, Ticket, Flight,
+         Buchung, Booking, Reservierung, Reservation, Reiseunterlagen, Ticket, Flight, Termin, Appointment,
          Boarding, Mahnung, Zahlungserinnerung, Zugangsdaten, Lizenz, License,
          Digital content]   # in the subject or the text's beginning, any case
 

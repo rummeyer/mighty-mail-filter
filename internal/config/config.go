@@ -174,8 +174,10 @@ var KeepWords = []string{
 	"Rechnung", "Invoice", "Receipt", "Quittung", "Beleg", "Kaufbestätigung", "Abrechnung", "Kontoauszug",
 	"Gutschrift", "Erstattung", "Refund", "Steuer", "Vertrag", "Contract", "Police", "Dokument", "Document",
 	"Kündigung", "Zertifikat", "Certificate", "Garantie", "Warranty",
-	// bookings and trips — confirmations needed months later, on the day
+	// bookings and trips — confirmations needed months later, on the day; appointments too, their
+	// mails holding the link to move or cancel them
 	"Buchung", "Booking", "Reservierung", "Reservation", "Reiseunterlagen", "Ticket", "Flight", "Boarding",
+	"Termin", "Appointment",
 	// reminders to pay, access, licences bought
 	"Mahnung", "Zahlungserinnerung", "Zugangsdaten", "Lizenz", "License", "Digital content",
 }
