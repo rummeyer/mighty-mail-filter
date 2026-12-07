@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Short keep-words as words of their own**: *key* kept every mail with "keys" or "monkey" in
+  its text — expired coupons with a "[keys banner image]" stayed on the list and were never
+  cleared away. A keep-word of three letters or fewer now counts only as a whole word; longer
+  ones inside joined words as before (*Rechnung* in *Handyrechnung*).
+
 ### Changed
 
 - **Appointments kept**: *Termin* and *Appointment* among the default keep-words — confirmations

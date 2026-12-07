@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"mighty-mail-filter/internal/store"
 
@@ -212,11 +214,37 @@ func (c *Config) Keeps(m *store.Mail) bool {
 	}
 	text := strings.ToLower(m.Subject + "\n" + m.Snippet)
 	for _, w := range c.KeepWords() {
-		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && strings.Contains(text, w) {
+		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && hasKeepWord(text, w) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasKeepWord says whether text has the keep-word w: a word of three letters or fewer only as a
+// word of its own — "key" not in "keys banner image", "monkey" —, a longer one inside words too,
+// as German joins them: "Rechnung" in "Handyrechnung".
+func hasKeepWord(text, w string) bool {
+	if utf8.RuneCountInString(w) > 3 {
+		return strings.Contains(text, w)
+	}
+	for i := 0; ; {
+		j := strings.Index(text[i:], w)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(w)
+		before, _ := utf8.DecodeLastRuneInString(text[:start])
+		after, _ := utf8.DecodeRuneInString(text[end:])
+		if !isWordRune(before) && !isWordRune(after) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func isWordRune(r rune) bool {
+	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
 // mayBeBulk says whether a mail is of a kind that makes automails — before what it says is

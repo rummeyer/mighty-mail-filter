@@ -177,6 +177,26 @@ func TestKeepWordsAnywhere(t *testing.T) {
 	}
 }
 
+// A short keep-word only as a word of its own: "key" keeps a licence key's mail, not a coupon's
+// banner named "keys"; a longer one inside joined words too.
+func TestKeepWordShort(t *testing.T) {
+	c := &config.Config{Bulk: config.BulkConfig{Keep: []string{"key", "Rechnung"}}}
+	for _, tc := range []struct {
+		m    store.Mail
+		kept bool
+	}{
+		{store.Mail{Subject: "Your key", Snippet: "the product key: ABC-123"}, true},
+		{store.Mail{Subject: "Lizenz", Snippet: "Key: ABC-123"}, true},
+		{store.Mail{Subject: "Deine Punkte verfallen bald", Snippet: "[keys banner image] Löse deine Punkte ein"}, false},
+		{store.Mail{Subject: "Monkey Island Sale"}, false},
+		{store.Mail{Subject: "Ihre Handyrechnung"}, true},
+	} {
+		if got := c.Keeps(&tc.m); got != tc.kept {
+			t.Errorf("%q / %q: kept %v, want %v", tc.m.Subject, tc.m.Snippet, got, tc.kept)
+		}
+	}
+}
+
 // A mail wanted by someone's decision leaves the junk folder for the inbox on its own, as spam
 // decided goes the other way.
 func TestWantedOutOfJunk(t *testing.T) {
