@@ -319,7 +319,12 @@ go build -o mighty-mail-filter .
 
 <span class="c"># <span lang="de">als Dienst beim Start</span><span lang="en">as a service at boot</span></span>
 sudo cp mighty-mail-filter.service /etc/systemd/system/
-sudo systemctl enable --now mighty-mail-filter</pre>
+sudo systemctl enable --now mighty-mail-filter
+
+<span class="c"># <span lang="de">oder mit Docker – amd64 und arm64, alles in /data</span><span lang="en">or with Docker – amd64 and arm64, everything in /data</span></span>
+docker run -d --name mighty-mail-filter --network host \
+  --restart unless-stopped -v mmf-data:/data \
+  ghcr.io/rummeyer/mighty-mail-filter</pre>
       </div>
     </section>
 
