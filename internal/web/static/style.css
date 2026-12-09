@@ -94,6 +94,12 @@ main {
 
 /* The masthead: the logo, as feed-my-accounting has it. */
 .masthead { text-align: center; margin-bottom: 32px; }
+/* The app's icon and name above the big picture, as on the website. */
+.masthead .appname {
+  display: inline-flex; align-items: center; gap: 10px; margin: 0 0 14px;
+  font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--headline);
+}
+.masthead .appname img { width: 26px; height: 26px; border-radius: 5px; image-rendering: pixelated; }
 .masthead h1 { margin: 0; line-height: 0; }
 /* The same box in both themes, only its colour changing: else the logo shrinks into the dark
    theme's patch, and the page beneath it jumps. */
