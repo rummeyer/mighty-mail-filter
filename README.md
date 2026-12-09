@@ -13,6 +13,8 @@
   <a href="https://www.anthropic.com/claude"><img src="https://img.shields.io/badge/AI-Claude-d97757" alt="With Claude"></a>
 </p>
 
+<p align="center"><b><a href="https://rummeyer.github.io/mighty-mail-filter/">rummeyer.github.io/mighty-mail-filter</a></b></p>
+
 <p align="center">
   <a href="https://buymeacoffee.com/rummeyer"><img src="https://img.shields.io/badge/donate-Buy%20Me%20a%20Coffee-yellow" alt="Buy Me a Coffee"></a>
 </p>
