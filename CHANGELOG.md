@@ -6,6 +6,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Docker**: an image for amd64 and arm64 (a Raspberry Pi too) at
+  `ghcr.io/rummeyer/mighty-mail-filter`, everything kept in the volume `/data`; and with each
+  release the program built for Linux and macOS, attached to it. See README, *Docker*.
+
 ### Fixed
 
 - **Short keep-words as words of their own**: *key* kept every mail with "keys" or "monkey" in

@@ -1,0 +1,8 @@
+.git
+.github
+docs
+*.log
+config.yaml
+config.yaml.*
+mighty-mail-filter
+mighty-mail-filter-*

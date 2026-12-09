@@ -54,6 +54,24 @@ Nothing is erased but on request: deleting moves a mail to the account's trash, 
 go build -o mighty-mail-filter .
 ```
 
+### Docker
+
+```bash
+docker run -d --name mighty-mail-filter --network host --restart unless-stopped \
+  -v mmf-data:/data ghcr.io/rummeyer/mighty-mail-filter
+```
+
+Then `http://<host>:8596`. The image is amd64 and arm64 — a Raspberry Pi too. Everything kept —
+`config.yaml`, the mail known, what it learned, the history — is in the volume `/data`, so an
+update is `docker pull` and a new container. On the first start the configuration is empty: all
+is set on the web interface. `--network host` so that the page sees the browser's real address:
+it answers the home network only, and behind Docker's own network every visitor would look like
+a stranger and be turned away (403). On Docker Desktop (Mac, Windows) `-p 8596:8596` instead,
+with a proxy token — see [Who may reach it](#who-may-reach-it).
+
+The first admin's password from the terminal: `docker exec -it mighty-mail-filter
+/app/mighty-mail-filter --config /data/config.yaml --set-password`.
+
 ## Usage
 
 ```bash
@@ -375,6 +393,8 @@ report:                      # the weekly review, to each mailbox's own address
 mighty-mail-filter/
 ├── main.go                  # start: the settings, the log, the schedule, the page
 ├── password.go              # --set-password, asked on the terminal
+├── Dockerfile               # the image: the program, CA certificates, time zones
+├── docker-entrypoint.sh     # first start: an empty config.yaml in /data
 └── internal/
     ├── store/               # the mail known and what was learned, on disk: rules, faked senders, the history
     ├── config/              # config.yaml: mailboxes, AI, schedule, automails, weekly review, users
