@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/icon.png" alt="" width="32" height="32"> mighty-mail-filter</h1>
+<h1 align="center"><img src="docs/icon.png" alt="" width="32" height="32" align="absmiddle"> mighty-mail-filter</h1>
 
 <p align="center">
   <img src="docs/logo.png" alt="mighty-mail-filter: mails flowing into a machine with a chip and a shield on it; the good ones pass, the spam, marked with skulls, flies on into a bin" width="640">
