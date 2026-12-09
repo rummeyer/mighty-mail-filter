@@ -1,4 +1,4 @@
-# mighty-mail-filter
+<h1 align="center"><img src="docs/icon.png" alt="" width="32" height="32"> mighty-mail-filter</h1>
 
 <p align="center">
   <img src="docs/logo.png" alt="mighty-mail-filter: mails flowing into a machine with a chip and a shield on it; the good ones pass, the spam, marked with skulls, flies on into a bin" width="640">
@@ -13,11 +13,11 @@
   <a href="https://www.anthropic.com/claude"><img src="https://img.shields.io/badge/AI-Claude-d97757" alt="With Claude"></a>
 </p>
 
-<p align="center"><b><a href="https://rummeyer.github.io/mighty-mail-filter/">rummeyer.github.io/mighty-mail-filter</a></b></p>
-
 <p align="center">
   <a href="https://buymeacoffee.com/rummeyer"><img src="https://img.shields.io/badge/donate-Buy%20Me%20a%20Coffee-yellow" alt="Buy Me a Coffee"></a>
 </p>
+
+<p align="center"><b><a href="https://rummeyer.github.io/mighty-mail-filter/">rummeyer.github.io/mighty-mail-filter</a></b></p>
 
 A mailbox that stays clean on its own.
 
