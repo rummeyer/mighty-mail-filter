@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mighty-mail-filter – ein Postfach, das von selbst sauber bleibt</title>
+<meta name="description" content="Spam, Newsletter, abgelaufene Gutscheine und alte Paketmails – mighty-mail-filter liest deine IMAP-Postfächer, lässt Claude sortieren und lernt von dir. Selbst gehostet auf deinem Raspberry Pi.">
+<meta property="og:title" content="mighty-mail-filter">
+<meta property="og:description" content="Ein Postfach, das von selbst sauber bleibt. Selbst gehostet, mit KI, die von dir lernt.">
+<meta property="og:image" content="https://rummeyer.github.io/mighty-mail-filter/logo.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="logo.png">
+<script src="theme.js"></script>
+<style>
+  :root {
+    --paper: #fafaf8; --page: #ededeb; --ink: #1b1b1b; --soft: #5f6368; --line: #d9d9d4;
+    --red: #c4302b; --navy: #26324a; --green: #2f7d4f; --card: #ffffff;
+    --mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 var(--sans); }
+  html[data-lang="de"] [lang="en"], html[data-lang="en"] [lang="de"] { display: none !important; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .sheet { background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  /* Header */
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(250,250,248,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
+  nav.links { display: flex; gap: 22px; margin-left: auto; }
+  nav.links a { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); }
+  nav.links a:hover { color: var(--ink); }
+  .langs { font: 12px var(--mono); letter-spacing: .12em; color: var(--soft); }
+  .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
+  .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+
+  /* Hero */
+  .hero { text-align: center; padding: 56px 0 64px; }
+  .hero img { width: min(720px, 100%); height: auto; }
+  .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+  h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 16ch; }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: #3a3d42; max-width: 46rem; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--ink); }
+  .btn.dark { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 #9a9a96; }
+  .btn.dark:hover { transform: translate(1px,1px); box-shadow: 2px 2px 0 #9a9a96; }
+  .btn.light { background: transparent; }
+  .btn.light:hover { background: #fff; }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .chip { font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border: 1px dashed #b9b9b3; color: var(--soft); }
+
+  section { padding: 76px 0; }
+  section + section { border-top: 1px dotted var(--line); }
+  h2 { font: 600 13px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; }
+  h3.big { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.18; letter-spacing: -.01em; margin: 0 0 18px; max-width: 24ch; }
+  p.intro { color: #3a3d42; max-width: 44rem; margin: 0 0 34px; }
+
+  /* Ritual */
+  .ritual { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .ritual div { background: var(--card); border: 1px solid var(--line); padding: 18px 18px 16px; }
+  .ritual s { color: var(--soft); text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+  .ritual b { display: block; margin-top: 6px; color: var(--green); font-weight: 600; }
+
+  /* Features */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .feature { background: var(--card); border: 1px solid var(--line); padding: 22px 22px 20px; position: relative; }
+  .feature::before { content: ""; position: absolute; left: -1px; top: -1px; width: 38px; height: 3px; background: var(--red); }
+  .feature h4 { margin: 0 0 8px; font-size: 18px; }
+  .feature p { margin: 0; color: #3a3d42; font-size: 15.5px; }
+  .feature .tag { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); display: block; margin-bottom: 8px; }
+
+  /* Showcase */
+  .show { display: grid; grid-template-columns: 1fr 1.25fr; gap: 44px; align-items: center; margin: 0 0 70px; }
+  .show:last-child { margin-bottom: 0; }
+  .show.flip { grid-template-columns: 1.25fr 1fr; }
+  .show.flip .text { order: 2; }
+  .show img { width: 100%; height: auto; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20,24,35,.10); background: #fff; }
+  .show .frame { max-height: 560px; overflow: hidden; position: relative; }
+  .show .frame::after { content: ""; position: absolute; inset: auto 0 0 0; height: 70px; background: linear-gradient(transparent, var(--paper)); }
+  .show h4 { font-size: 24px; margin: 0 0 10px; line-height: 1.25; }
+  .show p { color: #3a3d42; margin: 0 0 12px; }
+  .show ul { margin: 0; padding-left: 18px; color: #3a3d42; }
+  .show li { margin: 4px 0; }
+
+  /* Flow */
+  .flow img { width: 100%; height: auto; background: #fff; border: 1px solid var(--line); }
+
+  /* Own data */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li { padding: 10px 0 10px 30px; border-bottom: 1px dotted var(--line); position: relative; }
+  .list li::before { content: "✓"; position: absolute; left: 4px; color: var(--green); font-weight: 700; }
+  pre { background: #16181d; color: #e6e6e6; padding: 20px 22px; overflow-x: auto; font: 14px/1.65 var(--mono); margin: 0; }
+  pre .c { color: #8b93a1; }
+
+  /* License */
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .plan { background: var(--card); border: 1px solid var(--line); padding: 26px; display: flex; flex-direction: column; }
+  .plan.main { border: 2px solid var(--ink); box-shadow: 6px 6px 0 #cfcfca; }
+  .plan h4 { font: 600 13px var(--mono); letter-spacing: .22em; text-transform: uppercase; margin: 0 0 6px; }
+  .plan .price { font-size: 30px; font-weight: 700; margin: 4px 0 14px; letter-spacing: -.01em; }
+  .plan .price s { font-size: 20px; font-weight: 400; opacity: .5; margin-left: 8px; }
+  .plan .offer { display: inline-block; align-self: flex-start; width: fit-content; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border: 1px solid currentColor; margin-bottom: 6px; }
+  .plan p.small { font-size: 12px; opacity: .75; margin: 12px 0 0; }
+  .plan .price .per { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; opacity: .7; margin-top: 2px; }
+  .plan ul { padding-left: 18px; margin: 0 0 22px; color: #3a3d42; flex: 1; }
+  .plan .btn { align-self: flex-start; }
+  .plan li { margin: 5px 0; }
+  .note { font-size: 14px; color: var(--soft); margin-top: 22px; max-width: 52rem; }
+
+  footer { padding: 34px 0 48px; font: 12px/1.8 var(--mono); color: var(--soft); letter-spacing: .04em; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer a { color: var(--soft); }
+
+  @media (max-width: 820px) {
+    nav.links { display: none; }
+    .langs { margin-left: auto; }
+    .show, .show.flip, .split { grid-template-columns: 1fr; gap: 22px; }
+    .show.flip .text { order: 0; }
+    section { padding: 56px 0; }
+  }
+  /* Dark: chosen with the switch, or the system's (theme.js). */
+  :root[data-theme="dark"] { --paper: #17191d; --page: #101114; --ink: #ececea; --soft: #9aa0a8; --line: #2c3036; --card: #1d2025; --green: #5cbf86; --red: #e0605a; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  [data-theme="dark"] header.top { background: rgba(23,25,29,.9); }
+  [data-theme="dark"] .lead, [data-theme="dark"] p.intro, [data-theme="dark"] .feature p, [data-theme="dark"] .show p, [data-theme="dark"] .show ul, [data-theme="dark"] .plan ul { color: #c9ccd1; }
+  [data-theme="dark"] .btn.dark { background: #ececea; color: #111; box-shadow: 3px 3px 0 #555; }
+  [data-theme="dark"] .btn.light:hover { background: #22252b; }
+  [data-theme="dark"] .plan.main { box-shadow: 6px 6px 0 #333; }
+  [data-theme="dark"] .show .frame::after { background: linear-gradient(transparent, var(--paper)); }
+  [data-theme="dark"] .hero img, [data-theme="dark"] .flow img { filter: brightness(.94); }
+  .theme-switch { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--soft); line-height: 0; }
+  .theme-switch:hover { color: var(--ink); }
+  .theme-switch:focus-visible { outline: 1px dotted var(--ink); outline-offset: 2px; }
+  .theme-icon { display: none; shape-rendering: crispEdges; }
+  [data-theme-pref="light"] .theme-icon-light, [data-theme-pref="dark"] .theme-icon-dark, [data-theme-pref="auto"] .theme-icon-auto { display: block; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">mighty-mail-filter</a>
+    <nav class="links">
+      <a href="#features"><span lang="de">Funktionen</span><span lang="en">Features</span></a>
+      <a href="#tour"><span lang="de">Rundgang</span><span lang="en">Tour</span></a>
+      <a href="#selfhosted"><span lang="de">Selbst gehostet</span><span lang="en">Self-hosted</span></a>
+      <a href="#license"><span lang="de">Lizenz</span><span lang="en">License</span></a>
+      <a href="https://github.com/rummeyer/mighty-mail-filter">GitHub</a>
+    </nav>
+    <div class="langs"><button type="button" data-set="de">DE</button>|<button type="button" data-set="en">EN</button></div>
+    <button class="theme-switch" id="theme" type="button">
+      <svg class="theme-icon theme-icon-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 6h6v4H5z M6 5h4v6H6z M7 2h2v2H7z M7 12h2v2H7z M2 7h2v2H2z M12 7h2v2h-2z M3 3h2v2H3z M11 3h2v2h-2z M3 11h2v2H3z M11 11h2v2h-2z"/></svg>
+      <svg class="theme-icon theme-icon-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h5v1H5z M4 4h5v1H4z M3 5h5v1H3z M2 6h5v4H2z M3 10h5v1H3z M4 11h5v1H4z M5 12h5v1H5z"/></svg>
+      <svg class="theme-icon theme-icon-auto" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 2h4v1H6z M4 3h8v1H4z M3 4h2v2H3z M8 4h5v2H8z M2 6h2v4H2z M8 6h6v4H8z M3 10h2v2H3z M8 10h5v2H8z M4 12h8v1H4z M6 13h4v1H6z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="sheet">
+  <div class="wrap">
+
+    <section class="hero">
+      <img src="logo.png" width="1160" height="350" alt="Mails fließen in eine Maschine mit Chip und Schild; die guten gehen durch, der Spam fliegt in den Eimer" data-en-alt="Mails flowing into a machine with a chip and a shield; the good ones pass, the spam flies into a bin">
+      <p class="kicker"><span lang="de">Spam · Newsletter · Gutscheine · Aufräumen</span><span lang="en">Spam · Newsletters · Coupons · Clean up</span></p>
+      <h1><span lang="de">Ein Postfach, das von selbst sauber bleibt.</span><span lang="en">A mailbox that stays clean on its own.</span></h1>
+      <p class="lead">
+        <span lang="de">Zehn Jahre Mail: Spam, den der Anbieter durchließ, Newsletter, Werbung, „Ihr Paket ist unterwegs“, Login-Codes, längst abgelaufene Gutscheine – und darunter die wenigen Mails, die zählen. mighty-mail-filter liest deine IMAP-Postfächer, lässt <a href="https://www.anthropic.com/claude">Claude</a> sie auseinanderhalten, lernt aus jeder deiner Entscheidungen und räumt weg, was erledigt ist – nie eine Rechnung. Auf deinem eigenen Raspberry Pi.</span><span lang="en">Ten years of mail: spam your provider let through, newsletters, advertising, "your parcel is on its way", login codes, coupons long expired – and beneath them the few mails that matter. mighty-mail-filter reads your IMAP mailboxes, lets <a href="https://www.anthropic.com/claude">Claude</a> tell them apart, learns from every decision you make and clears away what is done with – never an invoice. On your own Raspberry Pi.</span>
+      </p>
+      <div class="cta">
+        <a class="btn dark" href="https://github.com/rummeyer/mighty-mail-filter"><span lang="de">Code auf GitHub</span><span lang="en">Code on GitHub</span></a>
+        <a class="btn light" href="#selfhosted"><span lang="de">So läuft es</span><span lang="en">How it runs</span></a>
+      </div>
+      <div class="chips">
+        <span class="chip">IMAP</span><span class="chip">Claude</span><span class="chip">OpenAI</span><span class="chip">OpenRouter</span><span class="chip">iCloud</span><span class="chip">Gmail</span><span class="chip">Outlook</span><span class="chip">Raspberry Pi</span>
+      </div>
+    </section>
+
+    <section id="ritual">
+      <h2><span lang="de">Das Aufräumen</span><span lang="en">The tidying</span></h2>
+      <h3 class="big"><span lang="de">Was du nie wieder von Hand machst.</span><span lang="en">What you never do by hand again.</span></h3>
+      <div class="ritual">
+        <div><s><span lang="de">Spam aussortieren, den der Anbieter durchgelassen hat</span><span lang="en">Sorting out the spam your provider let through</span></s><b><span lang="de">Die KI urteilt – und lernt aus jedem Haken</span><span lang="en">The AI judges – and learns from every tick</span></b></div>
+        <div><s><span lang="de">Newsletter einzeln abbestellen</span><span lang="en">Unsubscribing newsletters one by one</span></s><b><span lang="de">Abbestellen &amp; löschen mit einem Klick</span><span lang="en">Unsubscribe &amp; delete in one click</span></b></div>
+        <div><s><span lang="de">Abgelaufene Gutscheine, alte Paket- und Codemails</span><span lang="en">Expired coupons, old parcel and code mails</span></s><b><span lang="de">Gehen von selbst in den Papierkorb</span><span lang="en">Go to the trash on their own</span></b></div>
+        <div><s><span lang="de">Die Mails mit den großen Anhängen suchen</span><span lang="en">Hunting for the mails with big attachments</span></s><b><span lang="de">Größte Mails, Anhänge raus – alles rückgängig zu machen</span><span lang="en">Biggest mails, attachments out – all of it undoable</span></b></div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2><span lang="de">Funktionen</span><span lang="en">Features</span></h2>
+      <h3 class="big"><span lang="de">Vom Posteingang bis in den Papierkorb.</span><span lang="en">From the inbox to the trash.</span></h3>
+      <div class="grid">
+        <div class="feature">
+          <span class="tag"><span lang="de">Spam</span><span lang="en">Spam</span></span>
+          <h4><span lang="de">Die KI urteilt selbst</span><span lang="en">The AI judges for itself</span></h4>
+          <p><span lang="de">Jede Mail in Posteingang und Spamordner wird geprüft, nicht nach Ordner. Du entscheidest mit einem Haken – was du von Hand anhakst, wird gelernt.</span><span lang="en">Every mail in the inbox and junk folder is judged on its own, not by its folder. You decide with a tick – what you tick by hand is learned.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Automails</span><span lang="en">Automails</span></span>
+          <h4><span lang="de">Gutscheine, Pakete, Codes</span><span lang="en">Coupons, parcels, codes</span></h4>
+          <p><span lang="de">Abgelaufene Gutscheine, zugestellte Pakete, gelesene Einmalcodes und alte Newsletter räumen sich weg. Nie, was du behalten willst: Rechnungen, Buchungen, Lizenzen, markierte Mails.</span><span lang="en">Expired coupons, delivered parcels, one-time codes once read and old newsletters clear themselves away. Never what you keep: invoices, bookings, licences, flagged mail.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Schutz</span><span lang="en">Protection</span></span>
+          <h4><span lang="de">Gefälschte Absender erkannt</span><span lang="en">Faked senders caught</span></h4>
+          <p><span lang="de">Die Rechnung „von“ deinem Hoster, die nicht von ihm kommt: erkannt an SPF, DKIM und DMARC, ganz ohne KI – und als Spam aufgeführt.</span><span lang="en">The invoice "from" your hoster that is not from it: caught by SPF, DKIM and DMARC, no AI needed – and listed as spam.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Newsletter</span><span lang="en">Newsletters</span></span>
+          <h4><span lang="de">Abbestellen mit einem Klick</span><span lang="en">Unsubscribe in one click</span></h4>
+          <p><span lang="de">Abbestellen &amp; löschen verlässt die Liste direkt (RFC 8058) – in jeder Liste, sobald eine angehakte Mail das anbietet.</span><span lang="en">Unsubscribe &amp; delete leaves the list straight away (RFC 8058) – in every list, as soon as a mail ticked offers it.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Aufräumen</span><span lang="en">Clean up</span></span>
+          <h4><span lang="de">Platz im Postfach</span><span lang="en">Room in the mailbox</span></h4>
+          <p><span lang="de">Die lautesten Absender, die größten Mails – löschen oder ohne Anhänge behalten. Zehn Jahre Mail in einem Abend.</span><span lang="en">The loudest senders, the biggest mails – delete them, or keep them without their attachments. Ten years of mail in one evening.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Chat</span><span lang="en">Chat</span></span>
+          <h4><span lang="de">Fragen in Klartext</span><span lang="en">Questions in plain words</span></h4>
+          <p><span lang="de">„Lösche Newsletter älter als 3 Monate“, „Warum ist das Spam?“, „Erlaube shop.example immer“ – gefunden, erklärt oder als Vorschlag zum Bestätigen.</span><span lang="en">"Delete newsletters older than 3 months", "Why is this spam?", "Always allow shop.example" – found, explained, or proposed to confirm.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Rückblick</span><span lang="en">Review</span></span>
+          <h4><span lang="de">Wöchentlich und täglich</span><span lang="en">Weekly and daily</span></h4>
+          <p><span lang="de">Ein Wochenrückblick je Postfach und auf Wunsch jeden Morgen eine Zusammenfassung: wer dir geschrieben hat und was er erwartet, in ein, zwei Sätzen.</span><span lang="en">A weekly review per mailbox and, if you like, a digest every morning: who wrote to you and what they expect, in a sentence or two.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Lernen</span><span lang="en">Learning</span></span>
+          <h4><span lang="de">Lernt nur von dir</span><span lang="en">Learns from you only</span></h4>
+          <p><span lang="de">Aus jedem Haken, den du von Hand setzt, und aus jeder Mail, die du in deinem Mailprogramm in den Spamordner schiebst – oder heraus. Regeln gehen auch ganz ohne KI.</span><span lang="en">From every tick you set by hand, and every mail you move into the junk folder in your mail program – or out of it. Rules work without any AI.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Sicherheit</span><span lang="en">Safety</span></span>
+          <h4><span lang="de">Nichts geht verloren</span><span lang="en">Nothing is lost</span></h4>
+          <p><span lang="de">Gelöscht wird in den Papierkorb, mit ⚑ markierte Mails werden nie verschoben, und jede Aktion der letzten 60 Tage lässt sich rückgängig machen.</span><span lang="en">Deleting moves to the trash, mail flagged ⚑ is never moved, and every move of the last 60 days can be undone.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tour">
+      <h2><span lang="de">Rundgang</span><span lang="en">Tour</span></h2>
+      <h3 class="big"><span lang="de">Eine Weboberfläche für alle Postfächer.</span><span lang="en">One web interface for all your mailboxes.</span></h3>
+      <p class="intro"><span lang="de">Alle Bilder zeigen erfundene Mails, die Oberfläche auf Englisch – sie spricht Deutsch und Englisch.</span><span lang="en">All screenshots show made-up mail, the interface in English – it speaks German and English.</span></p>
+
+      <div class="show">
+        <div class="text">
+          <h4><span lang="de">Der KI-Reiter</span><span lang="en">The AI tab</span></h4>
+          <p><span lang="de">Was sortiert ist, was das Budget sagt – und ein Chat, der Mails findet und Regeln vorschlägt.</span><span lang="en">What is sorted, what the budget says – and a chat that finds mail and proposes rules.</span></p>
+        </div>
+        <div class="frame"><img src="ki.png" width="1180" height="1187" loading="lazy" alt="KI-Reiter mit Chat und gefundenen Newslettern" data-en-alt="The AI tab with chat and newsletters found"></div>
+      </div>
+
+      <div class="show flip">
+        <div class="text">
+          <h4><span lang="de">Spam</span><span lang="en">Spam</span></h4>
+          <p><span lang="de">Was im Posteingang Spam ist, was im Spamordner keiner ist – eine Entscheidung für die Liste.</span><span lang="en">What is spam in the inbox, what in the junk folder is not – one decision for the list.</span></p>
+        </div>
+        <div class="frame"><img src="spam.png" width="1180" height="1250" loading="lazy" alt="Spam-Reiter mit gefälschter Rechnung" data-en-alt="The Spam tab with a faked invoice"></div>
+      </div>
+
+      <div class="show">
+        <div class="text">
+          <h4><span lang="de">Automails</span><span lang="en">Automails</span></h4>
+          <p><span lang="de">Gutscheine nach Ablaufdatum, Pakete nach Stand, alte Newsletter – vorgemerkt, was weg kann.</span><span lang="en">Coupons by expiry, parcels by progress, old newsletters – what can go comes ticked.</span></p>
+        </div>
+        <div class="frame"><img src="automails.png" width="1180" height="1400" loading="lazy" alt="Automails mit Gutscheinen, Paketen und Newslettern" data-en-alt="Automails with coupons, parcels and newsletters"></div>
+      </div>
+
+      <div class="show flip">
+        <div class="text">
+          <h4><span lang="de">Aufräumen</span><span lang="en">Clean up</span></h4>
+          <p><span lang="de">Die lautesten Absender und die größten Mails, auf Wunsch ohne Anhänge behalten.</span><span lang="en">The loudest senders and the biggest mails, kept without attachments if you like.</span></p>
+        </div>
+        <div class="frame"><img src="cleanup.png" width="1180" height="1400" loading="lazy" alt="Aufräumen mit lautesten Absendern und größten Mails" data-en-alt="Clean up with the loudest senders and biggest mails"></div>
+      </div>
+
+      <div class="show">
+        <div class="text">
+          <h4><span lang="de">Verlauf</span><span lang="en">History</span></h4>
+          <p><span lang="de">Jede Aktion der letzten 60 Tage – mit Rückgängig.</span><span lang="en">Every move of the last 60 days – with Undo.</span></p>
+        </div>
+        <div class="frame"><img src="history.png" width="1180" height="1015" loading="lazy" alt="Verlauf mit Rückgängig" data-en-alt="History with Undo"></div>
+      </div>
+    </section>
+
+    <section id="flow" class="flow">
+      <h2><span lang="de">So hängt alles zusammen</span><span lang="en">How it fits together</span></h2>
+      <h3 class="big"><span lang="de">Ein Programm, eine Konfiguration.</span><span lang="en">One program, one configuration.</span></h3>
+      <img src="architecture.svg" width="1200" height="760" loading="lazy" alt="Postfächer per IMAP und du auf der Seite links, mighty-mail-filter mit Claude in der Mitte, Posteingang, Spamordner und Papierkorb rechts" data-en-alt="Mailboxes over IMAP and you on the page on the left, mighty-mail-filter with Claude in the middle, inbox, junk folder and trash on the right">
+    </section>
+
+    <section id="selfhosted">
+      <h2><span lang="de">Selbst gehostet</span><span lang="en">Self-hosted</span></h2>
+      <h3 class="big"><span lang="de">Deine Mails bleiben bei dir.</span><span lang="en">Your mail stays with you.</span></h3>
+      <div class="split">
+        <ul class="list">
+          <li><span lang="de">Läuft auf deinem Raspberry Pi oder Linux-Server, kein Cloud-Dienst dazwischen</span><span lang="en">Runs on your Raspberry Pi or Linux server, no cloud service in between</span></li>
+          <li><span lang="de">Ein einzelnes Go-Programm, eine <code>config.yaml</code></span><span lang="en">A single Go binary, one <code>config.yaml</code></span></li>
+          <li><span lang="de">Die Seite antwortet nur im Heimnetz; von außen nur mit Zwei-Faktor-Anmeldung</span><span lang="en">The page answers the home network only; from outside with two-factor login only</span></li>
+          <li><span lang="de">An die KI gehen nur Absender, Betreff und der Anfang des Textes – nie Anhänge. Mit Claude Haiku etwa ein Cent pro 100 Mails, mit Monatsbudget</span><span lang="en">Only sender, subject and the beginning of the text go to the AI – never attachments. With Claude Haiku about a cent per 100 mails, within a monthly budget</span></li>
+          <li><span lang="de">Ohne KI-Schlüssel laufen Regeln, Lernen, Abbestellen und Aufräumen trotzdem</span><span lang="en">Without an AI key, rules, learning, unsubscribing and cleaning up still work</span></li>
+        </ul>
+        <pre><span class="c"># <span lang="de">bauen – Go 1.26</span><span lang="en">build – Go 1.26</span></span>
+git clone https://github.com/rummeyer/mighty-mail-filter
+cd mighty-mail-filter
+go build -o mighty-mail-filter .
+
+<span class="c"># <span lang="de">starten – die Weboberfläche auf :8596</span><span lang="en">run – the web interface on :8596</span></span>
+./mighty-mail-filter --config config.yaml
+
+<span class="c"># <span lang="de">als Dienst beim Start</span><span lang="en">as a service at boot</span></span>
+sudo cp mighty-mail-filter.service /etc/systemd/system/
+sudo systemctl enable --now mighty-mail-filter</pre>
+      </div>
+    </section>
+
+    <section id="license">
+      <h2><span lang="de">Lizenz</span><span lang="en">License</span></h2>
+      <h3 class="big"><span lang="de">Frei. Unter MIT-Lizenz.</span><span lang="en">Free. Under the MIT license.</span></h3>
+      <div class="plans">
+        <div class="plan main">
+          <h4><span lang="de">Für alle</span><span lang="en">For everyone</span></h4>
+          <div class="price"><span lang="de">Kostenlos</span><span lang="en">Free</span></div>
+          <ul>
+            <li><span lang="de">Privat und geschäftlich</span><span lang="en">Private and business use</span></li>
+            <li><span lang="de">Quellcode offen, ändern und weitergeben erlaubt</span><span lang="en">Source open, free to change and pass on</span></li>
+            <li><span lang="de">Nur die KI kostet – bei deinem Anbieter, mit deinem Schlüssel</span><span lang="en">Only the AI costs – at your provider, with your own key</span></li>
+          </ul>
+          <a class="btn dark" href="https://github.com/rummeyer/mighty-mail-filter/blob/main/LICENSE"><span lang="de">Lizenztext</span><span lang="en">License text</span></a>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Rummeyer Consulting GmbH · <a href="https://github.com/rummeyer/mighty-mail-filter">GitHub</a> · <a href="impressum.html"><span lang="de">Impressum</span><span lang="en">Legal notice</span></a> · <a href="datenschutz.html"><span lang="de">Datenschutz</span><span lang="en">Privacy</span></a></span>
+    <span><span lang="de">Claude, OpenAI, iCloud, Gmail und Outlook sind Marken ihrer Inhaber; kein Bezug zu ihnen.</span><span lang="en">Claude, OpenAI, iCloud, Gmail and Outlook are trademarks of their owners; no affiliation.</span></span>
+  </div>
+</footer>
+
+<script>
+  // The language: the visitor's, kept once chosen.
+  const root = document.documentElement;
+  const alts = [...document.querySelectorAll('img[data-en-alt]')].map((img) => [img, img.alt]);
+  function setLang(lang) {
+    root.dataset.lang = lang;
+    root.lang = lang;
+    document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === lang)));
+    for (const [img, de] of alts) img.alt = lang === 'en' ? img.dataset.enAlt : de;
+    document.title = lang === 'en' ? 'mighty-mail-filter – a mailbox that stays clean on its own' : 'mighty-mail-filter – ein Postfach, das von selbst sauber bleibt';
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('mmf-site-lang'); } catch (e) { /* private mode */ }
+  setLang(saved || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'));
+  document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.set);
+    try { localStorage.setItem('mmf-site-lang', b.dataset.set); } catch (e) { /* private mode */ }
+  }));
+</script>
+</body>
+</html>
