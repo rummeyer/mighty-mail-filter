@@ -6,6 +6,8 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-11
+
 ### Added
 
 - **Docker**: an image for amd64 and arm64 (a Raspberry Pi too) at
