@@ -253,7 +253,7 @@ A mailbox renamed in the settings keeps its mails, how they were sorted and its 
 **Opting out from the mail**: the weekly review and the daily digest each end with an *unsubscribe* link, and carry the `List-Unsubscribe` headers, so the unsubscribe button of Apple Mail, Gmail and others works too. The link is for that mailbox and that mail only — signed with a key kept beside the settings (`mighty-mail-filter-optout.key`), so no other can be made up — and needs no login, from wherever the mail is read. Opening it asks first (a mail program or a virus scanner opening links ahead does not opt out); a mail program's button opts out at once. It unticks *Send weekly review* or *Send daily digest* on the mailbox under *Settings › Mailboxes*, where it is ticked again. The link points at the review's page address (`report.link`).
 
 <p align="center">
-  <img src="docs/review.png" alt="The weekly review mail of the mailbox Privat, in German as it is sent: the logo, the week from 24.11. to 01.12.2026, tiles for new mail, spam and trash, a faked invoice from Hostly, the loudest senders, the biggest new mails and the AI's spending, and the footer with a link to the page" width="420">
+  <img src="docs/review.png" alt="The weekly review mail of the mailbox Privat, in German as it is sent: the small icon and the name, the week from 24.11. to 01.12.2026, tiles for new mail, spam and trash, a faked invoice from Hostly, the loudest senders, the biggest new mails and the AI's spending, and the footer with a link to the page" width="420">
 </p>
 
 Nothing to be kept goes in steps 6 and 7 — a keep-word, the AI's *important* — and no mail flagged ⚑ is moved to the trash or the junk folder at all.

@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-12
+
+### Changed
+
+- **Weekly review and daily overview**: the small icon with the name beside it at the top, as on
+  the website, in place of the big logo; the review's picture in the README made anew.
+
 ## [1.10.0] - 2026-12-11
 
 ### Added
