@@ -122,7 +122,7 @@ func WeekOf(cfg *config.Config, st *store.Store, h *store.History, acc config.Ac
 	return w
 }
 
-//go:embed mail-logo.png
+//go:embed mail-icon.png
 var MailLogo []byte
 
 // reportPage is the review's HTML: the page's look — greys, one panel, dotted rules, one
@@ -145,7 +145,7 @@ var reportPage = template.Must(template.New("report").Funcs(template.FuncMap{
 <body style="margin:0;padding:0;background:#ececeb;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ececeb;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fbfbfa;border:1px solid #dedddb;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;color:#2e2e2e;font-size:13px;line-height:1.55;">
-<tr><td align="center" style="padding:26px 28px 6px;text-align:center;"><img src="cid:logo" width="290" align="center" alt="mighty-mail-filter" style="display:inline-block;margin:0 auto;width:290px;max-width:100%;height:auto;border:0;"></td></tr>
+<tr><td align="center" style="padding:24px 28px 8px;"><table role="presentation" align="center" cellspacing="0" cellpadding="0"><tr><td style="vertical-align:middle;"><img src="cid:logo" width="26" height="26" alt="" style="display:block;width:26px;height:26px;border:0;border-radius:5px;image-rendering:pixelated;"></td><td style="padding-left:10px;vertical-align:middle;font-weight:600;font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#1b1b1b;white-space:nowrap;">mighty-mail-filter</td></tr></table></td></tr>
 <tr><td style="padding:4px 28px 0;text-align:center;color:#6e6e6e;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Wochenrückblick · {{.Account}}</td></tr>
 <tr><td style="padding:2px 28px 18px;text-align:center;color:#6e6e6e;">{{.Span}}</td></tr>
 
