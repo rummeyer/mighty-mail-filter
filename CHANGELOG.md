@@ -6,6 +6,11 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **New icon**: a friendly mail-sorting machine — in the app, the favicons, the review mails, on
+  the website and in the README.
+
 ## [1.10.1] - 2026-12-12
 
 ### Changed
