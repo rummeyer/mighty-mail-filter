@@ -6,6 +6,13 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-21
+
+### Security
+
+- **Built with Go 1.27.5**: fixes in the standard library's web server,
+  HTTP/2, JSON and form uploads (GO-2026-7037, -7038, -7049, -7051, -7052).
+
 ### Changed
 
 - **New icon**: a friendly mail-sorting machine — in the app, the favicons, the review mails, on

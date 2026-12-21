@@ -2,6 +2,8 @@ module mighty-mail-filter
 
 go 1.26.0
 
+toolchain go1.27.5
+
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
 	github.com/emersion/go-imap v1.2.1
